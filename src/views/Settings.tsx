@@ -1,0 +1,287 @@
+import { useRef, useState } from 'react'
+import { useStore } from '../data/store'
+import { SubjectEditor } from '../components/SubjectEditor'
+import { SyncPanel } from '../components/SyncPanel'
+import { formatMinutes, parseDuration } from '../lib/format'
+import { todayKey } from '../lib/date'
+import type { ExportBundle, ThemeChoice } from '../data/types'
+
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Hell' },
+  { value: 'dark', label: 'Dunkel' },
+]
+
+function download(filename: string, content: string, type: string): void {
+  const blob = new Blob([content], { type })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  // Etwas Luft lassen, damit Safari den Download noch starten kann.
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+function toCsv(bundle: ExportBundle): string {
+  const names = new Map(bundle.subjects.map((s) => [s.id, s.name]))
+  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`
+  const rows = [['Datum', 'Fach', 'Minuten', 'Thema', 'Fokus', 'Notiz', 'Quelle'].join(';')]
+  for (const session of [...bundle.sessions].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (session.deleted_at) continue
+    rows.push(
+      [
+        session.date,
+        escape(names.get(session.subject_id) ?? 'unbekannt'),
+        String(session.minutes),
+        escape(session.topic),
+        session.focus == null ? '' : String(session.focus),
+        escape(session.note),
+        session.source,
+      ].join(';'),
+    )
+  }
+  return rows.join('\n')
+}
+
+export function Settings() {
+  const store = useStore()
+  const fileInput = useRef<HTMLInputElement | null>(null)
+  const [dailyGoal, setDailyGoal] = useState(String(store.settings.daily_goal_minutes))
+  const [status, setStatus] = useState<string | null>(null)
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
+
+  const parsedGoal = parseDuration(dailyGoal)
+
+  const saveGoal = () => {
+    if (parsedGoal == null) return
+    void store.updateSettings({ daily_goal_minutes: parsedGoal })
+    setStatus('Tagesziel gespeichert.')
+  }
+
+  const setPomodoro = (key: 'pomodoro_work' | 'pomodoro_break' | 'pomodoro_long_break' | 'pomodoro_cycle', value: string) => {
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed) || parsed < 1) return
+    void store.updateSettings({ [key]: Math.round(parsed) })
+  }
+
+  const handleFile = async (file: File) => {
+    try {
+      const text = await file.text()
+      const bundle = JSON.parse(text) as ExportBundle
+      await store.importBundle(bundle, importMode)
+      setStatus(
+        `Import erfolgreich: ${bundle.sessions?.length ?? 0} Einträge, ${bundle.subjects?.length ?? 0} Fächer.`,
+      )
+    } catch (error) {
+      setStatus(`Import fehlgeschlagen: ${error instanceof Error ? error.message : 'unbekannter Fehler'}`)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Einstellungen</h1>
+          <p className="page-head__sub">Ziele, Fächer, Sync und Daten</p>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card__head">
+          <span className="card__title">Tagesziel</span>
+        </div>
+        <div className="row row--wrap">
+          <input
+            className="input"
+            style={{ flex: 1, minWidth: 140 }}
+            inputMode="decimal"
+            aria-label="Tagesziel"
+            value={dailyGoal}
+            onChange={(event) => setDailyGoal(event.target.value)}
+            onBlur={saveGoal}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') saveGoal()
+            }}
+          />
+          <button type="button" className="btn" onClick={saveGoal} disabled={parsedGoal == null}>
+            Speichern
+          </button>
+        </div>
+        <p className="stat__hint" style={{ marginTop: 8 }}>
+          {parsedGoal != null ? formatMinutes(parsedGoal) : 'Minuten oder z. B. 1,5h'} pro Tag. Die
+          Serie zählt nur Tage, an denen dieses Ziel erreicht wurde.
+        </p>
+      </div>
+
+      <div className="card">
+        <div className="card__head">
+          <span className="card__title">Fächer</span>
+          <span className="stat__hint">{store.subjects.length} aktiv</span>
+        </div>
+        <SubjectEditor />
+      </div>
+
+      <SyncPanel />
+
+      <div className="card">
+        <div className="card__head">
+          <span className="card__title">Pomodoro</span>
+        </div>
+        <div className="grid grid--2">
+          <div className="field">
+            <label className="field__label" htmlFor="pomo-work">
+              Fokusblock (Minuten)
+            </label>
+            <input
+              id="pomo-work"
+              className="input"
+              type="number"
+              min={1}
+              max={180}
+              defaultValue={store.settings.pomodoro_work}
+              onChange={(event) => setPomodoro('pomodoro_work', event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pomo-break">
+              Kurze Pause
+            </label>
+            <input
+              id="pomo-break"
+              className="input"
+              type="number"
+              min={1}
+              max={60}
+              defaultValue={store.settings.pomodoro_break}
+              onChange={(event) => setPomodoro('pomodoro_break', event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pomo-long">
+              Lange Pause
+            </label>
+            <input
+              id="pomo-long"
+              className="input"
+              type="number"
+              min={1}
+              max={120}
+              defaultValue={store.settings.pomodoro_long_break}
+              onChange={(event) => setPomodoro('pomodoro_long_break', event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pomo-cycle">
+              Blöcke bis zur langen Pause
+            </label>
+            <input
+              id="pomo-cycle"
+              className="input"
+              type="number"
+              min={1}
+              max={12}
+              defaultValue={store.settings.pomodoro_cycle}
+              onChange={(event) => setPomodoro('pomodoro_cycle', event.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card__head">
+          <span className="card__title">Darstellung</span>
+        </div>
+        <div className="segmented" role="group" aria-label="Farbschema">
+          {THEMES.map((theme) => (
+            <button
+              key={theme.value}
+              type="button"
+              className="segmented__btn"
+              aria-pressed={store.settings.theme === theme.value}
+              onClick={() => void store.updateSettings({ theme: theme.value })}
+            >
+              {theme.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card__head">
+          <span className="card__title">Daten</span>
+          <span className="stat__hint">{store.sessions.length} Einträge</span>
+        </div>
+        <div className="row row--wrap">
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              download(
+                `lern-tracker-${todayKey()}.json`,
+                JSON.stringify(store.exportBundle(), null, 2),
+                'application/json',
+              )
+            }
+          >
+            JSON exportieren
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => download(`lernzeiten-${todayKey()}.csv`, toCsv(store.exportBundle()), 'text/csv')}
+          >
+            CSV exportieren
+          </button>
+        </div>
+
+        <div className="row row--wrap" style={{ marginTop: 14 }}>
+          <div className="segmented" role="group" aria-label="Import-Verhalten">
+            <button
+              type="button"
+              className="segmented__btn"
+              aria-pressed={importMode === 'merge'}
+              onClick={() => setImportMode('merge')}
+            >
+              Zusammenführen
+            </button>
+            <button
+              type="button"
+              className="segmented__btn"
+              aria-pressed={importMode === 'replace'}
+              onClick={() => setImportMode('replace')}
+            >
+              Ersetzen
+            </button>
+          </div>
+          <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+            JSON importieren
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="visually-hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void handleFile(file)
+              event.target.value = ''
+            }}
+          />
+        </div>
+        <p className="stat__hint" style={{ marginTop: 8 }}>
+          „Zusammenführen“ übernimmt nur Einträge, die neuer sind als die vorhandenen. „Ersetzen“
+          löscht vorher alles auf diesem Gerät.
+        </p>
+
+        {status ? (
+          <p role="status" style={{ marginTop: 10, fontSize: '0.86rem' }}>
+            {status}
+          </p>
+        ) : null}
+      </div>
+    </>
+  )
+}

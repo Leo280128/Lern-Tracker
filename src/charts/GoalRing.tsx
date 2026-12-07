@@ -1,0 +1,54 @@
+interface Props {
+  /** Erreichter Anteil, 0–1 (Werte über 1 werden geklemmt). */
+  progress: number
+  size?: number
+  stroke?: number
+  label?: string
+}
+
+export function GoalRing({ progress, size = 84, stroke = 9, label }: Props) {
+  const clamped = Math.max(0, Math.min(progress, 1))
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  const done = clamped >= 1
+
+  return (
+    <svg
+      className="ring"
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={label ?? `${Math.round(clamped * 100)} Prozent des Ziels`}
+    >
+      <circle
+        className="ring__track"
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        strokeWidth={stroke}
+      />
+      <circle
+        className={done ? 'ring__fill ring__fill--done' : 'ring__fill'}
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        strokeWidth={stroke}
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - clamped)}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+      <text
+        x={size / 2}
+        y={size / 2 + 5}
+        textAnchor="middle"
+        className="num"
+        style={{ fill: 'var(--ink)', fontSize: 15, fontWeight: 700 }}
+      >
+        {Math.round(clamped * 100)}%
+      </text>
+    </svg>
+  )
+}

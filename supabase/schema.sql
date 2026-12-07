@@ -1,0 +1,111 @@
+-- =====================================================================
+-- Lern-Tracker — Datenbankschema für Supabase
+--
+-- Einmal im SQL-Editor des Projekts ausführen (Dashboard → SQL Editor →
+-- New query → einfügen → Run). Das Skript ist wiederholbar: ein zweiter
+-- Lauf ändert nichts.
+--
+-- Sicherheitsmodell: Jede Zeile gehört einem Konto (user_id). Row-Level-
+-- Security lässt ausschließlich das eigene Konto an die eigenen Zeilen.
+-- Der anon-Key darf deshalb öffentlich im Browser stehen — ohne Login
+-- kommt man an keine Daten.
+-- =====================================================================
+
+-- ---------------------------------------------------------------- Fächer
+create table if not exists public.subjects (
+  id                  uuid        primary key,
+  user_id             uuid        not null references auth.users (id) on delete cascade,
+  name                text        not null,
+  color_slot          integer     not null default 1,
+  weekly_goal_minutes integer     not null default 180,
+  sort_order          integer     not null default 0,
+  archived            boolean     not null default false,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now(),
+  deleted_at          timestamptz
+);
+
+-- -------------------------------------------------------------- Einträge
+create table if not exists public.sessions (
+  id          uuid        primary key,
+  user_id     uuid        not null references auth.users (id) on delete cascade,
+  subject_id  uuid        not null,
+  date        date        not null,
+  minutes     integer     not null default 0,
+  topic       text        not null default '',
+  note        text        not null default '',
+  focus       integer,
+  source      text        not null default 'manual',
+  started_at  timestamptz,
+  ended_at    timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  deleted_at  timestamptz,
+  constraint sessions_minutes_positive check (minutes >= 0),
+  constraint sessions_focus_range check (focus is null or focus between 1 and 5)
+);
+
+-- Kein Fremdschlüssel auf subjects: Einträge sollen ein gelöschtes Fach
+-- überleben, damit alte Statistiken nicht verschwinden.
+
+-- -------------------------------------------------------------- Prüfungen
+create table if not exists public.exams (
+  id             uuid        primary key,
+  user_id        uuid        not null references auth.users (id) on delete cascade,
+  subject_id     uuid        not null,
+  title          text        not null,
+  date           date        not null,
+  target_minutes integer,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  deleted_at     timestamptz
+);
+
+-- ----------------------------------------------------------- Einstellungen
+-- Genau eine Zeile pro Konto, deshalb ist user_id hier der Primärschlüssel.
+create table if not exists public.settings (
+  user_id             uuid        primary key references auth.users (id) on delete cascade,
+  id                  text        not null default 'singleton',
+  daily_goal_minutes  integer     not null default 90,
+  pomodoro_work       integer     not null default 25,
+  pomodoro_break      integer     not null default 5,
+  pomodoro_long_break integer     not null default 15,
+  pomodoro_cycle      integer     not null default 4,
+  theme               text        not null default 'system',
+  updated_at          timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------------ Indizes
+-- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.
+create index if not exists subjects_sync_idx on public.subjects (user_id, updated_at);
+create index if not exists sessions_sync_idx on public.sessions (user_id, updated_at);
+create index if not exists exams_sync_idx    on public.exams    (user_id, updated_at);
+create index if not exists sessions_date_idx on public.sessions (user_id, date);
+
+-- -------------------------------------------------------- Row-Level-Security
+alter table public.subjects enable row level security;
+alter table public.sessions enable row level security;
+alter table public.exams    enable row level security;
+alter table public.settings enable row level security;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['subjects', 'sessions', 'exams', 'settings'] loop
+    execute format('drop policy if exists own_rows_select on public.%I', t);
+    execute format('drop policy if exists own_rows_insert on public.%I', t);
+    execute format('drop policy if exists own_rows_update on public.%I', t);
+    execute format('drop policy if exists own_rows_delete on public.%I', t);
+
+    execute format(
+      'create policy own_rows_select on public.%I for select using (user_id = auth.uid())', t);
+    execute format(
+      'create policy own_rows_insert on public.%I for insert with check (user_id = auth.uid())', t);
+    execute format(
+      'create policy own_rows_update on public.%I for update using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
+    execute format(
+      'create policy own_rows_delete on public.%I for delete using (user_id = auth.uid())', t);
+  end loop;
+end
+$$;

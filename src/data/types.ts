@@ -1,0 +1,86 @@
+/** Lokaler Kalendertag im Format YYYY-MM-DD. */
+export type ISODate = string
+/** Zeitstempel als ISO-8601-String in UTC. */
+export type Timestamp = string
+
+/** Felder, die jede synchronisierbare Zeile trägt. */
+export interface Syncable {
+  created_at: Timestamp
+  updated_at: Timestamp
+  /** Soft Delete: gesetzt heißt gelöscht, damit die Löschung syncen kann. */
+  deleted_at: Timestamp | null
+}
+
+export interface Subject extends Syncable {
+  id: string
+  name: string
+  /** Slot 1–8 aus der geprüften Palette (siehe lib/palette.ts). */
+  color_slot: number
+  weekly_goal_minutes: number
+  sort_order: number
+  archived: boolean
+}
+
+export type SessionSource = 'manual' | 'timer'
+
+export interface Session extends Syncable {
+  id: string
+  subject_id: string
+  date: ISODate
+  minutes: number
+  topic: string
+  note: string
+  /** Selbsteinschätzung 1–5, null wenn nicht bewertet. */
+  focus: number | null
+  source: SessionSource
+  /** Nur bei Timer-Sessions gesetzt — Reserve für spätere Tageszeit-Analysen. */
+  started_at: Timestamp | null
+  ended_at: Timestamp | null
+}
+
+export interface Exam extends Syncable {
+  id: string
+  subject_id: string
+  title: string
+  date: ISODate
+  /** Optionales Lernzeit-Budget bis zur Prüfung, in Minuten. */
+  target_minutes: number | null
+}
+
+export type ThemeChoice = 'system' | 'light' | 'dark'
+
+export interface Settings {
+  id: 'singleton'
+  daily_goal_minutes: number
+  pomodoro_work: number
+  pomodoro_break: number
+  pomodoro_long_break: number
+  /** Nach wie vielen Arbeitsblöcken die lange Pause kommt. */
+  pomodoro_cycle: number
+  theme: ThemeChoice
+  updated_at: Timestamp
+}
+
+/** Lokale Zusatzfelder, die nie zum Server gehen. */
+export interface LocalFlags {
+  /** 1 = lokal geändert und noch nicht gepusht. */
+  dirty: 0 | 1
+}
+
+export type LocalSubject = Subject & LocalFlags
+export type LocalSession = Session & LocalFlags
+export type LocalExam = Exam & LocalFlags
+export type LocalSettings = Settings & LocalFlags
+
+/** Tabellen, die der Sync abdeckt. */
+export type SyncTable = 'subjects' | 'sessions' | 'exams' | 'settings'
+
+export interface ExportBundle {
+  format: 'lern-tracker'
+  version: 1
+  exported_at: Timestamp
+  subjects: Subject[]
+  sessions: Session[]
+  exams: Exam[]
+  settings: Settings
+}

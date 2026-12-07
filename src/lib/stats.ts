@@ -1,0 +1,367 @@
+import type { Exam, ISODate, Session, Subject } from '../data/types'
+import {
+  addDays,
+  diffDays,
+  isoWeek,
+  rangeKeys,
+  startOfMonth,
+  startOfWeek,
+  todayKey,
+} from './date'
+
+/** Minimalform, mit der alle Auswertungen arbeiten. */
+export interface SessionLike {
+  subject_id: string
+  date: ISODate
+  minutes: number
+  focus: number | null
+}
+
+export interface DayPoint {
+  date: ISODate
+  minutes: number
+}
+
+export interface Bucket {
+  /** Schlüssel des ersten Tages im Eimer. */
+  key: ISODate
+  label: string
+  minutes: number
+  days: number
+}
+
+export type Granularity = 'day' | 'week' | 'month'
+
+export interface SubjectStat {
+  subject: Subject
+  minutes: number
+  sessions: number
+  /** Anteil an der Gesamtzeit des Zeitraums, 0–1. */
+  share: number
+  /** Soll für den Zeitraum, aus dem Wochenziel hochgerechnet. */
+  goalMinutes: number
+  focusAverage: number | null
+  lastDate: ISODate | null
+  /** Tage seit der letzten Session; null, wenn noch nie gelernt. */
+  daysSince: number | null
+}
+
+export interface StreakInfo {
+  /** Aktuelle Serie erreichter Tagesziele. */
+  current: number
+  longest: number
+  todayReached: boolean
+  /** Anzahl erreichter Tagesziele im betrachteten Zeitraum. */
+  reachedInRange: number
+}
+
+export interface Projection {
+  minutes: number
+  goalMinutes: number
+  remainingMinutes: number
+  daysElapsed: number
+  daysRemaining: number
+  /** Minuten pro verbleibendem Tag, um das Ziel noch zu schaffen. */
+  perRemainingDay: number
+  /** Hochrechnung auf das Periodenende beim bisherigen Schnitt. */
+  projected: number
+  onTrack: boolean
+}
+
+export interface Records {
+  bestDay: DayPoint | null
+  bestWeek: { key: ISODate; minutes: number } | null
+  longestSession: number
+  bestStreak: number
+}
+
+/* ------------------------------------------------------------------ */
+
+export function inRange(session: SessionLike, from: ISODate, to: ISODate): boolean {
+  return session.date >= from && session.date <= to
+}
+
+export function filterRange<T extends SessionLike>(sessions: T[], from: ISODate, to: ISODate): T[] {
+  return sessions.filter((s) => inRange(s, from, to))
+}
+
+/** Summiert alles, was Minuten trägt — Sessions wie aggregierte Tagespunkte. */
+export function sumMinutes(items: { minutes: number }[]): number {
+  let total = 0
+  for (const item of items) total += item.minutes
+  return total
+}
+
+/** Tagesreihe ohne Lücken — fehlende Tage stehen als 0 drin. */
+export function dailySeries(sessions: SessionLike[], from: ISODate, to: ISODate): DayPoint[] {
+  const totals = new Map<ISODate, number>()
+  for (const s of sessions) {
+    if (!inRange(s, from, to)) continue
+    totals.set(s.date, (totals.get(s.date) ?? 0) + s.minutes)
+  }
+  return rangeKeys(from, to).map((date) => ({ date, minutes: totals.get(date) ?? 0 }))
+}
+
+/** Wählt die Auflösung, bei der die Balken noch lesbar bleiben. */
+export function pickGranularity(from: ISODate, to: ISODate): Granularity {
+  const days = diffDays(from, to) + 1
+  if (days <= 62) return 'day'
+  if (days <= 400) return 'week'
+  return 'month'
+}
+
+export function bucketSeries(points: DayPoint[], granularity: Granularity): Bucket[] {
+  if (granularity === 'day') {
+    return points.map((p) => ({ key: p.date, label: p.date.slice(8), minutes: p.minutes, days: 1 }))
+  }
+
+  const buckets = new Map<ISODate, Bucket>()
+  for (const point of points) {
+    const key = granularity === 'week' ? startOfWeek(point.date) : startOfMonth(point.date)
+    const existing = buckets.get(key)
+    if (existing) {
+      existing.minutes += point.minutes
+      existing.days += 1
+    } else {
+      buckets.set(key, {
+        key,
+        label: granularity === 'week' ? `KW ${isoWeek(key).week}` : key.slice(0, 7),
+        minutes: point.minutes,
+        days: 1,
+      })
+    }
+  }
+  return [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+
+/**
+ * Gleitender Durchschnitt über `window` Tage. Die ersten Tage bleiben null,
+ * solange das Fenster noch nicht voll ist — sonst täuscht die Kurve am Anfang
+ * einen Einbruch vor.
+ */
+export function movingAverage(points: DayPoint[], window = 7): (number | null)[] {
+  const out: (number | null)[] = []
+  let sum = 0
+  for (let i = 0; i < points.length; i++) {
+    sum += points[i]?.minutes ?? 0
+    if (i >= window) sum -= points[i - window]?.minutes ?? 0
+    out.push(i >= window - 1 ? sum / window : null)
+  }
+  return out
+}
+
+export function activeDays(points: DayPoint[]): number {
+  return points.filter((p) => p.minutes > 0).length
+}
+
+/* ------------------------------------------------------------------ */
+
+export function subjectBreakdown(
+  sessions: SessionLike[],
+  subjects: Subject[],
+  from: ISODate,
+  to: ISODate,
+  today: ISODate = todayKey(),
+): SubjectStat[] {
+  const days = Math.max(1, diffDays(from, to) + 1)
+  const agg = new Map<string, { minutes: number; sessions: number; focusSum: number; focusCount: number }>()
+  let total = 0
+
+  for (const s of sessions) {
+    if (!inRange(s, from, to)) continue
+    const entry = agg.get(s.subject_id) ?? { minutes: 0, sessions: 0, focusSum: 0, focusCount: 0 }
+    entry.minutes += s.minutes
+    entry.sessions += 1
+    if (s.focus != null) {
+      entry.focusSum += s.focus
+      entry.focusCount += 1
+    }
+    agg.set(s.subject_id, entry)
+    total += s.minutes
+  }
+
+  // Letzte Session je Fach über den gesamten Datenbestand, nicht nur im Zeitraum.
+  const lastDate = new Map<string, ISODate>()
+  for (const s of sessions) {
+    if (s.minutes <= 0) continue
+    const prev = lastDate.get(s.subject_id)
+    if (!prev || s.date > prev) lastDate.set(s.subject_id, s.date)
+  }
+
+  return subjects
+    .map((subject) => {
+      const entry = agg.get(subject.id)
+      const last = lastDate.get(subject.id) ?? null
+      return {
+        subject,
+        minutes: entry?.minutes ?? 0,
+        sessions: entry?.sessions ?? 0,
+        share: total > 0 ? (entry?.minutes ?? 0) / total : 0,
+        goalMinutes: Math.round((subject.weekly_goal_minutes / 7) * days),
+        focusAverage: entry && entry.focusCount > 0 ? entry.focusSum / entry.focusCount : null,
+        lastDate: last,
+        daysSince: last ? diffDays(last, today) : null,
+      }
+    })
+    .sort((a, b) => b.minutes - a.minutes || a.subject.name.localeCompare(b.subject.name, 'de'))
+}
+
+/* ------------------------------------------------------------------ */
+
+/**
+ * Serie erreichter Tagesziele. Ein Tag zählt nur, wenn die Summe aller
+ * Sessions das Tagesziel erreicht. Der heutige Tag bricht die Serie nicht ab,
+ * solange er noch läuft — er zählt erst, wenn das Ziel erreicht ist.
+ */
+export function goalStreak(
+  sessions: SessionLike[],
+  dailyGoal: number,
+  today: ISODate = todayKey(),
+  range?: { from: ISODate; to: ISODate },
+): StreakInfo {
+  const totals = new Map<ISODate, number>()
+  let earliest: ISODate | null = null
+  for (const s of sessions) {
+    totals.set(s.date, (totals.get(s.date) ?? 0) + s.minutes)
+    if (!earliest || s.date < earliest) earliest = s.date
+  }
+
+  const reached = (date: ISODate) => dailyGoal > 0 && (totals.get(date) ?? 0) >= dailyGoal
+  const todayReached = reached(today)
+
+  let current = 0
+  let cursor = todayReached ? today : addDays(today, -1)
+  while (reached(cursor)) {
+    current += 1
+    cursor = addDays(cursor, -1)
+  }
+
+  let longest = 0
+  let run = 0
+  if (earliest) {
+    for (const date of rangeKeys(earliest, today)) {
+      if (reached(date)) {
+        run += 1
+        longest = Math.max(longest, run)
+      } else {
+        run = 0
+      }
+    }
+  }
+
+  let reachedInRange = 0
+  if (range) {
+    for (const date of rangeKeys(range.from, range.to)) {
+      if (reached(date)) reachedInRange += 1
+    }
+  }
+
+  return { current, longest: Math.max(longest, current), todayReached, reachedInRange }
+}
+
+/* ------------------------------------------------------------------ */
+
+/** Soll-Ist-Hochrechnung für einen laufenden Zeitraum. */
+export function projection(
+  points: DayPoint[],
+  goalMinutes: number,
+  today: ISODate = todayKey(),
+): Projection {
+  const minutes = points.reduce((sum, p) => sum + p.minutes, 0)
+  const total = points.length
+  const first = points[0]?.date
+  const last = points[total - 1]?.date
+
+  let daysElapsed = total
+  if (first && last) {
+    if (today < first) daysElapsed = 0
+    else if (today < last) daysElapsed = diffDays(first, today) + 1
+  }
+  daysElapsed = Math.min(Math.max(daysElapsed, 0), total)
+  const daysRemaining = Math.max(0, total - daysElapsed)
+
+  const remainingMinutes = Math.max(0, goalMinutes - minutes)
+  const perDaySoFar = daysElapsed > 0 ? minutes / daysElapsed : 0
+
+  return {
+    minutes,
+    goalMinutes,
+    remainingMinutes,
+    daysElapsed,
+    daysRemaining,
+    perRemainingDay: daysRemaining > 0 ? Math.ceil(remainingMinutes / daysRemaining) : remainingMinutes,
+    projected: Math.round(minutes + perDaySoFar * daysRemaining),
+    onTrack: goalMinutes <= 0 ? true : minutes + perDaySoFar * daysRemaining >= goalMinutes,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+
+export function records(sessions: Session[], dailyGoal: number, today: ISODate = todayKey()): Records {
+  const totals = new Map<ISODate, number>()
+  const weeks = new Map<ISODate, number>()
+  let longestSession = 0
+
+  for (const s of sessions) {
+    totals.set(s.date, (totals.get(s.date) ?? 0) + s.minutes)
+    const week = startOfWeek(s.date)
+    weeks.set(week, (weeks.get(week) ?? 0) + s.minutes)
+    longestSession = Math.max(longestSession, s.minutes)
+  }
+
+  let bestDay: DayPoint | null = null
+  for (const [date, minutes] of totals) {
+    if (!bestDay || minutes > bestDay.minutes) bestDay = { date, minutes }
+  }
+
+  let bestWeek: { key: ISODate; minutes: number } | null = null
+  for (const [key, minutes] of weeks) {
+    if (!bestWeek || minutes > bestWeek.minutes) bestWeek = { key, minutes }
+  }
+
+  return {
+    bestDay,
+    bestWeek,
+    longestSession,
+    bestStreak: goalStreak(sessions, dailyGoal, today).longest,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+
+export interface ExamProgress {
+  exam: Exam
+  subject: Subject | undefined
+  daysLeft: number
+  /** Lernzeit im Fach seit dem Anlegen der Prüfung. */
+  investedMinutes: number
+  remainingMinutes: number | null
+  perDayMinutes: number | null
+  isPast: boolean
+}
+
+export function examProgress(
+  exam: Exam,
+  sessions: SessionLike[],
+  subjectById: Map<string, Subject>,
+  today: ISODate = todayKey(),
+): ExamProgress {
+  const since = exam.created_at.slice(0, 10)
+  const invested = sessions
+    .filter((s) => s.subject_id === exam.subject_id && s.date >= since && s.date <= exam.date)
+    .reduce((sum, s) => sum + s.minutes, 0)
+
+  const daysLeft = diffDays(today, exam.date)
+  const remaining = exam.target_minutes == null ? null : Math.max(0, exam.target_minutes - invested)
+
+  return {
+    exam,
+    subject: subjectById.get(exam.subject_id),
+    daysLeft,
+    investedMinutes: invested,
+    remainingMinutes: remaining,
+    perDayMinutes:
+      remaining == null ? null : daysLeft > 0 ? Math.ceil(remaining / daysLeft) : remaining,
+    isPast: daysLeft < 0,
+  }
+}
