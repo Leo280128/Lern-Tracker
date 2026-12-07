@@ -15,8 +15,8 @@ interface Props {
 const TOP = 18
 const HEIGHT = 124
 const LABEL_H = 22
-const BAR_W = 12
-const RADIUS = 6
+const BAR_W = 10
+const RADIUS = 5
 
 /**
  * Sieben senkrechte Füllstandsanzeigen, eine je Wochentag. Die helle Spur
@@ -47,7 +47,7 @@ export function WeekBars({ points, goal, today }: Props) {
       >
         <defs>
           <linearGradient id={`week-${id}`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="var(--accent-2)" />
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.55" />
             <stop offset="100%" stopColor="var(--accent)" />
           </linearGradient>
         </defs>

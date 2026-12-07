@@ -133,8 +133,8 @@ export function Today() {
                 progress={
                   view.streak.longest > 0 ? view.streak.current / view.streak.longest : 0
                 }
-                size={92}
-                stroke={10}
+                size={88}
+                stroke={8}
                 centerText={String(view.streak.current)}
                 centerSub="Serie"
                 label={`${view.streak.current} Tage Serie, Rekord ${view.streak.longest}`}
@@ -175,7 +175,7 @@ export function Today() {
               </p>
             </div>
             <span className="spacer" />
-            <GoalRing progress={progress} size={100} stroke={11} />
+            <GoalRing progress={progress} size={96} stroke={9} />
           </div>
         </div>
 

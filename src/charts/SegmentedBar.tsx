@@ -60,7 +60,12 @@ export function SegmentedBar({ segments, total }: Props) {
       >
         {blocks.map(({ segment, x, w }) => {
           const share = formatPercent(segment.minutes / total)
-          const fits = w >= share.length * CHAR_W + LABEL_PAD
+          // Name mit in die Fläche schreiben, wo Platz ist: dann hängt die
+          // Zuordnung nicht am Farbton, sondern steht da. Sonst nur der
+          // Anteil, und bei ganz schmalen Blöcken gar nichts.
+          const withName = `${segment.name} · ${share}`
+          const label = w >= withName.length * CHAR_W + LABEL_PAD ? withName : share
+          const fits = w >= label.length * CHAR_W + LABEL_PAD
           const reveal = () =>
             show({
               x: x + w / 2,
@@ -91,7 +96,7 @@ export function SegmentedBar({ segments, total }: Props) {
                     fontWeight: 650,
                   }}
                 >
-                  {share}
+                  {label}
                 </text>
               ) : null}
               <rect

@@ -17,7 +17,7 @@ interface Props {
 export function GoalRing({
   progress,
   size = 96,
-  stroke = 10,
+  stroke = 8,
   label,
   from = 'var(--accent)',
   to = 'var(--accent-2)',
@@ -42,15 +42,8 @@ export function GoalRing({
       <defs>
         <linearGradient id={`ring-${id}`} x1="0" y1="1" x2="1" y2="0">
           <stop offset="0%" stopColor={done ? 'var(--good)' : from} />
-          <stop offset="100%" stopColor={done ? 'var(--accent)' : to} />
+          <stop offset="100%" stopColor={done ? 'var(--accent-2)' : to} />
         </linearGradient>
-        <filter id={`glow-${id}`} x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="4" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       <circle
@@ -72,14 +65,13 @@ export function GoalRing({
         strokeDasharray={circumference}
         strokeDashoffset={circumference * (1 - clamped)}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        filter={clamped > 0.02 ? `url(#glow-${id})` : undefined}
       />
       <text
         x={size / 2}
         y={size / 2 + (centerSub ? 1 : 6)}
         textAnchor="middle"
         className="num"
-        style={{ fill: 'var(--ink)', fontSize: size / 5.2, fontWeight: 700, letterSpacing: '-0.03em' }}
+        style={{ fill: 'var(--ink)', fontSize: size / 5.4, fontWeight: 600, letterSpacing: '-0.03em' }}
       >
         {centerText ?? `${Math.round(clamped * 100)}%`}
       </text>
@@ -88,7 +80,7 @@ export function GoalRing({
           x={size / 2}
           y={size / 2 + size / 7}
           textAnchor="middle"
-          style={{ fill: 'var(--ink-2)', fontSize: size / 11, fontWeight: 600 }}
+          style={{ fill: 'var(--ink-2)', fontSize: size / 11.5, fontWeight: 550 }}
         >
           {centerSub}
         </text>

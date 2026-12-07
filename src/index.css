@@ -1,32 +1,39 @@
 /* =====================================================================
    Design-Tokens
-   Dunkel ist der Hauptmodus: tiefe, leicht blaustichige Fläche mit zwei
-   weichen Lichtquellen, darüber Karten aus mattem Glas. Hell ist die
-   ruhige Entsprechung derselben Struktur.
+   Material statt Farbe: die Bausteine sind durchlässige Glasflächen mit
+   Lichtkante und Reflex. Farbe kommt aus dem Untergrund durch das Glas,
+   nicht aus Farbverläufen auf dem Glas.
    ===================================================================== */
 :root {
   color-scheme: light;
 
-  --plane: #eef1f8;
-  --plane-2: #f7f9fd;
-  --glow-a: rgba(74, 155, 255, 0.22);
-  --glow-b: rgba(255, 138, 76, 0.14);
+  --plane: #e9edf5;
+  --plane-2: #f6f8fc;
+  /* Dezent: das Licht soll die Fläche tönen, nicht den Text überstrahlen. */
+  --glow-a: rgba(74, 155, 255, 0.16);
+  --glow-b: rgba(255, 138, 76, 0.09);
 
-  --surface: rgba(255, 255, 255, 0.78);
-  --surface-solid: #ffffff;
-  --surface-2: rgba(16, 24, 40, 0.045);
-  --surface-3: rgba(16, 24, 40, 0.09);
+  --surface: rgba(255, 255, 255, 0.55);
+  --surface-solid: #fbfcfe;
+  --surface-2: rgba(255, 255, 255, 0.52);
+  --surface-3: rgba(255, 255, 255, 0.85);
 
   --ink: #0d1424;
-  --ink-2: #5a6782;
-  --ink-muted: #8793ab;
+  --ink-2: #51607b;
+  --ink-muted: #76829a;
   --ink-on-fill: #ffffff;
 
-  --grid: rgba(16, 24, 40, 0.08);
-  --axis: rgba(16, 24, 40, 0.18);
-  --border: rgba(16, 24, 40, 0.1);
-  --border-strong: rgba(16, 24, 40, 0.18);
-  --sheen: rgba(255, 255, 255, 0.9);
+  --grid: rgba(16, 24, 40, 0.07);
+  --axis: rgba(16, 24, 40, 0.16);
+  /* Spur hinter Balken und Ringen — muss auf der Karte sichtbar bleiben. */
+  --track: rgba(16, 24, 40, 0.09);
+  --border: rgba(16, 24, 40, 0.07);
+  --border-strong: rgba(16, 24, 40, 0.14);
+
+  /* Lichtkante an der Oberkante, Reflex über der Fläche. */
+  --edge: rgba(255, 255, 255, 0.9);
+  --specular: rgba(255, 255, 255, 0.55);
+  --blur: blur(30px) saturate(1.7);
 
   --series-1: #257de0;
   --series-2: #f47230;
@@ -37,7 +44,7 @@
   --series-7: #6a4ce2;
   --series-8: #ec4647;
 
-  --heat-0: rgba(16, 24, 40, 0.07);
+  --heat-0: rgba(16, 24, 40, 0.06);
   --heat-1: #b6d5f8;
   --heat-2: #84b9f3;
   --heat-3: #519ced;
@@ -52,49 +59,50 @@
   --delta-up: #006c10;
 
   --accent: #2b7fff;
-  --accent-2: #7c5cf5;
+  --accent-2: #5b9dff;
+  --accent-ink: #11427f;
+  --accent-wash: rgba(43, 127, 255, 0.12);
+  --accent-ring: rgba(43, 127, 255, 0.34);
   --timer-from: #e8641f;
-  --timer-to: #f6b06e;
-  --accent-wash: rgba(43, 127, 255, 0.1);
-  --accent-ring: rgba(43, 127, 255, 0.28);
+  --timer-to: #f3a062;
 
-  --radius-xl: 22px;
+  --radius-xl: 24px;
   --radius-lg: 18px;
-  --radius: 13px;
-  --radius-sm: 9px;
+  --radius: 14px;
+  --radius-sm: 10px;
 
-  --shadow: 0 1px 2px rgba(13, 20, 36, 0.05), 0 10px 30px -14px rgba(13, 20, 36, 0.22);
-  --shadow-glow: 0 8px 30px -10px rgba(43, 127, 255, 0.4);
+  --shadow: 0 1px 1px rgba(13, 20, 36, 0.04), 0 16px 36px -24px rgba(13, 20, 36, 0.3);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 44px;
 }
 
-/* Dunkle Fassung — einmal für die Systemeinstellung, einmal für den
-   Umschalter in der App, damit beide Richtungen gewinnen können. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
 
-    --plane: #05070f;
-    --plane-2: #090d18;
-    --glow-a: rgba(56, 120, 255, 0.3);
-    --glow-b: rgba(255, 106, 61, 0.2);
+    --plane: #070a12;
+    --plane-2: #0c1019;
+    --glow-a: rgba(56, 120, 255, 0.18);
+    --glow-b: rgba(255, 106, 61, 0.1);
 
-    --surface: rgba(20, 27, 44, 0.58);
-    --surface-solid: #111726;
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-solid: #141926;
     --surface-2: rgba(255, 255, 255, 0.05);
     --surface-3: rgba(255, 255, 255, 0.1);
 
-    --ink: #eaeffb;
-    --ink-2: #93a0bd;
-    --ink-muted: #677691;
+    --ink: #f1f4fb;
+    --ink-2: #aab4ca;
+    --ink-muted: #7e8aa3;
 
-    --grid: rgba(255, 255, 255, 0.07);
-    --axis: rgba(255, 255, 255, 0.16);
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --sheen: rgba(255, 255, 255, 0.12);
+    --grid: rgba(255, 255, 255, 0.06);
+    --axis: rgba(255, 255, 255, 0.14);
+    --track: rgba(255, 255, 255, 0.09);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    --edge: rgba(255, 255, 255, 0.2);
+    --specular: rgba(255, 255, 255, 0.07);
 
     --series-1: #338ced;
     --series-2: #e76624;
@@ -105,7 +113,7 @@
     --series-7: #9887ef;
     --series-8: #eb6263;
 
-    --heat-0: rgba(255, 255, 255, 0.06);
+    --heat-0: rgba(255, 255, 255, 0.05);
     --heat-1: #1757ac;
     --heat-2: #1b64be;
     --heat-3: #2370cd;
@@ -116,39 +124,42 @@
     --delta-up: #53c556;
 
     --accent: #4a9bff;
-    --accent-2: #8b6cf8;
+    --accent-2: #7fbcff;
+    --accent-ink: #dbe9ff;
+    --accent-wash: rgba(74, 155, 255, 0.14);
+    --accent-ring: rgba(74, 155, 255, 0.38);
     --timer-from: #ff8a4c;
-    --timer-to: #ffd3ab;
-    --accent-wash: rgba(74, 155, 255, 0.16);
-    --accent-ring: rgba(74, 155, 255, 0.4);
+    --timer-to: #ffc49a;
 
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
-    --shadow-glow: 0 10px 40px -12px rgba(74, 155, 255, 0.5);
+    --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --plane: #05070f;
-  --plane-2: #090d18;
-  --glow-a: rgba(56, 120, 255, 0.3);
-  --glow-b: rgba(255, 106, 61, 0.2);
+  --plane: #070a12;
+  --plane-2: #0c1019;
+  --glow-a: rgba(56, 120, 255, 0.18);
+  --glow-b: rgba(255, 106, 61, 0.1);
 
-  --surface: rgba(20, 27, 44, 0.58);
-  --surface-solid: #111726;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-solid: #141926;
   --surface-2: rgba(255, 255, 255, 0.05);
   --surface-3: rgba(255, 255, 255, 0.1);
 
-  --ink: #eaeffb;
-  --ink-2: #93a0bd;
-  --ink-muted: #677691;
+  --ink: #f1f4fb;
+  --ink-2: #aab4ca;
+  --ink-muted: #7e8aa3;
 
-  --grid: rgba(255, 255, 255, 0.07);
-  --axis: rgba(255, 255, 255, 0.16);
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --sheen: rgba(255, 255, 255, 0.12);
+  --grid: rgba(255, 255, 255, 0.06);
+  --axis: rgba(255, 255, 255, 0.14);
+  --track: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --edge: rgba(255, 255, 255, 0.2);
+  --specular: rgba(255, 255, 255, 0.07);
 
   --series-1: #338ced;
   --series-2: #e76624;
@@ -159,7 +170,7 @@
   --series-7: #9887ef;
   --series-8: #eb6263;
 
-  --heat-0: rgba(255, 255, 255, 0.06);
+  --heat-0: rgba(255, 255, 255, 0.05);
   --heat-1: #1757ac;
   --heat-2: #1b64be;
   --heat-3: #2370cd;
@@ -170,14 +181,14 @@
   --delta-up: #53c556;
 
   --accent: #4a9bff;
-  --accent-2: #8b6cf8;
-  --accent-wash: rgba(74, 155, 255, 0.16);
-  --accent-ring: rgba(74, 155, 255, 0.4);
+  --accent-2: #7fbcff;
+  --accent-ink: #dbe9ff;
+  --accent-wash: rgba(74, 155, 255, 0.14);
+  --accent-ring: rgba(74, 155, 255, 0.38);
   --timer-from: #ff8a4c;
-  --timer-to: #ffd3ab;
+  --timer-to: #ffc49a;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
-  --shadow-glow: 0 10px 40px -12px rgba(74, 155, 255, 0.5);
+  --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
 }
 
 /* ===== Grundlagen ================================================== */
@@ -197,7 +208,7 @@ body {
   color: var(--ink);
   font-family: var(--font);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: none;
@@ -211,9 +222,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60rem 40rem at 12% -8%, var(--glow-a), transparent 62%),
-    radial-gradient(48rem 38rem at 104% 86%, var(--glow-b), transparent 60%),
-    linear-gradient(170deg, var(--plane-2), var(--plane) 46%);
+    radial-gradient(60rem 40rem at 10% -10%, var(--glow-a), transparent 60%),
+    radial-gradient(46rem 36rem at 106% 88%, var(--glow-b), transparent 58%),
+    linear-gradient(170deg, var(--plane-2), var(--plane) 48%);
 }
 
 h1,
@@ -221,15 +232,15 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 h1 {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
 }
 h2 {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
 }
 h3 {
   font-size: 0.95rem;
@@ -257,7 +268,7 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .num {
@@ -276,6 +287,32 @@ textarea {
   border: 0;
 }
 
+/* =====================================================================
+   Glas — ein Rezept, das alle Bausteine teilen.
+   Lichtkante oben, hauchfeiner Innenrand, weicher Schatten darunter.
+   ===================================================================== */
+.glass,
+.card,
+.nav,
+.btn,
+.chip,
+.badge,
+.segmented,
+.input,
+.textarea,
+.select,
+.tooltip,
+.sheet,
+.nav__theme {
+  background: var(--surface);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    var(--shadow);
+}
+
 /* ===== App-Shell =================================================== */
 .app {
   min-height: 100vh;
@@ -289,7 +326,7 @@ textarea {
   width: 100%;
   max-width: 940px;
   margin: 0 auto;
-  padding: 20px 16px calc(104px + env(safe-area-inset-bottom));
+  padding: 22px 16px calc(106px + env(safe-area-inset-bottom));
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
 }
@@ -304,16 +341,14 @@ textarea {
   display: flex;
   justify-content: center;
   gap: 2px;
-  padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  border-top: 1px solid var(--border);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  border-width: 1px 0 0;
 }
 
 .nav__item {
   flex: 1 1 0;
-  max-width: 120px;
+  max-width: 124px;
   min-height: var(--tap);
   display: flex;
   flex-direction: column;
@@ -321,22 +356,27 @@ textarea {
   justify-content: center;
   gap: 3px;
   padding: 4px 2px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink-2);
   text-decoration: none;
   font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 550;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.18s ease, background 0.18s ease;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
 
+.nav__item:hover {
+  color: var(--ink);
+}
+
+/* Aktiv ist eine getönte Glaskapsel, kein gefüllter Block. */
 .nav__item[aria-current='page'] {
-  color: var(--ink-on-fill);
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  box-shadow: var(--shadow-glow);
+  color: var(--accent);
+  background: var(--accent-wash);
+  border-color: var(--accent-ring);
+  box-shadow: inset 0 1px 0 var(--edge);
 }
 
 .nav__brand,
@@ -359,10 +399,9 @@ textarea {
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    gap: 8px;
+    gap: 6px;
     padding: 18px 12px;
-    border-top: 0;
-    border-right: 1px solid var(--border);
+    border-width: 0 1px 0 0;
   }
 
   .nav__item {
@@ -381,13 +420,13 @@ textarea {
     width: 42px;
     height: 42px;
     margin-bottom: 14px;
-    border-radius: 13px;
-    background: linear-gradient(140deg, var(--accent), var(--accent-2));
-    color: #fff;
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    box-shadow: var(--shadow-glow);
+    border-radius: 14px;
+    background: var(--accent-wash);
+    border: 1px solid var(--accent-ring);
+    color: var(--accent);
+    font-size: 0.95rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
   }
 
   .nav__rail-end {
@@ -409,18 +448,15 @@ textarea {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-2);
+  border-radius: 15px;
   color: var(--ink-2);
 }
 
 .nav__theme:hover {
   color: var(--ink);
-  border-color: var(--border-strong);
 }
 
-/* ===== Bausteine =================================================== */
+/* ===== Karten ====================================================== */
 .page-head {
   display: flex;
   align-items: flex-end;
@@ -436,24 +472,22 @@ textarea {
 
 .card {
   position: relative;
-  background: var(--surface);
-  backdrop-filter: blur(22px) saturate(1.3);
-  -webkit-backdrop-filter: blur(22px) saturate(1.3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  padding: 18px;
-  box-shadow: var(--shadow);
+  padding: 20px;
   overflow: hidden;
 }
 
-/* Feiner Lichtsaum auf der Oberkante — das, was Glas wie Glas aussehen lässt. */
-.card::before {
+/* Reflex: eine weiche Aufhellung aus der oberen linken Ecke. */
+.card::after {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  inset: 0;
   pointer-events: none;
+  background: radial-gradient(130% 90% at 0% 0%, var(--specular), transparent 58%);
+}
+
+.card > * {
+  position: relative;
 }
 
 .card--plain {
@@ -465,25 +499,42 @@ textarea {
   margin-top: 14px;
 }
 
+.card--fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.card--fill > .card__grow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.card--fill > .card__grow:not(.hero) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
 .card__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
+/* Ruhige Überschrift statt gesperrter Versalien — das war ein Teil des Lärms. */
 .card__title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--ink-2);
 }
 
 .grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 @media (min-width: 620px) {
@@ -495,15 +546,13 @@ textarea {
   }
 }
 
-/* Dashboard: zwei Spalten ab Tablet, die breite links. */
 .dash {
   display: grid;
   gap: 14px;
 }
 
 /* Erst ab der Breite zweispaltig, ab der auch die Icon-Schiene steht.
-   Im iPad-Hochformat (768 px) wären zwei Spalten zu eng — dort liest sich
-   eine Spalte in voller Breite deutlich besser. */
+   Im iPad-Hochformat (768 px) liest sich eine Spalte deutlich besser. */
 @media (min-width: 860px) {
   .dash {
     grid-template-columns: 1.35fr 1fr;
@@ -517,26 +566,6 @@ textarea {
   margin-top: 0;
 }
 
-/* Inhalt in gleich hohen Karten sinnvoll verteilen. */
-.card--fill {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Füllt die verbleibende Höhe und zentriert den Inhalt — die eigene
-   Flussrichtung des Elements (etwa .hero als Zeile) bleibt erhalten. */
-.card--fill > .card__grow {
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-
-.card--fill > .card__grow:not(.hero) {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-}
-
 /* ===== Buttons ===================================================== */
 .btn {
   display: inline-flex;
@@ -545,59 +574,63 @@ textarea {
   gap: 7px;
   min-height: var(--tap);
   padding: 0 17px;
-  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--surface-2);
   color: var(--ink);
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 550;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
 
 .btn:hover {
   background: var(--surface-3);
+  border-color: var(--border-strong);
 }
 
 .btn:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
+/* Die Hauptaktion ist getöntes Glas, kein Farbklotz. */
 .btn--primary {
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: var(--shadow-glow);
+  background: var(--accent-wash);
+  border-color: var(--accent-ring);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .btn--primary:hover {
-  filter: brightness(1.08);
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .btn--ghost {
-  border-color: transparent;
   background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: var(--ink-2);
 }
 
 .btn--ghost:hover {
-  background: var(--surface-2);
+  background: var(--track);
+  border-color: transparent;
   color: var(--ink);
 }
 
 .btn--danger {
   color: var(--critical);
-  border-color: color-mix(in srgb, var(--critical) 42%, transparent);
-  background: transparent;
+  border-color: color-mix(in srgb, var(--critical) 36%, transparent);
 }
 
 .btn--danger:hover {
   background: color-mix(in srgb, var(--critical) 12%, transparent);
+  border-color: color-mix(in srgb, var(--critical) 50%, transparent);
 }
 
 .btn--sm {
-  min-height: 35px;
+  min-height: 36px;
   padding: 0 13px;
   font-size: 0.84rem;
 }
@@ -640,7 +673,7 @@ textarea {
 
 .field__label {
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink-2);
 }
 
@@ -650,8 +683,6 @@ textarea {
   width: 100%;
   min-height: var(--tap);
   padding: 10px 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--ink);
 }
@@ -659,13 +690,13 @@ textarea {
 .textarea {
   min-height: 74px;
   resize: vertical;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .input:focus,
 .select:focus,
 .textarea:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-ring);
   outline-offset: -1px;
   background: var(--surface-3);
 }
@@ -674,9 +705,7 @@ textarea {
   display: inline-flex;
   padding: 4px;
   gap: 2px;
-  background: var(--surface-2);
   border-radius: 999px;
-  border: 1px solid var(--border);
   overflow-x: auto;
   max-width: 100%;
 }
@@ -684,19 +713,25 @@ textarea {
 .segmented__btn {
   min-height: 34px;
   padding: 0 14px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--ink-2);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 550;
   white-space: nowrap;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.segmented__btn:hover {
+  color: var(--ink);
 }
 
 .segmented__btn[aria-pressed='true'] {
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  color: #ffffff;
+  background: var(--accent-wash);
+  border-color: var(--accent-ring);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .chip {
@@ -705,22 +740,22 @@ textarea {
   gap: 7px;
   min-height: 36px;
   padding: 0 13px;
-  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface-2);
   font-size: 0.86rem;
-  font-weight: 600;
+  font-weight: 550;
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
 .chip[aria-pressed='true'] {
   border-color: var(--accent-ring);
   background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .swatch {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 3px;
   flex: 0 0 auto;
 }
@@ -729,13 +764,12 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   color: var(--ink-2);
   font-size: 0.74rem;
-  font-weight: 650;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--edge);
 }
 
 /* ===== Kennzahlen ================================================== */
@@ -747,51 +781,51 @@ textarea {
 }
 
 .hero__value {
-  font-size: clamp(2.2rem, 7vw, 3rem);
-  font-weight: 700;
+  font-size: clamp(1.9rem, 5.4vw, 2.35rem);
+  font-weight: 600;
   letter-spacing: -0.035em;
-  line-height: 1.02;
+  line-height: 1.05;
 }
 
 .hero__label {
   color: var(--ink-2);
   font-size: 0.86rem;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 .greeting__hello {
   color: var(--ink-2);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .greeting__name {
-  font-size: clamp(1.8rem, 6vw, 2.4rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  margin: 2px 0 6px;
+  font-size: clamp(1.5rem, 4.2vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin: 3px 0 7px;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .stat__value {
-  font-size: 1.45rem;
-  font-weight: 700;
+  font-size: 1.3rem;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 
 .stat__label {
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: 0.78rem;
+  font-weight: 550;
   color: var(--ink-2);
 }
 
 .stat__hint {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--ink-muted);
 }
 
@@ -811,17 +845,15 @@ textarea {
 
 .table th {
   text-align: left;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 600;
   color: var(--ink-2);
-  padding: 0 8px 8px 0;
+  padding: 0 8px 9px 0;
   border-bottom: 1px solid var(--border);
 }
 
 .table td {
-  padding: 10px 8px 10px 0;
+  padding: 11px 8px 11px 0;
   border-bottom: 1px solid var(--grid);
   vertical-align: middle;
 }
@@ -837,7 +869,7 @@ textarea {
 }
 
 .empty {
-  padding: 24px 14px;
+  padding: 26px 14px;
   text-align: center;
   color: var(--ink-2);
   font-size: 0.9rem;
@@ -868,7 +900,7 @@ textarea {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 9px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--grid);
 }
 
@@ -877,7 +909,7 @@ textarea {
 }
 
 .subject-bar {
-  width: 4px;
+  width: 3px;
   height: 22px;
   border-radius: 2px;
   flex: 0 0 auto;
@@ -891,9 +923,9 @@ textarea {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(3, 5, 12, 0.6);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(5, 8, 16, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   padding: 0;
 }
 
@@ -909,17 +941,16 @@ textarea {
   max-width: 520px;
   max-height: 92vh;
   overflow-y: auto;
+  /* Deckend: über wechselndem Hintergrund muss Formulartext ruhig stehen. */
   background: var(--surface-solid);
-  border: 1px solid var(--border);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
-  box-shadow: 0 -10px 60px -20px rgba(0, 0, 0, 0.7);
+  padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 620px) {
   .sheet {
     border-radius: var(--radius-xl);
-    padding-bottom: 20px;
+    padding-bottom: 22px;
   }
 }
 
@@ -928,13 +959,13 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .sheet__actions {
   display: flex;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 .sheet__actions .btn {
@@ -967,7 +998,7 @@ textarea {
 .chart__value {
   fill: var(--ink);
   font-size: 10px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .chart__goal {
@@ -977,7 +1008,7 @@ textarea {
 }
 
 .chart__track {
-  fill: var(--surface-2);
+  fill: var(--track);
 }
 
 .chart__hit {
@@ -985,28 +1016,21 @@ textarea {
   cursor: pointer;
 }
 
-.chart__hit:hover + .chart__bar,
-.chart__bar--active {
-  filter: brightness(1.18);
-}
-
 .tooltip {
   position: absolute;
   z-index: 40;
   pointer-events: none;
-  min-width: 118px;
-  padding: 9px 11px;
+  min-width: 120px;
+  padding: 10px 12px;
   border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
   background: var(--surface-solid);
-  box-shadow: var(--shadow);
   font-size: 0.78rem;
-  line-height: 1.35;
+  line-height: 1.4;
   transform: translate(-50%, -100%);
 }
 
 .tooltip__title {
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: 4px;
 }
 
@@ -1028,7 +1052,7 @@ textarea {
 }
 
 .ring__track {
-  stroke: var(--surface-3);
+  stroke: var(--track);
 }
 
 .ring__fill {
@@ -1050,7 +1074,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--ink-2);
 }
 
@@ -1063,9 +1087,9 @@ textarea {
 /* ===== Balken in Listen ============================================ */
 .meter {
   position: relative;
-  height: 8px;
+  height: 7px;
   border-radius: 999px;
-  background: var(--surface-3);
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -1073,6 +1097,7 @@ textarea {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
+  opacity: 0.85;
   transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1101,26 +1126,24 @@ textarea {
 
 .weekgrid thead th {
   padding: 6px 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.74rem;
+  font-weight: 600;
   color: var(--ink-2);
   text-align: center;
 }
 
 .weekgrid__subject {
   min-width: 108px;
-  padding: 6px 10px 6px 0 !important;
+  padding: 7px 10px 7px 0 !important;
   text-align: left;
-  font-weight: 650;
+  font-weight: 550;
   color: var(--ink);
 }
 
 .weekgrid__cell {
   width: 100%;
   min-height: 42px;
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
@@ -1130,17 +1153,17 @@ textarea {
 }
 
 .weekgrid__cell:hover {
-  background: var(--surface-2);
+  background: var(--track);
   color: var(--ink);
 }
 
 .weekgrid__cell--filled {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .weekgrid__cell--today {
-  box-shadow: inset 0 0 0 1px var(--accent-ring);
+  border-color: var(--accent-ring);
   background: var(--accent-wash);
 }
 
@@ -1148,7 +1171,7 @@ textarea {
   text-align: right;
   padding-right: 4px !important;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1156,24 +1179,22 @@ textarea {
 .weekgrid tfoot th {
   border-bottom: 0;
   border-top: 1px solid var(--border);
-  padding-top: 8px;
+  padding-top: 9px;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
 .weekgrid tfoot .weekgrid__subject {
   text-align: left;
   color: var(--ink-2);
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
 }
 
 .weekgrid__dots {
   display: block;
   font-size: 0.6rem;
-  line-height: 1;
+  line-height: 1.2;
   color: var(--ink-muted);
 }
 

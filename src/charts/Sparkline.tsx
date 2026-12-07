@@ -48,11 +48,11 @@ export function Sparkline({ points, width = 260, height = 64, dots = true }: Pro
     >
       <defs>
         <linearGradient id={`spark-${id}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--accent-2)" />
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.55" />
           <stop offset="100%" stopColor="var(--accent)" />
         </linearGradient>
         <linearGradient id={`sparkfill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.16" />
           <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
         </linearGradient>
       </defs>
