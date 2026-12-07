@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { clearDirty, getDirty, getMeta, putRows, readAll, setMeta, type AnyLocalRow } from '../db'
+import { defaultSettings } from '../seed'
 import { emitRemoteChange, onLocalChange } from '../bus'
 import type { SyncTable } from '../types'
 import { getClient } from './supabase'
@@ -138,8 +139,15 @@ async function run(): Promise<void> {
         localByTable[table] as unknown as (Versioned & { dirty: 0 | 1 })[],
         remote,
       )
-      if (writes.length > 0) {
-        await putRows(table, writes as unknown as AnyLocalRow[])
+      // Eine Einstellungs-Zeile vom Server kann aus einer älteren App-Version
+      // stammen; fehlende Felder kommen aus den Standardwerten.
+      const prepared =
+        table === 'settings'
+          ? writes.map((row) => ({ ...defaultSettings(), ...row, dirty: 0 as const }))
+          : writes
+
+      if (prepared.length > 0) {
+        await putRows(table, prepared as unknown as AnyLocalRow[])
         changed = true
       }
       await setMeta(PULL_KEY(table), latestStamp(remote, since))

@@ -1,21 +1,32 @@
-/* ===== Design-Tokens =============================================== */
+/* =====================================================================
+   Design-Tokens
+   Dunkel ist der Hauptmodus: tiefe, leicht blaustichige Fläche mit zwei
+   weichen Lichtquellen, darüber Karten aus mattem Glas. Hell ist die
+   ruhige Entsprechung derselben Struktur.
+   ===================================================================== */
 :root {
   color-scheme: light;
 
-  --plane: #f9f9f9;
-  --surface: #ffffff;
-  --surface-2: #f2f2f2;
-  --surface-3: #e9e9e9;
+  --plane: #eef1f8;
+  --plane-2: #f7f9fd;
+  --glow-a: rgba(74, 155, 255, 0.22);
+  --glow-b: rgba(255, 138, 76, 0.14);
 
-  --ink: #191919;
-  --ink-2: #666666;
-  --ink-muted: #8c8c8c;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-solid: #ffffff;
+  --surface-2: rgba(16, 24, 40, 0.045);
+  --surface-3: rgba(16, 24, 40, 0.09);
+
+  --ink: #0d1424;
+  --ink-2: #5a6782;
+  --ink-muted: #8793ab;
   --ink-on-fill: #ffffff;
 
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.1);
-  --border-strong: rgba(11, 11, 11, 0.18);
+  --grid: rgba(16, 24, 40, 0.08);
+  --axis: rgba(16, 24, 40, 0.18);
+  --border: rgba(16, 24, 40, 0.1);
+  --border-strong: rgba(16, 24, 40, 0.18);
+  --sheen: rgba(255, 255, 255, 0.9);
 
   --series-1: #257de0;
   --series-2: #f47230;
@@ -26,7 +37,7 @@
   --series-7: #6a4ce2;
   --series-8: #ec4647;
 
-  --heat-0: #ececec;
+  --heat-0: rgba(16, 24, 40, 0.07);
   --heat-1: #b6d5f8;
   --heat-2: #84b9f3;
   --heat-3: #519ced;
@@ -40,36 +51,50 @@
   --critical: #dc3c3d;
   --delta-up: #006c10;
 
-  --accent: var(--series-1);
-  --accent-wash: rgba(37, 125, 224, 0.1);
+  --accent: #2b7fff;
+  --accent-2: #7c5cf5;
+  --timer-from: #e8641f;
+  --timer-to: #f6b06e;
+  --accent-wash: rgba(43, 127, 255, 0.1);
+  --accent-ring: rgba(43, 127, 255, 0.28);
 
-  --radius-lg: 16px;
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius-xl: 22px;
+  --radius-lg: 18px;
+  --radius: 13px;
+  --radius-sm: 9px;
 
-  --shadow: 0 1px 2px rgba(11, 11, 11, 0.05), 0 4px 12px rgba(11, 11, 11, 0.04);
+  --shadow: 0 1px 2px rgba(13, 20, 36, 0.05), 0 10px 30px -14px rgba(13, 20, 36, 0.22);
+  --shadow-glow: 0 8px 30px -10px rgba(43, 127, 255, 0.4);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-
   --tap: 44px;
 }
 
+/* Dunkle Fassung — einmal für die Systemeinstellung, einmal für den
+   Umschalter in der App, damit beide Richtungen gewinnen können. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
-    --plane: #0b0b0b;
-    --surface: #191919;
-    --surface-2: #212121;
-    --surface-3: #2b2b2b;
 
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --ink-muted: #7a7a7a;
+    --plane: #05070f;
+    --plane-2: #090d18;
+    --glow-a: rgba(56, 120, 255, 0.3);
+    --glow-b: rgba(255, 106, 61, 0.2);
 
-    --grid: #303030;
-    --axis: #474747;
-    --border: rgba(255, 255, 255, 0.1);
+    --surface: rgba(20, 27, 44, 0.58);
+    --surface-solid: #111726;
+    --surface-2: rgba(255, 255, 255, 0.05);
+    --surface-3: rgba(255, 255, 255, 0.1);
+
+    --ink: #eaeffb;
+    --ink-2: #93a0bd;
+    --ink-muted: #677691;
+
+    --grid: rgba(255, 255, 255, 0.07);
+    --axis: rgba(255, 255, 255, 0.16);
+    --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.18);
+    --sheen: rgba(255, 255, 255, 0.12);
 
     --series-1: #338ced;
     --series-2: #e76624;
@@ -80,7 +105,7 @@
     --series-7: #9887ef;
     --series-8: #eb6263;
 
-    --heat-0: #242424;
+    --heat-0: rgba(255, 255, 255, 0.06);
     --heat-1: #1757ac;
     --heat-2: #1b64be;
     --heat-3: #2370cd;
@@ -89,26 +114,41 @@
     --heat-6: #84b9f3;
 
     --delta-up: #53c556;
-    --accent-wash: rgba(51, 140, 237, 0.16);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+
+    --accent: #4a9bff;
+    --accent-2: #8b6cf8;
+    --timer-from: #ff8a4c;
+    --timer-to: #ffd3ab;
+    --accent-wash: rgba(74, 155, 255, 0.16);
+    --accent-ring: rgba(74, 155, 255, 0.4);
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+    --shadow-glow: 0 10px 40px -12px rgba(74, 155, 255, 0.5);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --plane: #0b0b0b;
-  --surface: #191919;
-  --surface-2: #212121;
-  --surface-3: #2b2b2b;
 
-  --ink: #efefef;
-  --ink-2: #9c9c9c;
-  --ink-muted: #7a7a7a;
+  --plane: #05070f;
+  --plane-2: #090d18;
+  --glow-a: rgba(56, 120, 255, 0.3);
+  --glow-b: rgba(255, 106, 61, 0.2);
 
-  --grid: #303030;
-  --axis: #474747;
-  --border: rgba(255, 255, 255, 0.1);
+  --surface: rgba(20, 27, 44, 0.58);
+  --surface-solid: #111726;
+  --surface-2: rgba(255, 255, 255, 0.05);
+  --surface-3: rgba(255, 255, 255, 0.1);
+
+  --ink: #eaeffb;
+  --ink-2: #93a0bd;
+  --ink-muted: #677691;
+
+  --grid: rgba(255, 255, 255, 0.07);
+  --axis: rgba(255, 255, 255, 0.16);
+  --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
+  --sheen: rgba(255, 255, 255, 0.12);
 
   --series-1: #338ced;
   --series-2: #e76624;
@@ -119,7 +159,7 @@
   --series-7: #9887ef;
   --series-8: #eb6263;
 
-  --heat-0: #242424;
+  --heat-0: rgba(255, 255, 255, 0.06);
   --heat-1: #1757ac;
   --heat-2: #1b64be;
   --heat-3: #2370cd;
@@ -128,8 +168,16 @@
   --heat-6: #84b9f3;
 
   --delta-up: #53c556;
-  --accent-wash: rgba(51, 140, 237, 0.16);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+
+  --accent: #4a9bff;
+  --accent-2: #8b6cf8;
+  --accent-wash: rgba(74, 155, 255, 0.16);
+  --accent-ring: rgba(74, 155, 255, 0.4);
+  --timer-from: #ff8a4c;
+  --timer-to: #ffd3ab;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+  --shadow-glow: 0 10px 40px -12px rgba(74, 155, 255, 0.5);
 }
 
 /* ===== Grundlagen ================================================== */
@@ -155,20 +203,33 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Die beiden Lichtquellen liegen hinter allem und scrollen nicht mit. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 12% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(48rem 38rem at 104% 86%, var(--glow-b), transparent 60%),
+    linear-gradient(170deg, var(--plane-2), var(--plane) 46%);
+}
+
 h1,
 h2,
 h3,
 h4 {
   margin: 0;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.6rem;
 }
 h2 {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
 }
 h3 {
   font-size: 0.95rem;
@@ -196,7 +257,7 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .num {
@@ -226,13 +287,14 @@ textarea {
 .app__main {
   flex: 1;
   width: 100%;
-  max-width: 900px;
+  max-width: 940px;
   margin: 0 auto;
-  padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
+  padding: 20px 16px calc(104px + env(safe-area-inset-bottom));
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
 }
 
+/* --- Navigation: unten als Leiste, ab Tablet als Icon-Schiene ------- */
 .nav {
   position: fixed;
   left: 0;
@@ -242,14 +304,14 @@ textarea {
   display: flex;
   justify-content: center;
   gap: 2px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(14px);
+  padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
   border-top: 1px solid var(--border);
 }
 
 .nav__item {
-  text-decoration: none;
   flex: 1 1 0;
   max-width: 120px;
   min-height: var(--tap);
@@ -257,79 +319,105 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   padding: 4px 2px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: transparent;
   color: var(--ink-2);
-  font-size: 0.68rem;
+  text-decoration: none;
+  font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   -webkit-tap-highlight-color: transparent;
+  transition: color 0.18s ease, background 0.18s ease;
 }
 
 .nav__item[aria-current='page'] {
-  color: var(--accent);
-  background: var(--accent-wash);
+  color: var(--ink-on-fill);
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  box-shadow: var(--shadow-glow);
 }
 
-.nav__icon {
-  font-size: 1.15rem;
-  line-height: 1;
+.nav__brand,
+.nav__rail-end {
+  display: none;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 860px) {
   .app {
     flex-direction: row;
   }
+
   .nav {
     position: sticky;
     top: 0;
     bottom: auto;
     height: 100vh;
     height: 100dvh;
-    width: 212px;
+    width: 84px;
     flex-direction: column;
+    align-items: center;
     justify-content: flex-start;
-    gap: 4px;
-    padding: 20px 12px;
+    gap: 8px;
+    padding: 18px 12px;
     border-top: 0;
     border-right: 1px solid var(--border);
-    backdrop-filter: none;
-    background: var(--surface);
   }
+
   .nav__item {
     flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
     max-width: none;
-    width: 100%;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 12px;
-    padding: 10px 14px;
-    font-size: 0.9rem;
+    gap: 0;
+    font-size: 0;
+    border-radius: 16px;
   }
+
   .nav__brand {
-    padding: 4px 14px 18px;
-    font-size: 0.78rem;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 14px;
+    border-radius: 13px;
+    background: linear-gradient(140deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 1.05rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
+    letter-spacing: -0.03em;
+    box-shadow: var(--shadow-glow);
   }
+
+  .nav__rail-end {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+  }
+
   .app__main {
-    max-width: 1080px;
-    padding: 28px 32px 48px;
+    max-width: 1120px;
+    padding: 30px 34px 54px;
   }
 }
 
-.nav__brand {
-  display: none;
+.nav__theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
-@media (min-width: 900px) {
-  .nav__brand {
-    display: block;
-  }
+
+.nav__theme:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
 }
 
 /* ===== Bausteine =================================================== */
@@ -338,20 +426,38 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .page-head__sub {
   color: var(--ink-2);
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 
 .card {
+  position: relative;
   background: var(--surface);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 16px;
+  border-radius: var(--radius-xl);
+  padding: 18px;
   box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* Feiner Lichtsaum auf der Oberkante — das, was Glas wie Glas aussehen lässt. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  pointer-events: none;
+}
+
+.card--plain {
+  overflow: visible;
 }
 
 .card + .card,
@@ -364,13 +470,13 @@ textarea {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .card__title {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
@@ -384,41 +490,86 @@ textarea {
   .grid--2 {
     grid-template-columns: 1fr 1fr;
   }
-}
-@media (min-width: 900px) {
   .grid--3 {
     grid-template-columns: repeat(3, 1fr);
   }
 }
 
+/* Dashboard: zwei Spalten ab Tablet, die breite links. */
+.dash {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 760px) {
+  .dash {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .dash > .dash__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.dash .card {
+  margin-top: 0;
+}
+
+/* Inhalt in gleich hohen Karten sinnvoll verteilen. */
+.card--fill {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Füllt die verbleibende Höhe und zentriert den Inhalt — die eigene
+   Flussrichtung des Elements (etwa .hero als Zeile) bleibt erhalten. */
+.card--fill > .card__grow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.card--fill > .card__grow:not(.hero) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
+/* ===== Buttons ===================================================== */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-height: var(--tap);
-  padding: 0 16px;
+  padding: 0 17px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--ink);
   font-size: 0.92rem;
   font-weight: 600;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
 
 .btn:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
+}
+
+.btn:active {
+  transform: scale(0.97);
 }
 
 .btn--primary {
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
   border-color: transparent;
   color: #ffffff;
+  box-shadow: var(--shadow-glow);
 }
+
 .btn--primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
+  filter: brightness(1.08);
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
 }
 
 .btn--ghost {
@@ -426,6 +577,7 @@ textarea {
   background: transparent;
   color: var(--ink-2);
 }
+
 .btn--ghost:hover {
   background: var(--surface-2);
   color: var(--ink);
@@ -433,23 +585,36 @@ textarea {
 
 .btn--danger {
   color: var(--critical);
-  border-color: color-mix(in srgb, var(--critical) 40%, transparent);
+  border-color: color-mix(in srgb, var(--critical) 42%, transparent);
+  background: transparent;
 }
+
 .btn--danger:hover {
-  background: color-mix(in srgb, var(--critical) 10%, transparent);
+  background: color-mix(in srgb, var(--critical) 12%, transparent);
 }
 
 .btn--sm {
-  min-height: 34px;
-  padding: 0 11px;
+  min-height: 35px;
+  padding: 0 13px;
   font-size: 0.84rem;
 }
 
+.btn--icon {
+  min-height: 38px;
+  width: 38px;
+  padding: 0;
+}
+
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
+.btn:disabled:active {
+  transform: none;
+}
+
+/* ===== Formelemente ================================================ */
 .row {
   display: flex;
   align-items: center;
@@ -467,7 +632,7 @@ textarea {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .field__label {
@@ -481,7 +646,7 @@ textarea {
 .textarea {
   width: 100%;
   min-height: var(--tap);
-  padding: 9px 12px;
+  padding: 10px 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -489,7 +654,7 @@ textarea {
 }
 
 .textarea {
-  min-height: 72px;
+  min-height: 74px;
   resize: vertical;
   line-height: 1.4;
 }
@@ -499,15 +664,15 @@ textarea {
 .textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
-  background: var(--surface);
+  background: var(--surface-3);
 }
 
 .segmented {
   display: inline-flex;
-  padding: 3px;
+  padding: 4px;
   gap: 2px;
   background: var(--surface-2);
-  border-radius: var(--radius);
+  border-radius: 999px;
   border: 1px solid var(--border);
   overflow-x: auto;
   max-width: 100%;
@@ -515,33 +680,39 @@ textarea {
 
 .segmented__btn {
   min-height: 34px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-2);
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease;
 }
 
 .segmented__btn[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(11, 11, 11, 0.08);
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: #ffffff;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 13px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-2);
   font-size: 0.86rem;
   font-weight: 600;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent-ring);
+  background: var(--accent-wash);
 }
 
 .swatch {
@@ -555,30 +726,46 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: var(--surface-2);
+  border: 1px solid var(--border);
   color: var(--ink-2);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 650;
 }
 
+/* ===== Kennzahlen ================================================== */
 .hero {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .hero__value {
-  font-size: clamp(2rem, 7vw, 2.75rem);
+  font-size: clamp(2.2rem, 7vw, 3rem);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
 }
 
 .hero__label {
   color: var(--ink-2);
-  font-size: 0.85rem;
+  font-size: 0.86rem;
+  margin-top: 4px;
+}
+
+.greeting__hello {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+
+.greeting__name {
+  font-size: clamp(1.8rem, 6vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  margin: 2px 0 6px;
 }
 
 .stat {
@@ -588,13 +775,13 @@ textarea {
 }
 
 .stat__value {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
 }
 
 .stat__label {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 650;
   color: var(--ink-2);
 }
@@ -611,6 +798,7 @@ textarea {
   color: var(--critical);
 }
 
+/* ===== Tabellen und Listen ========================================= */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -619,17 +807,17 @@ textarea {
 
 .table th {
   text-align: left;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-2);
-  padding: 0 8px 7px 0;
+  padding: 0 8px 8px 0;
   border-bottom: 1px solid var(--border);
 }
 
 .table td {
-  padding: 9px 8px 9px 0;
+  padding: 10px 8px 10px 0;
   border-bottom: 1px solid var(--grid);
   vertical-align: middle;
 }
@@ -645,7 +833,7 @@ textarea {
 }
 
 .empty {
-  padding: 22px 14px;
+  padding: 24px 14px;
   text-align: center;
   color: var(--ink-2);
   font-size: 0.9rem;
@@ -660,7 +848,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 0.8rem;
   color: var(--ink-2);
 }
@@ -671,6 +859,26 @@ textarea {
   gap: 6px;
 }
 
+.subject-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--grid);
+}
+
+.subject-row:last-child {
+  border-bottom: 0;
+}
+
+.subject-bar {
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+
 /* ===== Dialog ====================================================== */
 .sheet-backdrop {
   position: fixed;
@@ -679,7 +887,9 @@ textarea {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(11, 11, 11, 0.45);
+  background: rgba(3, 5, 12, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   padding: 0;
 }
 
@@ -695,16 +905,17 @@ textarea {
   max-width: 520px;
   max-height: 92vh;
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 60px -20px rgba(0, 0, 0, 0.7);
 }
 
 @media (min-width: 620px) {
   .sheet {
-    border-radius: var(--radius-lg);
-    padding-bottom: 18px;
+    border-radius: var(--radius-xl);
+    padding-bottom: 20px;
   }
 }
 
@@ -713,13 +924,13 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .sheet__actions {
   display: flex;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .sheet__actions .btn {
@@ -761,20 +972,29 @@ textarea {
   stroke-dasharray: 3 3;
 }
 
+.chart__track {
+  fill: var(--surface-2);
+}
+
 .chart__hit {
   fill: transparent;
   cursor: pointer;
+}
+
+.chart__hit:hover + .chart__bar,
+.chart__bar--active {
+  filter: brightness(1.18);
 }
 
 .tooltip {
   position: absolute;
   z-index: 40;
   pointer-events: none;
-  min-width: 112px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  min-width: 118px;
+  padding: 9px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
   box-shadow: var(--shadow);
   font-size: 0.78rem;
   line-height: 1.35;
@@ -783,7 +1003,7 @@ textarea {
 
 .tooltip__title {
   font-weight: 700;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .tooltip__row {
@@ -808,13 +1028,8 @@ textarea {
 }
 
 .ring__fill {
-  stroke: var(--accent);
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.35s ease;
-}
-
-.ring__fill--done {
-  stroke: var(--good);
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ===== Heatmap ===================================================== */
@@ -823,9 +1038,8 @@ textarea {
 }
 
 .heatmap__cell {
-  rx: 2;
-  stroke: var(--surface);
-  stroke-width: 1;
+  rx: 2.5;
+  cursor: pointer;
 }
 
 .heat-scale {
@@ -839,7 +1053,7 @@ textarea {
 .heat-scale__box {
   width: 11px;
   height: 11px;
-  border-radius: 2px;
+  border-radius: 2.5px;
 }
 
 /* ===== Balken in Listen ============================================ */
@@ -855,6 +1069,7 @@ textarea {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .meter__goal {
@@ -881,33 +1096,21 @@ textarea {
 }
 
 .weekgrid thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   padding: 6px 4px;
-  background: var(--surface);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-2);
   text-align: center;
 }
 
 .weekgrid__subject {
-  position: sticky;
-  left: 0;
-  z-index: 3;
   min-width: 108px;
   padding: 6px 10px 6px 0 !important;
-  background: var(--surface);
   text-align: left;
   font-weight: 650;
   color: var(--ink);
-}
-
-.weekgrid thead .weekgrid__subject {
-  z-index: 4;
 }
 
 .weekgrid__cell {
@@ -919,6 +1122,7 @@ textarea {
   font-variant-numeric: tabular-nums;
   font-size: 0.86rem;
   border-radius: var(--radius-sm);
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .weekgrid__cell:hover {
@@ -932,7 +1136,8 @@ textarea {
 }
 
 .weekgrid__cell--today {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
+  background: var(--accent-wash);
 }
 
 .weekgrid__total {
@@ -947,7 +1152,7 @@ textarea {
 .weekgrid tfoot th {
   border-bottom: 0;
   border-top: 1px solid var(--border);
-  padding-top: 7px;
+  padding-top: 8px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   text-align: center;
@@ -956,8 +1161,8 @@ textarea {
 .weekgrid tfoot .weekgrid__subject {
   text-align: left;
   color: var(--ink-2);
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -966,4 +1171,11 @@ textarea {
   font-size: 0.6rem;
   line-height: 1;
   color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

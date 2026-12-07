@@ -121,10 +121,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ready: true, subjects, sessions: [], exams: [], settings }
         }
 
+        // Felder, die es beim letzten Start noch nicht gab, aus den
+        // Standardwerten ergänzen — sonst fehlen sie in einer alten Zeile.
         let settings = data.settings
         if (!settings) {
           settings = defaultSettings()
           await putRows('settings', [settings])
+        } else {
+          const merged = { ...defaultSettings(), ...settings }
+          if (Object.keys(merged).length !== Object.keys(settings).length) {
+            settings = merged
+            await putRows('settings', [settings])
+          }
         }
 
         return {
@@ -365,7 +373,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await putRows('sessions', mark(keepNewer(bundle.sessions, existing?.sessions)))
         await putRows('exams', mark(keepNewer(bundle.exams, existing?.exams)))
         if (bundle.settings) {
-          await putRows('settings', [{ ...bundle.settings, id: 'singleton', dirty: 1 }])
+          await putRows('settings', [
+            { ...defaultSettings(), ...bundle.settings, id: 'singleton', dirty: 1 },
+          ])
         }
         await load()
         emitLocalChange()

@@ -66,6 +66,7 @@ create table if not exists public.exams (
 create table if not exists public.settings (
   user_id             uuid        primary key references auth.users (id) on delete cascade,
   id                  text        not null default 'singleton',
+  display_name        text        not null default '',
   daily_goal_minutes  integer     not null default 90,
   pomodoro_work       integer     not null default 25,
   pomodoro_break      integer     not null default 5,
@@ -74,6 +75,10 @@ create table if not exists public.settings (
   theme               text        not null default 'system',
   updated_at          timestamptz not null default now()
 );
+
+-- Nachträglich ergänzte Spalten, damit ein erneuter Lauf auch eine ältere
+-- Datenbank auf den aktuellen Stand bringt.
+alter table public.settings add column if not exists display_name text not null default '';
 
 -- ------------------------------------------------------------------ Indizes
 -- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.

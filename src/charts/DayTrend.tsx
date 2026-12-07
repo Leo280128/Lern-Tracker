@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { formatMinutes } from '../lib/format'
 import { barPath, minuteAxis, tickLabel } from './scale'
 import { Tooltip, useTooltip } from './Tooltip'
@@ -38,6 +38,7 @@ export function DayTrend({
   goalLabel = 'Tagesziel',
   titleFor,
 }: Props) {
+  const id = useId().replace(/:/g, '')
   const { ref, width } = useSize<HTMLDivElement>()
   const { tip, show, hide } = useTooltip()
 
@@ -74,6 +75,13 @@ export function DayTrend({
         role="img"
         aria-label={`Lernzeit pro Eintrag, Höchstwert ${formatMinutes(peak)}`}
       >
+        <defs>
+          <linearGradient id={`bar-${id}`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="var(--series-1)" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="var(--series-1)" />
+          </linearGradient>
+        </defs>
+
         {axis.ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -105,7 +113,7 @@ export function DayTrend({
             <path
               key={bucket.key}
               d={barPath(x, y(bucket.minutes), barW, barH)}
-              style={{ fill: 'var(--series-1)' }}
+              style={{ fill: `url(#bar-${id})` }}
             />
           )
         })}

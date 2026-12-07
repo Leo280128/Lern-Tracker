@@ -91,6 +91,22 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
+          <span className="card__title">Name</span>
+        </div>
+        <input
+          className="input"
+          placeholder="Wie sollst du begrüßt werden?"
+          aria-label="Anzeigename"
+          defaultValue={store.settings.display_name}
+          onBlur={(event) => void store.updateSettings({ display_name: event.target.value })}
+        />
+        <p className="stat__hint" style={{ marginTop: 8 }}>
+          Steht in der Begrüßung auf der Heute-Seite. Leer lassen geht auch.
+        </p>
+      </div>
+
+      <div className="card">
+        <div className="card__head">
           <span className="card__title">Tagesziel</span>
         </div>
         <div className="row row--wrap">

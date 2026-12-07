@@ -51,6 +51,8 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 
 export interface Settings {
   id: 'singleton'
+  /** Wird in der Begrüßung auf der Heute-Seite angezeigt. */
+  display_name: string
   daily_goal_minutes: number
   pomodoro_work: number
   pomodoro_break: number

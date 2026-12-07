@@ -31,6 +31,7 @@ export function seedSubjects(): LocalSubject[] {
 export function defaultSettings(): LocalSettings {
   return {
     id: 'singleton',
+    display_name: '',
     daily_goal_minutes: DEFAULT_DAILY_GOAL,
     pomodoro_work: 25,
     pomodoro_break: 5,
