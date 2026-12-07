@@ -31,9 +31,16 @@ function serviceWorker(): Plugin {
         .filter((file) => !/\.map$/.test(file) && file !== 'sw.js')
         .map((file) => BASE + file)
       const precache = [...new Set([BASE, ...assets])].sort()
-      const version = createHash('sha256').update(precache.join('|')).digest('hex').slice(0, 12)
-
       const template = readFileSync('src/sw-template.js', 'utf8')
+
+      // Der Code des Workers zählt mit: ändert sich nur sein Verhalten,
+      // bräuchte er sonst denselben Cache-Namen weiter und würde den alten
+      // Inhalt behalten.
+      const version = createHash('sha256')
+        .update(precache.join('|'))
+        .update(template)
+        .digest('hex')
+        .slice(0, 12)
       const source = template
         .replace('__PRECACHE__', JSON.stringify(precache, null, 2))
         .replace(/__VERSION__/g, version)
