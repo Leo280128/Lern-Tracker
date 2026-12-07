@@ -245,7 +245,7 @@ export function Today() {
 
           <div className="hero" style={{ marginBottom: 6 }}>
             <div>
-              <div className="stat__value" style={{ fontSize: '1.8rem' }}>
+              <div className="stat__value" style={{ fontSize: '1.8rem', whiteSpace: 'nowrap' }}>
                 {formatMinutes(view.weekMinutes)}
               </div>
               <p className="stat__hint">

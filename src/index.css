@@ -501,7 +501,10 @@ textarea {
   gap: 14px;
 }
 
-@media (min-width: 760px) {
+/* Erst ab der Breite zweispaltig, ab der auch die Icon-Schiene steht.
+   Im iPad-Hochformat (768 px) wären zwei Spalten zu eng — dort liest sich
+   eine Spalte in voller Breite deutlich besser. */
+@media (min-width: 860px) {
   .dash {
     grid-template-columns: 1.35fr 1fr;
   }
@@ -739,7 +742,8 @@ textarea {
 .hero {
   display: flex;
   align-items: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 16px 20px;
 }
 
 .hero__value {
