@@ -31,18 +31,26 @@ describe('arrangeSlots', () => {
     expect(slots([3, 1, 2])).toEqual([1, 2, 3])
   })
 
-  it('trennt Orange und Gelb, wenn ein anderer Block dazwischen passt', () => {
-    const result = slots([2, 4, 6])
-    expect(result[0]).toBe(2)
-    expect(result.indexOf(2)).not.toBe(result.indexOf(4) - 1)
+  it('trennt Indigo und Violett, wenn ein anderer Block dazwischen passt', () => {
+    const result = slots([1, 7, 4])
+    expect(result.indexOf(1)).not.toBe(result.indexOf(7) - 1)
+  })
+
+  it('trennt auch Beere und Rot sowie Bernstein und Oliv', () => {
+    const berry = slots([4, 8, 2])
+    expect(berry.indexOf(4)).not.toBe(berry.indexOf(8) - 1)
+
+    const amber = slots([3, 6, 1])
+    expect(amber.indexOf(3)).not.toBe(amber.indexOf(6) - 1)
   })
 
   it('lässt die Reihenfolge, wenn nichts dazwischen passt', () => {
-    expect(slots([2, 4])).toEqual([2, 4])
+    expect(slots([1, 7])).toEqual([1, 7])
   })
 
-  it('hält Standardfächer unkritisch', () => {
-    // Mathe 1, Englisch 2, Bio 3, Erdkunde 4 — Türkis liegt zwischen Orange und Gelb.
+  it('hält die vier Startfächer unkritisch', () => {
+    // Mathe 1, Englisch 2, Bio 3, Erdkunde 4 — unter diesen vier stößt sich
+    // kein Paar, die Reihenfolge bleibt also die der Palette.
     expect(slots([4, 1, 3, 2])).toEqual([1, 2, 3, 4])
   })
 })

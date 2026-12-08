@@ -3,6 +3,7 @@ import { getConfig, setConfig } from '../data/sync/config'
 import { getClient, resetClient } from '../data/sync/supabase'
 import { onStatus, resetPullMarkers, syncNow, type SyncStatus } from '../data/sync/sync'
 import { useStore } from '../data/store'
+import { Icon } from './Icon'
 
 const PHASE_TEXT: Record<SyncStatus['phase'], string> = {
   idle: 'Synchron',
@@ -96,7 +97,8 @@ export function SyncPanel() {
   return (
     <div className="card">
       <div className="card__head">
-        <span className="card__title">Sync zwischen iPad und iMac</span>
+        <span className="tile tile--blue" aria-hidden="true"><Icon name="sync" size={17} /></span>
+            <span className="card__title">Sync zwischen iPad und iMac</span>
         {status ? <PhaseBadge status={status} /> : null}
       </div>
 

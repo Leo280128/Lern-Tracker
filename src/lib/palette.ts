@@ -2,9 +2,14 @@
  * Kategoriale Palette für Fächer. Die Reihenfolge der Slots ist der
  * Sicherheitsmechanismus gegen Farbfehlsichtigkeit — sie wird nie rotiert und
  * nie um generierte Farbtöne erweitert. Beide Modi sind getrennt gewählt und
- * gegen ihre jeweilige Flächenfarbe geprüft (adjacent-Pairlist, alle Checks
- * bestanden; im Light-Modus liegen vier Slots unter 3:1 Kontrast, deshalb
- * tragen alle Diagramme sichtbare Namens- und Wertbeschriftungen).
+ * gegen ihre jeweilige Flächenfarbe geprüft: Helligkeitsband, Sättigungs-
+ * untergrenze, Farbfehlsichtigkeit und Kontrast bestehen in beiden Modi über
+ * die adjacent-Pairlist.
+ *
+ * Gewählt sind bewusst keine Grundfarben — Indigo, Petrol, Bernstein und
+ * Beere statt Blau, Grün, Orange und Gelb. Entsättigen ging nicht: unter
+ * einer Sättigung von 0,10 lesen sich die Flächen als Grau und sind nicht
+ * mehr auseinanderzuhalten.
  */
 export interface SeriesSlot {
   slot: number
@@ -14,14 +19,14 @@ export interface SeriesSlot {
 }
 
 export const SERIES_SLOTS: readonly SeriesSlot[] = [
-  { slot: 1, label: 'Blau', light: '#257de0', dark: '#338ced' },
-  { slot: 2, label: 'Orange', light: '#f47230', dark: '#e76624' },
-  { slot: 3, label: 'Türkis', light: '#00b894', dark: '#00a888' },
-  { slot: 4, label: 'Gelb', light: '#f2a600', dark: '#d28e05' },
-  { slot: 5, label: 'Magenta', light: '#ee7fac', dark: '#e24d8b' },
-  { slot: 6, label: 'Grün', light: '#008a17', dark: '#0aac23' },
-  { slot: 7, label: 'Violett', light: '#6a4ce2', dark: '#9887ef' },
-  { slot: 8, label: 'Rot', light: '#ec4647', dark: '#eb6263' },
+  { slot: 1, label: 'Indigo', light: '#6366f1', dark: '#8186f5' },
+  { slot: 2, label: 'Petrol', light: '#0d9488', dark: '#14a89a' },
+  { slot: 3, label: 'Bernstein', light: '#d97706', dark: '#d18a33' },
+  { slot: 4, label: 'Beere', light: '#be185d', dark: '#e05588' },
+  { slot: 5, label: 'Azur', light: '#0284c7', dark: '#3b9bd9' },
+  { slot: 6, label: 'Oliv', light: '#65a30d', dark: '#6f9630' },
+  { slot: 7, label: 'Violett', light: '#9333ea', dark: '#a87bea' },
+  { slot: 8, label: 'Rot', light: '#dc2626', dark: '#e86a6a' },
 ] as const
 
 export const MAX_SERIES = SERIES_SLOTS.length
@@ -36,10 +41,10 @@ export function seriesColor(slot: number): string {
 export const OTHER_COLOR = 'var(--ink-muted)'
 
 /**
- * Auf welchen Flächen liest sich dunkle Schrift besser als helle? Gelb ist
- * zu hell für weißen Text.
+ * Auf welchen Flächen liest sich dunkle Schrift besser als helle? Bei dieser
+ * Palette auf keiner — alle acht sind dunkel genug für weißen Text.
  */
-const DARK_INK_SLOTS = [4]
+const DARK_INK_SLOTS: number[] = []
 
 export function inkOnFill(slot: number): 'light' | 'dark' {
   return DARK_INK_SLOTS.includes(slot) ? 'dark' : 'light'
@@ -72,12 +77,22 @@ export function heatLevel(minutes: number, max: number): number {
 }
 
 /**
- * Paare, die nebeneinander nicht sicher unterscheidbar sind. Orange und Gelb
- * verfehlen als direkte Nachbarn sowohl die Normalsicht- als auch die
- * Farbfehlsichtigkeits-Schwelle; getrennt durch einen anderen Block sind beide
- * unproblematisch.
+ * Paare, die nebeneinander nicht sicher unterscheidbar sind. Geprüft über alle
+ * Kombinationen in beiden Modi; getrennt durch einen anderen Block sind alle
+ * drei unproblematisch:
+ *
+ *   1 ↔ 7  Indigo und Violett, im dunklen Modus schon für Normalsicht zu nah
+ *   4 ↔ 8  Beere und Rot, im hellen Modus
+ *   3 ↔ 6  Bernstein und Oliv, bei Rotsehschwäche praktisch gleich
+ *
+ * Die ersten vier Slots — die vier Startfächer — stoßen sich untereinander
+ * nicht.
  */
-const CONFLICTING: readonly (readonly [number, number])[] = [[2, 4]]
+const CONFLICTING: readonly (readonly [number, number])[] = [
+  [1, 7],
+  [4, 8],
+  [3, 6],
+]
 
 function conflicts(a: number | undefined, b: number | undefined): boolean {
   if (a == null || b == null) return false
@@ -92,17 +107,25 @@ export function arrangeSlots<T>(items: T[], slotOf: (item: T) => number): T[] {
   const out = [...items].sort((a, b) => slotOf(a) - slotOf(b))
 
   for (let i = 0; i + 1 < out.length; i++) {
-    if (!conflicts(slotOf(out[i] as T), slotOf(out[i + 1] as T))) continue
-    const swapWith = out.findIndex(
+    const left = out[i] as T
+    const right = out[i + 1] as T
+    if (!conflicts(slotOf(left), slotOf(right))) continue
+
+    // Einen Block suchen, der zwischen die beiden passt — gleich, ob er davor
+    // oder dahinter liegt. Nur vorwärts zu suchen übersah den Fall, dass das
+    // kollidierende Paar am Ende steht und der rettende Block davor.
+    const filler = out.findIndex(
       (candidate, j) =>
-        j > i + 1 &&
-        !conflicts(slotOf(out[i] as T), slotOf(candidate)) &&
-        !conflicts(slotOf(candidate), slotOf(out[i + 2] as T)),
+        j !== i &&
+        j !== i + 1 &&
+        !conflicts(slotOf(left), slotOf(candidate)) &&
+        !conflicts(slotOf(candidate), slotOf(right)),
     )
-    if (swapWith === -1) continue
-    const tmp = out[i + 1] as T
-    out[i + 1] = out[swapWith] as T
-    out[swapWith] = tmp
+    if (filler === -1) continue
+
+    const [moved] = out.splice(filler, 1)
+    // Lag der Block davor, rutschen left und right um eine Stelle nach vorn.
+    out.splice(filler < i ? i : i + 1, 0, moved as T)
   }
 
   return out

@@ -21,6 +21,7 @@ import {
 } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import { arrangeSlots, inkOnFill, MAX_SERIES, OTHER_COLOR, seriesColor } from '../lib/palette'
+import { Icon } from '../components/Icon'
 import {
   activeDays,
   bucketSeries,
@@ -382,7 +383,8 @@ export function Stats() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Verteilung auf die Fächer</span>
+          <span className="tile tile--violet" aria-hidden="true"><Icon name="palette" size={17} /></span>
+            <span className="card__title">Verteilung auf die Fächer</span>
           <span className="stat__hint">{formatMinutes(data.minutes)} gesamt</span>
         </div>
         <SegmentedBar segments={segments} total={data.minutes} />
@@ -393,7 +395,8 @@ export function Stats() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Prognose und Soll-Ist</span>
+          <span className="tile tile--blue" aria-hidden="true"><Icon name="target" size={17} /></span>
+            <span className="card__title">Prognose und Soll-Ist</span>
           <span className="badge">
             {data.forecast.goalMinutes <= 0
               ? 'kein Ziel'
@@ -433,7 +436,8 @@ export function Stats() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Rekorde</span>
+          <span className="tile tile--orange" aria-hidden="true"><Icon name="flag" size={17} /></span>
+            <span className="card__title">Rekorde</span>
           <span className="stat__hint">über alle Daten</span>
         </div>
         <div className="grid grid--3">
@@ -461,7 +465,8 @@ export function Stats() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Kumuliert</span>
+          <span className="tile tile--green" aria-hidden="true"><Icon name="chart" size={17} /></span>
+            <span className="card__title">Kumuliert</span>
         </div>
         <div className="grid grid--3">
           <StatTile

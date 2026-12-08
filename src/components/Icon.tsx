@@ -13,6 +13,14 @@ type IconName =
   | 'check'
   | 'arrowLeft'
   | 'arrowRight'
+  | 'target'
+  | 'clock'
+  | 'list'
+  | 'book'
+  | 'sync'
+  | 'user'
+  | 'palette'
+  | 'archive'
 
 interface Props {
   name: IconName
@@ -76,6 +84,55 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
   moon: <path d="M20 13.4A8.2 8.2 0 0 1 10.6 4a8.2 8.2 0 1 0 9.4 9.4Z" />,
   check: <path d="M5.2 12.6l4.4 4.4 9.2-10" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.2" />
+      <circle cx="12" cy="12" r="3.4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.4" />
+      <path d="M12 7.2V12l3.4 2.1" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M8.6 6.6h11M8.6 12h11M8.6 17.4h11" />
+      <path d="M4.6 6.6h.01M4.6 12h.01M4.6 17.4h.01" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M5 4.6h9.4a3 3 0 0 1 3 3v11.8H8a3 3 0 0 1-3-3Z" />
+      <path d="M17.4 19.4H8a3 3 0 0 0-3 3" />
+    </>
+  ),
+  sync: (
+    <>
+      <path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6" />
+      <path d="M17.7 3v3.4h-3.4M6.3 21v-3.4h3.4" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8.4" r="3.8" />
+      <path d="M4.8 20c0-3.6 3.2-5.6 7.2-5.6s7.2 2 7.2 5.6" />
+    </>
+  ),
+  palette: (
+    <>
+      <path d="M12 3.6a8.4 8.4 0 0 0 0 16.8c1.4 0 2-1 2-1.8 0-1.6-1.4-1.8-1.4-3 0-.9.7-1.6 1.7-1.6h1.9a4.2 4.2 0 0 0 4.2-4.2c0-3.6-3.6-6.2-8.4-6.2Z" />
+      <path d="M7.8 11.2h.01M10.6 7.8h.01M14.6 7.8h.01" />
+    </>
+  ),
+  archive: (
+    <>
+      <path d="M3.8 5.6h16.4v3.6H3.8z" />
+      <path d="M5.4 9.2v9.2h13.2V9.2" />
+      <path d="M10 12.6h4" />
+    </>
+  ),
   arrowLeft: (
     <>
       <path d="M19 12H5.6" />

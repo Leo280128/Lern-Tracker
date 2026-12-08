@@ -168,6 +168,7 @@ export function Today() {
         {/* --- Tagesziel --- */}
         <div className="card card--fill">
           <div className="card__head">
+            <span className="tile tile--violet" aria-hidden="true"><Icon name="target" size={17} /></span>
             <span className="card__title">Tagesziel</span>
             <span className="badge">{formatMinutes(goal)}</span>
           </div>
@@ -211,6 +212,7 @@ export function Today() {
         {/* --- Woche --- */}
         <div className="card">
           <div className="card__head">
+            <span className="tile tile--blue" aria-hidden="true"><Icon name="chart" size={17} /></span>
             <span className="card__title">Diese Woche</span>
             <span className="stat__hint">
               {formatDateShort(view.weekFrom)} – {formatDateShort(view.weekTo)}
@@ -249,6 +251,7 @@ export function Today() {
         {/* --- Einträge heute --- */}
         <div className="card">
           <div className="card__head">
+            <span className="tile tile--green" aria-hidden="true"><Icon name="list" size={17} /></span>
             <span className="card__title">Einträge heute</span>
             <span className="spacer" />
             <span className="stat__hint">{view.todaySessions.length}</span>

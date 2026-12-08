@@ -19,6 +19,7 @@ import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { activeDays, dailySeries, goalForDate, goalStreak, sumMinutes } from '../lib/stats'
 import type { Session } from '../data/types'
+import { Icon } from '../components/Icon'
 
 /**
  * Kürzester Zeitraum, den die Leiste zeigt. Ohne Untergrenze schrumpft sie
@@ -195,6 +196,7 @@ export function Calendar() {
       {selected ? (
         <div className="card">
           <div className="card__head">
+            <span className="tile tile--blue" aria-hidden="true"><Icon name="calendar" size={17} /></span>
             <span className="card__title">{formatDateLong(selected)}</span>
             <div className="row" style={{ gap: 6 }}>
               <button

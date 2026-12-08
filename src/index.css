@@ -7,16 +7,16 @@
 :root {
   color-scheme: light;
 
-  --plane: #e9edf5;
-  --plane-2: #f6f8fc;
-  /* Dezent: das Licht soll die Fläche tönen, nicht den Text überstrahlen. */
-  --glow-a: rgba(74, 155, 255, 0.16);
-  --glow-b: rgba(255, 138, 76, 0.09);
+  --plane: #eceef3;
+  --plane-2: #f3f5f9;
+  /* Kein Umgebungslicht mehr: ruhige Fläche, die Farbe steckt in den Kacheln. */
+  --glow-a: transparent;
+  --glow-b: transparent;
 
-  --surface: rgba(255, 255, 255, 0.55);
-  --surface-solid: #fbfcfe;
-  --surface-2: rgba(255, 255, 255, 0.52);
-  --surface-3: rgba(255, 255, 255, 0.85);
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-2: #f3f5f9;
+  --surface-3: #ffffff;
 
   --ink: #0d1424;
   --ink-2: #51607b;
@@ -30,19 +30,19 @@
   --border: rgba(16, 24, 40, 0.07);
   --border-strong: rgba(16, 24, 40, 0.14);
 
-  /* Lichtkante an der Oberkante, Reflex über der Fläche. */
-  --edge: rgba(255, 255, 255, 0.9);
-  --specular: rgba(255, 255, 255, 0.55);
-  --blur: blur(30px) saturate(1.7);
+  /* Flach: keine Lichtkante, kein Reflex, keine Milchglasscheibe. */
+  --edge: transparent;
+  --specular: transparent;
+  --blur: none;
 
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
+  --series-1: #6366f1;
+  --series-2: #0d9488;
+  --series-3: #d97706;
+  --series-4: #be185d;
+  --series-5: #0284c7;
+  --series-6: #65a30d;
+  --series-7: #9333ea;
+  --series-8: #dc2626;
 
   --heat-0: rgba(16, 24, 40, 0.06);
   --heat-1: #b6d5f8;
@@ -71,7 +71,7 @@
   --radius: 14px;
   --radius-sm: 10px;
 
-  --shadow: 0 1px 1px rgba(13, 20, 36, 0.04), 0 16px 36px -24px rgba(13, 20, 36, 0.3);
+  --shadow: 0 1px 2px rgba(13, 20, 36, 0.04), 0 10px 28px -18px rgba(13, 20, 36, 0.22);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 44px;
@@ -81,15 +81,15 @@
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
 
-    --plane: #070a12;
-    --plane-2: #0c1019;
-    --glow-a: rgba(56, 120, 255, 0.18);
-    --glow-b: rgba(255, 106, 61, 0.1);
+    --plane: #0a0d14;
+    --plane-2: #0f131c;
+    --glow-a: transparent;
+    --glow-b: transparent;
 
-    --surface: rgba(255, 255, 255, 0.055);
-    --surface-solid: #141926;
-    --surface-2: rgba(255, 255, 255, 0.05);
-    --surface-3: rgba(255, 255, 255, 0.1);
+    --surface: #161b25;
+    --surface-solid: #161b25;
+    --surface-2: #1d232f;
+    --surface-3: #1d232f;
 
     --ink: #f1f4fb;
     --ink-2: #aab4ca;
@@ -101,17 +101,17 @@
     --border: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.16);
 
-    --edge: rgba(255, 255, 255, 0.2);
-    --specular: rgba(255, 255, 255, 0.07);
+    --edge: transparent;
+    --specular: transparent;
 
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
+    --series-1: #8186f5;
+    --series-2: #14a89a;
+    --series-3: #d18a33;
+    --series-4: #e05588;
+    --series-5: #3b9bd9;
+    --series-6: #6f9630;
+    --series-7: #a87bea;
+    --series-8: #e86a6a;
 
     --heat-0: rgba(255, 255, 255, 0.05);
     --heat-1: #1757ac;
@@ -138,15 +138,15 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --plane: #070a12;
-  --plane-2: #0c1019;
-  --glow-a: rgba(56, 120, 255, 0.18);
-  --glow-b: rgba(255, 106, 61, 0.1);
+  --plane: #0a0d14;
+  --plane-2: #0f131c;
+  --glow-a: transparent;
+  --glow-b: transparent;
 
-  --surface: rgba(255, 255, 255, 0.055);
-  --surface-solid: #141926;
-  --surface-2: rgba(255, 255, 255, 0.05);
-  --surface-3: rgba(255, 255, 255, 0.1);
+  --surface: #161b25;
+  --surface-solid: #161b25;
+  --surface-2: #1d232f;
+  --surface-3: #1d232f;
 
   --ink: #f1f4fb;
   --ink-2: #aab4ca;
@@ -158,17 +158,17 @@
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 
-  --edge: rgba(255, 255, 255, 0.2);
-  --specular: rgba(255, 255, 255, 0.07);
+  --edge: transparent;
+  --specular: transparent;
 
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
-  --series-8: #eb6263;
+  --series-1: #8186f5;
+  --series-2: #14a89a;
+  --series-3: #d18a33;
+  --series-4: #e05588;
+  --series-5: #3b9bd9;
+  --series-6: #6f9630;
+  --series-7: #a87bea;
+  --series-8: #e86a6a;
 
   --heat-0: rgba(255, 255, 255, 0.05);
   --heat-1: #1757ac;
@@ -479,7 +479,7 @@ textarea {
 
 /* Reflex: eine weiche Aufhellung aus der oberen linken Ecke. */
 .card::after {
-  content: '';
+  content: none;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -518,18 +518,61 @@ textarea {
 
 .card__head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
   margin-bottom: 16px;
+  padding-bottom: 14px;
+  /* Gestrichelte Haarlinie: trennt Kopf und Inhalt, ohne wie ein Rahmen zu
+     wirken. */
+  border-bottom: 1px dashed var(--border-strong);
 }
 
-/* Ruhige Überschrift statt gesperrter Versalien — das war ein Teil des Lärms. */
+/* Köpfe ohne Icon-Kachel sollen die Überschrift trotzdem links halten. */
+.card__head > .spacer {
+  margin-left: auto;
+}
+
 .card__title {
-  font-size: 0.86rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.005em;
-  color: var(--ink-2);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin-right: auto;
+}
+
+/* Farbige Kachel am Kartenkopf — der auffälligste Zug der Vorlage und die
+   einzige Stelle, an der kräftige Farbe vorkommt. */
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: #fff;
+}
+
+.tile svg {
+  stroke: #fff;
+}
+
+.tile--violet {
+  background: linear-gradient(145deg, #a06bff, #7a3cf0);
+}
+.tile--red {
+  background: linear-gradient(145deg, #ff7a7a, #f0384a);
+}
+.tile--blue {
+  background: linear-gradient(145deg, #74b4ff, #2f7ff0);
+}
+.tile--orange {
+  background: linear-gradient(145deg, #ffb866, #f37c1a);
+}
+.tile--green {
+  background: linear-gradient(145deg, #5fd6a4, #12a877);
+}
+.tile--slate {
+  background: linear-gradient(145deg, #9aa6bd, #64718b);
 }
 
 .grid {

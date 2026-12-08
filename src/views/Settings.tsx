@@ -5,6 +5,7 @@ import { SyncPanel } from '../components/SyncPanel'
 import { formatMinutes, parseDuration } from '../lib/format'
 import { todayKey } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
+import { Icon } from '../components/Icon'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -121,7 +122,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Name</span>
+          <span className="tile tile--blue" aria-hidden="true"><Icon name="user" size={17} /></span>
+            <span className="card__title">Name</span>
         </div>
         <input
           className="input"
@@ -137,7 +139,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Tagesziele</span>
+          <span className="tile tile--violet" aria-hidden="true"><Icon name="target" size={17} /></span>
+            <span className="card__title">Tagesziele</span>
           <span className="stat__hint num">{formatMinutes(weekTotal)} pro Woche</span>
         </div>
         <div className="goal-grid">
@@ -168,7 +171,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Fächer</span>
+          <span className="tile tile--green" aria-hidden="true"><Icon name="book" size={17} /></span>
+            <span className="card__title">Fächer</span>
           <span className="stat__hint">{store.subjects.length} aktiv</span>
         </div>
         <SubjectEditor />
@@ -178,7 +182,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Pomodoro</span>
+          <span className="tile tile--orange" aria-hidden="true"><Icon name="clock" size={17} /></span>
+            <span className="card__title">Pomodoro</span>
         </div>
         <div className="grid grid--2">
           <div className="field">
@@ -242,7 +247,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Darstellung</span>
+          <span className="tile tile--violet" aria-hidden="true"><Icon name="palette" size={17} /></span>
+            <span className="card__title">Darstellung</span>
         </div>
         <div className="segmented" role="group" aria-label="Farbschema">
           {THEMES.map((theme) => (
@@ -261,7 +267,8 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Daten</span>
+          <span className="tile tile--slate" aria-hidden="true"><Icon name="archive" size={17} /></span>
+            <span className="card__title">Daten</span>
           <span className="stat__hint">{store.sessions.length} Einträge</span>
         </div>
         <div className="row row--wrap">
