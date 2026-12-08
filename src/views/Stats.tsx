@@ -31,7 +31,6 @@ import {
   hasUniformGoal,
   movingAverage,
   pickGranularity,
-  projection,
   records,
   subjectBreakdown,
   sumMinutes,
@@ -148,11 +147,6 @@ export function Stats() {
     const goalFor = (date: string) => goalForDate(goals, date)
     const streak = goalStreak(store.sessions, goalFor, today, { from: range.from, to: visibleTo })
 
-    // Für die Prognose zählt der volle Zeitraum — sie soll ja sagen, was noch
-    // bis zum Ende zu tun ist.
-    const subjectGoal = subjects.reduce((sum, s) => sum + s.goalMinutes, 0)
-    const forecast = projection(dailySeries(scoped, range.from, range.to), subjectGoal, today)
-
     return {
       points,
       buckets,
@@ -164,7 +158,6 @@ export function Stats() {
       prev,
       subjects,
       streak,
-      forecast,
       records: records(scoped, goalFor, today),
     }
   }, [scoped, range, store.sessions, store.allSubjects, store.settings.daily_goals, subjectFilter, today])
@@ -391,47 +384,6 @@ export function Stats() {
         <div style={{ marginTop: 16 }}>
           <SubjectRanking stats={data.subjects} />
         </div>
-      </div>
-
-      <div className="card">
-        <div className="card__head">
-          <span className="tile tile--blue" aria-hidden="true"><Icon name="target" size={17} /></span>
-            <span className="card__title">Prognose und Soll-Ist</span>
-          <span className="badge">
-            {data.forecast.goalMinutes <= 0
-              ? 'kein Ziel'
-              : data.forecast.onTrack
-                ? 'im Plan'
-                : 'hinter Plan'}
-          </span>
-        </div>
-        {data.forecast.goalMinutes <= 0 ? (
-          <p className="empty">Setze Wochenziele pro Fach, um eine Prognose zu bekommen.</p>
-        ) : (
-          <div className="grid grid--3">
-            <StatTile
-              label="Soll im Zeitraum"
-              value={formatMinutes(data.forecast.goalMinutes)}
-              hint={`${formatPercent(data.minutes / data.forecast.goalMinutes)} erreicht`}
-            />
-            <StatTile
-              label="Noch offen"
-              value={formatMinutes(data.forecast.remainingMinutes, 'geschafft')}
-              hint={
-                data.forecast.daysRemaining > 0 && data.forecast.remainingMinutes > 0
-                  ? `${formatMinutes(data.forecast.perRemainingDay)} an jedem der ${data.forecast.daysRemaining} restlichen Tage`
-                  : 'Zeitraum abgeschlossen'
-              }
-            />
-            <StatTile
-              label="Hochrechnung"
-              value={formatMinutes(data.forecast.projected)}
-              hint={`beim bisherigen Schnitt von ${formatMinutes(
-                data.forecast.daysElapsed > 0 ? Math.round(data.minutes / data.forecast.daysElapsed) : 0,
-              )} pro Tag`}
-            />
-          </div>
-        )}
       </div>
 
       <div className="card">

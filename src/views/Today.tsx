@@ -3,7 +3,7 @@ import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { StreakFlame } from '../charts/StreakFlame'
 import { SegmentedBar } from '../charts/SegmentedBar'
-import { Sparkline } from '../charts/Sparkline'
+import { TrendBars } from '../charts/TrendBars'
 import { WeekBars } from '../charts/WeekBars'
 import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
@@ -75,6 +75,7 @@ export function Today() {
       streak,
       forecast,
       trend,
+      trendGoals: trend.map((p) => goalForDate(goals, p.date)),
     }
   }, [store.sessions, store.settings.daily_goals, today])
 
@@ -122,11 +123,12 @@ export function Today() {
             </span>
           </div>
 
-          <div style={{ marginTop: 16, marginInline: -4 }}>
-            <Sparkline points={view.trend} />
+          <div style={{ marginTop: 14 }}>
+            <TrendBars points={view.trend} goals={view.trendGoals} today={today} />
           </div>
-          <p className="stat__hint" style={{ marginTop: 6 }}>
-            Letzte 14 Tage · {formatMinutes(sumMinutes(view.trend))} gesamt
+          <p className="stat__hint" style={{ marginTop: 2 }}>
+            Letzte 14 Tage · {formatMinutes(sumMinutes(view.trend))} gesamt ·{' '}
+            {formatMinutes(Math.round(sumMinutes(view.trend) / view.trend.length))} im Schnitt
           </p>
         </div>
 
