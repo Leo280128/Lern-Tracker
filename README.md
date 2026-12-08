@@ -17,7 +17,7 @@ offline und hält beide Geräte über Supabase auf demselben Stand.
 | **Eintragen** | Wochengitter zum Nachtragen und Korrigieren, Woche für Woche zurückblätterbar |
 | **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde |
 | **Kalender** | Jahres-Heatmap, pro Fach filterbar, Klick auf einen Tag zeigt dessen Einträge |
-| **Einstellungen** | Fächer, Ziele, Pomodoro-Längen, Farbschema, Sync, Export/Import |
+| **Einstellungen** | Fächer, Tagesziele je Wochentag, Pomodoro-Längen, Farbschema, Sync, Export/Import |
 
 Die Daten liegen zuerst immer lokal im Gerät (IndexedDB). Die App funktioniert
 vollständig ohne Internet; der Sync ist eine Schicht darüber — und zugleich das

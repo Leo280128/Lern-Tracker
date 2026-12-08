@@ -20,7 +20,8 @@ const state = {
   selects: [] as { table: string; since: string }[],
   remote: {} as Record<string, Record<string, unknown>[]>,
   session: { id: 'user-1', email: 'leo@example.test' } as { id: string; email: string } | null,
-  upsertError: null as string | null,
+  // Entweder für alle Tabellen derselbe Fehler oder einer je Tabelle.
+  upsertError: null as string | ((table: string) => string | null) | null,
 }
 
 const fakeClient = {
@@ -33,7 +34,9 @@ const fakeClient = {
     return {
       async upsert(payload: Record<string, unknown>[], options: { onConflict: string }) {
         state.upserts.push({ table, payload, onConflict: options.onConflict })
-        return { error: state.upsertError ? { message: state.upsertError } : null }
+        const failure =
+          typeof state.upsertError === 'function' ? state.upsertError(table) : state.upsertError
+        return { error: failure ? { message: failure } : null }
       },
       select() {
         return {
@@ -338,7 +341,8 @@ describe('Pull', () => {
     await sync.syncNow()
 
     const stored = (await db.readAll()).settings as LocalSettings | undefined
-    expect(stored?.daily_goal_minutes).toBe(120)
+    // Das frühere einzelne Tagesziel gilt jetzt für alle sieben Wochentage.
+    expect(stored?.daily_goals).toEqual([120, 120, 120, 120, 120, 120, 120])
     expect(stored?.theme).toBe('dark')
     expect(stored?.display_name).toBe('')
   })
@@ -356,5 +360,31 @@ describe('Status', () => {
     expect(status.email).toBe('leo@example.test')
     expect(status.pending).toBe(0)
     expect(status.lastSync).not.toBeNull()
+  })
+})
+
+describe('Teilausfall', () => {
+  it('schiebt die übrigen Tabellen hoch, wenn eine scheitert, und meldet den Fehler', async () => {
+    const { db, sync } = await freshModules()
+    await db.putRows('subjects', [subject()])
+    await db.putRows('sessions', [session()])
+    const { defaultSettings } = await import('../seed')
+    await db.putRows('settings', [defaultSettings()])
+
+    // So verhält sich Postgres, wenn eine Spalte fehlt.
+    state.upsertError = (table) =>
+      table === 'settings' ? 'column settings.daily_goals does not exist' : null
+
+    await sync.syncNow()
+
+    // Fächer und Einträge sind sauber durch — ihre Markierung ist weg.
+    expect(await db.getDirty('subjects')).toHaveLength(0)
+    expect(await db.getDirty('sessions')).toHaveLength(0)
+    // Die Einstellungen bleiben markiert, damit sie es später nochmal versuchen.
+    expect(await db.getDirty('settings')).toHaveLength(1)
+
+    const status = sync.getStatus()
+    expect(status.phase).toBe('error')
+    expect(status.message).toContain('daily_goals')
   })
 })

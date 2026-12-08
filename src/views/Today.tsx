@@ -10,7 +10,7 @@ import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
-import { dailySeries, goalStreak, projection, sumMinutes } from '../lib/stats'
+import { dailySeries, goalForDate, goalStreak, projection, sumMinutes, weekGoal } from '../lib/stats'
 import type { Session } from '../data/types'
 
 const QUICK_ADDS = [15, 30, 45]
@@ -53,10 +53,14 @@ export function Today() {
 
     const weekPoints = dailySeries(store.sessions, weekFrom, weekTo)
     const weekMinutes = sumMinutes(weekPoints)
-    const weekGoal = store.subjects.reduce((sum, s) => sum + s.weekly_goal_minutes, 0)
+    // Das Wochenziel ist die Summe der sieben Tagesziele — nicht die Summe
+    // der Fach-Wochenziele. Sonst stünden zwei Wochenziele nebeneinander,
+    // die sich widersprechen können.
+    const goals = store.settings.daily_goals
+    const weekTarget = weekGoal(goals)
 
-    const streak = goalStreak(store.sessions, store.settings.daily_goal_minutes, today)
-    const forecast = projection(weekPoints, weekGoal, today)
+    const streak = goalStreak(store.sessions, (date) => goalForDate(goals, date), today)
+    const forecast = projection(weekPoints, weekTarget, today)
     const trend = dailySeries(store.sessions, addDays(today, -13), today)
 
     return {
@@ -64,16 +68,17 @@ export function Today() {
       todayMinutes,
       weekPoints,
       weekMinutes,
-      weekGoal,
+      weekTarget,
+      weekGoals: weekPoints.map((p) => goalForDate(goals, p.date)),
       weekFrom,
       weekTo,
       streak,
       forecast,
       trend,
     }
-  }, [store.sessions, store.subjects, store.settings.daily_goal_minutes, today])
+  }, [store.sessions, store.settings.daily_goals, today])
 
-  const goal = store.settings.daily_goal_minutes
+  const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
   const date = parseKey(today)
@@ -243,11 +248,11 @@ export function Today() {
                 {formatMinutes(view.weekMinutes)}
               </div>
               <p className="stat__hint">
-                {view.weekGoal > 0 ? `von ${formatMinutes(view.weekGoal)} Soll` : 'kein Wochenziel'}
+                {view.weekTarget > 0 ? `von ${formatMinutes(view.weekTarget)} Soll` : 'kein Wochenziel'}
               </p>
             </div>
             <span className="spacer" />
-            {view.weekGoal > 0 ? (
+            {view.weekTarget > 0 ? (
               <div style={{ textAlign: 'right' }}>
                 <div className="stat__value" style={{ fontSize: '1.15rem' }}>
                   {view.forecast.remainingMinutes > 0
@@ -263,7 +268,7 @@ export function Today() {
             ) : null}
           </div>
 
-          <WeekBars points={view.weekPoints} goal={goal} today={today} />
+          <WeekBars points={view.weekPoints} goals={view.weekGoals} today={today} />
         </div>
 
         {/* --- Einträge heute --- */}

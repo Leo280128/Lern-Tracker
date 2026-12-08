@@ -3,13 +3,16 @@ import {
   activeDays,
   bucketSeries,
   dailySeries,
+  goalForDate,
   goalStreak,
+  hasUniformGoal,
   movingAverage,
   pickGranularity,
   projection,
   records,
   subjectBreakdown,
   sumMinutes,
+  weekGoal,
 } from './stats'
 import type { Session, Subject } from '../data/types'
 
@@ -148,7 +151,7 @@ describe('subjectBreakdown', () => {
 })
 
 describe('goalStreak', () => {
-  const goal = 90
+  const goal = () => 90
 
   it('zählt nur Tage, an denen das Tagesziel erreicht wurde', () => {
     const data = [
@@ -202,7 +205,7 @@ describe('goalStreak', () => {
   })
 
   it('bleibt bei Tagesziel 0 ohne Serie', () => {
-    const info = goalStreak([session('m', '2026-12-07', 60)], 0, '2026-12-07')
+    const info = goalStreak([session('m', '2026-12-07', 60)], () => 0, '2026-12-07')
     expect(info.current).toBe(0)
     expect(info.todayReached).toBe(false)
   })
@@ -255,17 +258,50 @@ describe('records', () => {
       session('m', '2026-12-14', 200),
       session('m', '2026-12-15', 30),
     ]
-    const r = records(data, 90, '2026-12-20')
+    const r = records(data, () => 90, '2026-12-20')
     expect(r.bestDay).toEqual({ date: '2026-12-14', minutes: 200 })
     expect(r.bestWeek).toEqual({ key: '2026-12-14', minutes: 230 })
     expect(r.longestSession).toBe(200)
   })
 
   it('kommt mit leeren Daten zurecht', () => {
-    const r = records([], 90, '2026-12-07')
+    const r = records([], () => 90, '2026-12-07')
     expect(r.bestDay).toBeNull()
     expect(r.bestWeek).toBeNull()
     expect(r.longestSession).toBe(0)
     expect(r.bestStreak).toBe(0)
+  })
+})
+
+describe('Ziele je Wochentag', () => {
+  // Montag zuerst — dieselbe Reihenfolge wie weekdayIndex.
+  const goals = [60, 90, 90, 90, 120, 240, 0]
+
+  it('ordnet jedem Datum das Ziel seines Wochentags zu', () => {
+    expect(goalForDate(goals, '2026-12-07')).toBe(60) // Montag
+    expect(goalForDate(goals, '2026-12-11')).toBe(120) // Freitag
+    expect(goalForDate(goals, '2026-12-12')).toBe(240) // Samstag
+    expect(goalForDate(goals, '2026-12-13')).toBe(0) // Sonntag
+  })
+
+  it('summiert die sieben Werte zum Wochenziel', () => {
+    expect(weekGoal(goals)).toBe(690)
+  })
+
+  it('erkennt, ob alle Tage dasselbe Ziel haben', () => {
+    expect(hasUniformGoal(goals)).toBe(false)
+    expect(hasUniformGoal([90, 90, 90, 90, 90, 90, 90])).toBe(true)
+  })
+
+  it('bricht die Serie an einem Tag ohne Ziel ab, statt ihn geschenkt zu zählen', () => {
+    // Sonntag steht auf 0 — gelernt wurde trotzdem.
+    const data = [
+      session('m', '2026-12-11', 130), // Fr, Ziel 120: erreicht
+      session('m', '2026-12-12', 250), // Sa, Ziel 240: erreicht
+      session('m', '2026-12-13', 300), // So, Ziel 0
+    ]
+    const info = goalStreak(data, (date) => goalForDate(goals, date), '2026-12-13')
+    expect(info.todayReached).toBe(false)
+    expect(info.longest).toBe(2)
   })
 })

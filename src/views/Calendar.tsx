@@ -17,7 +17,7 @@ import {
 } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
-import { activeDays, dailySeries, goalStreak, sumMinutes } from '../lib/stats'
+import { activeDays, dailySeries, goalForDate, goalStreak, sumMinutes } from '../lib/stats'
 import type { Session } from '../data/types'
 
 /**
@@ -89,9 +89,14 @@ export function Calendar() {
       total: sumMinutes(points),
       active: activeDays(points),
       best: months.reduce((a, b) => (b.minutes > a.minutes ? b : a), { label: '–', minutes: 0 }),
-      streak: goalStreak(store.sessions, store.settings.daily_goal_minutes, today, { from, to }),
+      streak: goalStreak(
+        store.sessions,
+        (date) => goalForDate(store.settings.daily_goals, date),
+        today,
+        { from, to },
+      ),
     }
-  }, [scoped, year, today, firstEntry, store.sessions, store.settings.daily_goal_minutes])
+  }, [scoped, year, today, firstEntry, store.sessions, store.settings.daily_goals])
 
   const daySessions = selected ? store.sessions.filter((s) => s.date === selected) : []
 

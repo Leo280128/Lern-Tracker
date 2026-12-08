@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { clearDirty, getDirty, getMeta, putRows, readAll, setMeta, type AnyLocalRow } from '../db'
-import { defaultSettings } from '../seed'
+import { normalizeSettings } from '../seed'
 import { emitRemoteChange, onLocalChange } from '../bus'
 import type { SyncTable } from '../types'
 import { getClient } from './supabase'
@@ -96,6 +96,12 @@ async function run(): Promise<void> {
   try {
     let changed = false
 
+    // Scheitert eine Tabelle, laufen die übrigen trotzdem weiter. Sonst legt
+    // eine einzelne fehlende Spalte auf dem Server den gesamten Abgleich
+    // still — auch für Einträge, mit denen sie nichts zu tun hat. Gemeldet
+    // wird am Ende trotzdem, sonst bliebe der Fehler unbemerkt.
+    const failures: string[] = []
+
     // 1. Lokale Änderungen hochschieben — damit der Pull sie schon kennt.
     for (const table of TABLES) {
       const dirty = await getDirty(table)
@@ -104,7 +110,10 @@ async function run(): Promise<void> {
       const { error } = await client
         .from(table)
         .upsert(payload, { onConflict: CONFLICT_TARGET[table] })
-      if (error) throw new Error(`${table}: ${error.message}`)
+      if (error) {
+        failures.push(`${table}: ${error.message}`)
+        continue
+      }
       await clearDirty(
         table,
         dirty.map((row) => ({ id: row.id, updated_at: row.updated_at })),
@@ -126,7 +135,10 @@ async function run(): Promise<void> {
         .select('*')
         .gt('updated_at', since)
         .order('updated_at', { ascending: true })
-      if (error) throw new Error(`${table}: ${error.message}`)
+      if (error) {
+        failures.push(`${table}: ${error.message}`)
+        continue
+      }
 
       const remote = (data ?? [])
         .map(({ user_id: _userId, ...rest }) => normalizeTimestamps(rest))
@@ -141,7 +153,7 @@ async function run(): Promise<void> {
       // stammen; fehlende Felder kommen aus den Standardwerten.
       const prepared =
         table === 'settings'
-          ? writes.map((row) => ({ ...defaultSettings(), ...row, dirty: 0 as const }))
+          ? writes.map((row) => ({ ...normalizeSettings(row), dirty: 0 as const }))
           : writes
 
       if (prepared.length > 0) {
@@ -151,10 +163,12 @@ async function run(): Promise<void> {
       await setMeta(PULL_KEY(table), latestStamp(remote, since))
     }
 
+    if (changed) emitRemoteChange()
+    if (failures.length > 0) throw new Error(failures.join(' · '))
+
     const stamp = new Date().toISOString()
     await setMeta('lastSync', stamp)
     update({ phase: 'idle', lastSync: stamp, pending: await countPending(), message: null })
-    if (changed) emitRemoteChange()
   } catch (error) {
     update({
       phase: 'error',

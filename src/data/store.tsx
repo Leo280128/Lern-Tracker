@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { putRows, readAll, wipeData } from './db'
 import { newId, nowStamp } from './ids'
-import { defaultSettings, seedSubjects } from './seed'
+import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
 import { nextFreeSlot } from '../lib/palette'
 import type {
@@ -112,8 +112,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           settings = defaultSettings()
           await putRows('settings', [settings])
         } else {
-          const merged = { ...defaultSettings(), ...settings }
-          if (Object.keys(merged).length !== Object.keys(settings).length) {
+          const merged = normalizeSettings(settings)
+          if (JSON.stringify(merged) !== JSON.stringify(settings)) {
             settings = merged
             await putRows('settings', [settings])
           }
@@ -315,9 +315,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await putRows('subjects', mark(keepNewer(bundle.subjects, existing?.subjects)))
         await putRows('sessions', mark(keepNewer(bundle.sessions, existing?.sessions)))
         if (bundle.settings) {
-          await putRows('settings', [
-            { ...defaultSettings(), ...bundle.settings, id: 'singleton', dirty: 1 },
-          ])
+          await putRows('settings', [{ ...normalizeSettings(bundle.settings), dirty: 1 }])
         }
         await load()
         emitLocalChange()

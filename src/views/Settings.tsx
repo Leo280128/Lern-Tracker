@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
@@ -46,20 +46,50 @@ function toCsv(bundle: ExportBundle): string {
   return rows.join('\n')
 }
 
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+
 export function Settings() {
   const store = useStore()
   const fileInput = useRef<HTMLInputElement | null>(null)
-  const [dailyGoal, setDailyGoal] = useState(String(store.settings.daily_goal_minutes))
   const [status, setStatus] = useState<string | null>(null)
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
 
-  const parsedGoal = parseDuration(dailyGoal)
+  const goals = store.settings.daily_goals
+  const [drafts, setDrafts] = useState(() => goals.map(String))
 
-  const saveGoal = () => {
-    if (parsedGoal == null) return
-    void store.updateSettings({ daily_goal_minutes: parsedGoal })
-    setStatus('Tagesziel gespeichert.')
+  // Kommt vom anderen Gerät eine Änderung herein, sollen die Felder sie zeigen
+  // und nicht den alten Tippstand festhalten.
+  const stored = goals.join(',')
+  useEffect(() => {
+    setDrafts(stored.split(',').map((value) => String(Number(value))))
+  }, [stored])
+
+  const writeGoals = (next: number[], message: string) => {
+    void store.updateSettings({ daily_goals: next })
+    setDrafts(next.map(String))
+    setStatus(message)
   }
+
+  const saveGoal = (index: number) => {
+    const parsed = parseDuration(drafts[index] ?? '')
+    if (parsed == null) {
+      setDrafts(goals.map(String))
+      return
+    }
+    if (parsed === goals[index]) return
+    writeGoals(
+      goals.map((value, i) => (i === index ? parsed : value)),
+      `${WEEKDAYS[index]} gespeichert.`,
+    )
+  }
+
+  const applyToAll = () => {
+    const parsed = parseDuration(drafts[0] ?? '')
+    if (parsed == null) return
+    writeGoals(goals.map(() => parsed), 'Für alle Wochentage übernommen.')
+  }
+
+  const weekTotal = goals.reduce((sum, value) => sum + value, 0)
 
   const setPomodoro = (key: 'pomodoro_work' | 'pomodoro_break' | 'pomodoro_long_break' | 'pomodoro_cycle', value: string) => {
     const parsed = Number(value)
@@ -107,28 +137,36 @@ export function Settings() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">Tagesziel</span>
+          <span className="card__title">Tagesziele</span>
+          <span className="stat__hint num">{formatMinutes(weekTotal)} pro Woche</span>
         </div>
-        <div className="row row--wrap">
-          <input
-            className="input"
-            style={{ flex: 1, minWidth: 140 }}
-            inputMode="decimal"
-            aria-label="Tagesziel"
-            value={dailyGoal}
-            onChange={(event) => setDailyGoal(event.target.value)}
-            onBlur={saveGoal}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') saveGoal()
-            }}
-          />
-          <button type="button" className="btn" onClick={saveGoal} disabled={parsedGoal == null}>
-            Speichern
+        <div className="goal-grid">
+          {WEEKDAYS.map((day, index) => (
+            <label className="goal-row" key={day}>
+              <span className="goal-row__day">{day}</span>
+              <input
+                className="input num"
+                inputMode="decimal"
+                value={drafts[index] ?? ''}
+                onChange={(event) =>
+                  setDrafts((prev) => prev.map((v, i) => (i === index ? event.target.value : v)))
+                }
+                onBlur={() => saveGoal(index)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur()
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="row row--wrap" style={{ marginTop: 12 }}>
+          <button type="button" className="btn btn--sm" onClick={applyToAll}>
+            Montagswert für alle Tage
           </button>
         </div>
         <p className="stat__hint" style={{ marginTop: 8 }}>
-          {parsedGoal != null ? formatMinutes(parsedGoal) : 'Minuten oder z. B. 1,5h'} pro Tag. Die
-          Serie zählt nur Tage, an denen dieses Ziel erreicht wurde.
+          Minuten oder z. B. 1,5h. 0 bedeutet: an diesem Tag ist nichts vorgesehen, er kann die
+          Serie dann auch nicht fortsetzen. Das Wochenziel ist die Summe der sieben Werte.
         </p>
       </div>
 

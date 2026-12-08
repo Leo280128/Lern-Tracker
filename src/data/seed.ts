@@ -18,6 +18,7 @@ const START_SUBJECTS: { id: string; name: string; color_slot: number }[] = [
 ]
 
 export const DEFAULT_DAILY_GOAL = 90
+export const DAYS_PER_WEEK = 7
 export const DEFAULT_WEEKLY_GOAL = 180
 
 export function seedSubjects(): LocalSubject[] {
@@ -40,7 +41,7 @@ export function defaultSettings(): LocalSettings {
   return {
     id: 'singleton',
     display_name: '',
-    daily_goal_minutes: DEFAULT_DAILY_GOAL,
+    daily_goals: Array.from({ length: DAYS_PER_WEEK }, () => DEFAULT_DAILY_GOAL),
     pomodoro_work: 25,
     pomodoro_break: 5,
     pomodoro_long_break: 15,
@@ -49,6 +50,48 @@ export function defaultSettings(): LocalSettings {
     updated_at: nowStamp(),
     dirty: 1,
   }
+}
+
+/**
+ * Eine gespeicherte Einstellungszeile auf den heutigen Stand bringen: fehlende
+ * Felder aus den Standardwerten ergänzen und das frühere einzelne Tagesziel
+ * auf die sieben Wochentage übertragen. Ohne diesen Schritt stünde nach dem
+ * Update plötzlich der Standardwert da statt des selbst gesetzten Ziels.
+ *
+ * Die Zeile kommt aus der lokalen Datenbank, aus einer Importdatei oder vom
+ * Server — in keinem der drei Fälle ist ihre Form garantiert, deshalb der
+ * lose Eingabetyp.
+ */
+export function normalizeSettings(input: object): LocalSettings {
+  // Schnittstellentypen haben keine Indexsignatur — deshalb hier einmal
+  // breit annehmen und drinnen Feld für Feld prüfen.
+  const row = input as Record<string, unknown>
+  const base = defaultSettings()
+
+  let goals: number[] | null = Array.isArray(row.daily_goals)
+    ? (row.daily_goals as unknown[]).map(clampGoal)
+    : null
+
+  // Frühere Fassungen kannten nur ein Ziel für alle Tage.
+  if (!goals && typeof row.daily_goal_minutes === 'number') {
+    const legacy = clampGoal(row.daily_goal_minutes)
+    goals = Array.from({ length: DAYS_PER_WEEK }, () => legacy)
+  }
+
+  const source = goals ?? base.daily_goals
+  const { daily_goal_minutes: _legacy, ...rest } = row
+
+  return {
+    ...base,
+    ...(rest as Partial<LocalSettings>),
+    id: 'singleton',
+    daily_goals: Array.from({ length: DAYS_PER_WEEK }, (_, index) => clampGoal(source[index])),
+  }
+}
+
+function clampGoal(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 0
+  return Math.round(value)
 }
 
 export const NO_SESSIONS: LocalSession[] = []

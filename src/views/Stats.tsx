@@ -25,7 +25,9 @@ import {
   activeDays,
   bucketSeries,
   dailySeries,
+  goalForDate,
   goalStreak,
+  hasUniformGoal,
   movingAverage,
   pickGranularity,
   projection,
@@ -142,8 +144,9 @@ export function Stats() {
       today,
     )
 
-    const dailyGoal = store.settings.daily_goal_minutes
-    const streak = goalStreak(store.sessions, dailyGoal, today, { from: range.from, to: visibleTo })
+    const goals = store.settings.daily_goals
+    const goalFor = (date: string) => goalForDate(goals, date)
+    const streak = goalStreak(store.sessions, goalFor, today, { from: range.from, to: visibleTo })
 
     // Für die Prognose zählt der volle Zeitraum — sie soll ja sagen, was noch
     // bis zum Ende zu tun ist.
@@ -162,9 +165,9 @@ export function Stats() {
       subjects,
       streak,
       forecast,
-      records: records(scoped, dailyGoal, today),
+      records: records(scoped, goalFor, today),
     }
-  }, [scoped, range, store.sessions, store.allSubjects, store.settings.daily_goal_minutes, subjectFilter, today])
+  }, [scoped, range, store.sessions, store.allSubjects, store.settings.daily_goals, subjectFilter, today])
 
   const segments = useMemo(() => {
     const withTime = data.subjects.filter((s) => s.minutes > 0)
@@ -361,7 +364,14 @@ export function Stats() {
           <DayTrend
             buckets={data.buckets}
             average={data.average}
-            goal={data.granularity === 'day' ? store.settings.daily_goal_minutes : null}
+            // Eine waagerechte Ziellinie stimmt nur, wenn alle Wochentage
+            // dasselbe Ziel haben. Sonst zeigte sie für fünf von sieben
+            // Tagen den falschen Wert — dann lieber keine.
+            goal={
+              data.granularity === 'day' && hasUniformGoal(store.settings.daily_goals)
+                ? store.settings.daily_goals[0]!
+                : null
+            }
             titleFor={(bucket) =>
               data.granularity === 'day' ? formatDateLong(bucket.key) : bucket.label
             }

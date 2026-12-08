@@ -54,6 +54,8 @@ create table if not exists public.settings (
   user_id             uuid        primary key references auth.users (id) on delete cascade,
   id                  text        not null default 'singleton',
   display_name        text        not null default '',
+  -- Altbestand: wird nicht mehr gelesen, dient nur noch als Quelle für die
+  -- Umstellung auf daily_goals weiter unten.
   daily_goal_minutes  integer     not null default 90,
   pomodoro_work       integer     not null default 25,
   pomodoro_break      integer     not null default 5,
@@ -66,6 +68,20 @@ create table if not exists public.settings (
 -- Nachträglich ergänzte Spalten, damit ein erneuter Lauf auch eine ältere
 -- Datenbank auf den aktuellen Stand bringt.
 alter table public.settings add column if not exists display_name text not null default '';
+
+-- Ein Ziel je Wochentag, Montag zuerst. In zwei Schritten, damit ein bereits
+-- gesetztes Tagesziel nicht vom Standardwert überschrieben wird: erst die
+-- Spalte ohne Zwang anlegen, dann aus dem alten Einzelwert befüllen, dann
+-- festzurren. Ein zweiter Lauf findet keine leeren Zeilen mehr und ändert
+-- nichts.
+alter table public.settings add column if not exists daily_goals integer[];
+
+update public.settings
+   set daily_goals = array_fill(coalesce(daily_goal_minutes, 90), array[7])
+ where daily_goals is null;
+
+alter table public.settings alter column daily_goals set default '{90,90,90,90,90,90,90}';
+alter table public.settings alter column daily_goals set not null;
 
 -- ------------------------------------------------------------------ Indizes
 -- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.

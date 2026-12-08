@@ -1001,6 +1001,36 @@ textarea {
   font-weight: 600;
 }
 
+/* Tagesziele: je Wochentag ein Feld, nebeneinander solange Platz ist. */
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+/* Eigener Rahmen je Zeile: nebeneinander gesetzt läsen sich Name und Feld
+   sonst über die Spaltengrenze hinweg falsch zusammen. */
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 12px;
+  background: var(--track);
+}
+
+.goal-row__day {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-2);
+}
+
+.goal-row .input {
+  width: 92px;
+  flex: none;
+  text-align: right;
+}
+
 .chart__goal {
   stroke: var(--ink-muted);
   stroke-width: 1;

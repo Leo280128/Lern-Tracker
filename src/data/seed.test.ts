@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seedSubjects } from './seed'
+import { normalizeSettings, seedSubjects } from './seed'
 
 describe('seedSubjects', () => {
   it('vergibt bei jedem Lauf dieselben IDs', () => {
@@ -26,5 +26,37 @@ describe('seedSubjects', () => {
     const rows = seedSubjects()
     expect(new Set(rows.map((s) => s.id)).size).toBe(rows.length)
     expect(new Set(rows.map((s) => s.color_slot)).size).toBe(rows.length)
+  })
+})
+
+describe('normalizeSettings', () => {
+  it('überträgt ein früheres einzelnes Tagesziel auf alle sieben Tage', () => {
+    const row = normalizeSettings({ id: 'singleton', daily_goal_minutes: 120, theme: 'dark' })
+    expect(row.daily_goals).toEqual([120, 120, 120, 120, 120, 120, 120])
+    expect(row.theme).toBe('dark')
+  })
+
+  it('schleppt das alte Feld nicht weiter mit', () => {
+    const row = normalizeSettings({ id: 'singleton', daily_goal_minutes: 120 })
+    expect(row).not.toHaveProperty('daily_goal_minutes')
+  })
+
+  it('lässt bereits gesetzte Wochentagsziele unangetastet', () => {
+    const goals = [60, 90, 90, 90, 120, 0, 0]
+    expect(normalizeSettings({ id: 'singleton', daily_goals: goals }).daily_goals).toEqual(goals)
+  })
+
+  it('ergänzt eine Zeile ohne jedes Ziel aus den Standardwerten', () => {
+    const row = normalizeSettings({ id: 'singleton' })
+    expect(row.daily_goals).toHaveLength(7)
+    expect(new Set(row.daily_goals).size).toBe(1)
+  })
+
+  it('bringt eine zu kurze oder unsinnige Liste wieder auf sieben saubere Werte', () => {
+    const row = normalizeSettings({
+      id: 'singleton',
+      daily_goals: [90, -5, 'viel', null, 30.4],
+    })
+    expect(row.daily_goals).toEqual([90, 0, 0, 0, 30, 0, 0])
   })
 })

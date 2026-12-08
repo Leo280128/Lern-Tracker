@@ -7,6 +7,7 @@ import {
   startOfMonth,
   startOfWeek,
   todayKey,
+  weekdayIndex,
 } from './date'
 
 /** Minimalform, mit der alle Auswertungen arbeiten. */
@@ -215,7 +216,7 @@ export function subjectBreakdown(
  */
 export function goalStreak(
   sessions: SessionLike[],
-  dailyGoal: number,
+  goalFor: (date: ISODate) => number,
   today: ISODate = todayKey(),
   range?: { from: ISODate; to: ISODate },
 ): StreakInfo {
@@ -226,7 +227,10 @@ export function goalStreak(
     if (!earliest || s.date < earliest) earliest = s.date
   }
 
-  const reached = (date: ISODate) => dailyGoal > 0 && (totals.get(date) ?? 0) >= dailyGoal
+  const reached = (date: ISODate) => {
+    const goal = goalFor(date)
+    return goal > 0 && (totals.get(date) ?? 0) >= goal
+  }
   const todayReached = reached(today)
 
   let current = 0
@@ -297,7 +301,11 @@ export function projection(
 
 /* ------------------------------------------------------------------ */
 
-export function records(sessions: Session[], dailyGoal: number, today: ISODate = todayKey()): Records {
+export function records(
+  sessions: Session[],
+  goalFor: (date: ISODate) => number,
+  today: ISODate = todayKey(),
+): Records {
   const totals = new Map<ISODate, number>()
   const weeks = new Map<ISODate, number>()
   let longestSession = 0
@@ -323,6 +331,26 @@ export function records(sessions: Session[], dailyGoal: number, today: ISODate =
     bestDay,
     bestWeek,
     longestSession,
-    bestStreak: goalStreak(sessions, dailyGoal, today).longest,
+    bestStreak: goalStreak(sessions, goalFor, today).longest,
   }
+}
+
+/* ------------------------------------------------------------------ */
+
+/**
+ * Das Tagesziel für ein Datum. Die sieben Werte stehen in Wochenreihenfolge,
+ * Montag zuerst — genau wie weekdayIndex zählt.
+ */
+export function goalForDate(goals: number[], date: ISODate): number {
+  return goals[weekdayIndex(date)] ?? 0
+}
+
+/** Summe der sieben Tagesziele: das Wochenziel. */
+export function weekGoal(goals: number[]): number {
+  return goals.reduce((sum, value) => sum + value, 0)
+}
+
+/** Sind alle sieben Tage gleich? Dann darf ein Diagramm eine feste Ziellinie zeigen. */
+export function hasUniformGoal(goals: number[]): boolean {
+  return goals.every((value) => value === goals[0])
 }

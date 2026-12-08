@@ -7,8 +7,8 @@ import { useSize } from './useSize'
 
 interface Props {
   points: DayPoint[]
-  /** Tagesziel — bestimmt die volle Höhe der Spur. */
-  goal: number
+  /** Tagesziel je Punkt, in derselben Reihenfolge wie points. */
+  goals: number[]
   today?: string
 }
 
@@ -20,15 +20,19 @@ const RADIUS = 5
 
 /**
  * Sieben senkrechte Füllstandsanzeigen, eine je Wochentag. Die helle Spur
- * zeigt das Tagesziel, die gefüllte Säule die erreichte Zeit — deshalb sind
+ * zeigt den Maßstab, die gefüllte Säule die erreichte Zeit — deshalb sind
  * hier auch runde Enden ehrlich: der Maßstab ist immer sichtbar.
+ *
+ * Der Strich quer über jede Säule markiert das Ziel dieses Wochentags. Alle
+ * Säulen teilen sich eine Skala, sonst ließen sich die Tage nicht mehr
+ * untereinander vergleichen.
  */
-export function WeekBars({ points, goal, today }: Props) {
+export function WeekBars({ points, goals, today }: Props) {
   const id = useId().replace(/:/g, '')
   const { ref, width } = useSize<HTMLDivElement>()
   const { tip, show, hide } = useTooltip()
 
-  const scale = Math.max(goal, ...points.map((p) => p.minutes), 1)
+  const scale = Math.max(...goals, ...points.map((p) => p.minutes), 1)
   const band = points.length > 0 ? width / points.length : width
   const peak = Math.max(0, ...points.map((p) => p.minutes))
   // Nur den ersten Spitzentag beschriften, sonst stapeln sich Labels.
@@ -57,12 +61,17 @@ export function WeekBars({ points, goal, today }: Props) {
           const filled = Math.min(1, point.minutes / scale)
           const barH = Math.max(point.minutes > 0 ? BAR_W : 0, filled * HEIGHT)
           const isToday = point.date === today
+          const dayGoal = goals[index] ?? 0
+          const goalY = TOP + HEIGHT - Math.min(1, dayGoal / scale) * HEIGHT
           const reveal = () =>
             show({
               x: band * index + band / 2,
               y: 10,
               title: weekdayShort(point.date),
-              rows: [{ label: 'Gelernt', value: formatMinutes(point.minutes, 'nichts'), color: 'var(--accent)' }],
+              rows: [
+                { label: 'Gelernt', value: formatMinutes(point.minutes, 'nichts'), color: 'var(--accent)' },
+                { label: 'Ziel', value: formatMinutes(dayGoal, 'keins') },
+              ],
             })
 
           return (
@@ -83,6 +92,16 @@ export function WeekBars({ points, goal, today }: Props) {
                   height={barH}
                   rx={RADIUS}
                   fill={`url(#week-${id})`}
+                />
+              ) : null}
+
+              {dayGoal > 0 ? (
+                <line
+                  className="chart__goal"
+                  x1={x - 3}
+                  x2={x + BAR_W + 3}
+                  y1={goalY}
+                  y2={goalY}
                 />
               ) : null}
 
