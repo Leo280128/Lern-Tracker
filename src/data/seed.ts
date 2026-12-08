@@ -1,4 +1,4 @@
-import type { LocalSession, LocalSettings, LocalSubject } from './types'
+import type { LocalSession, LocalSettings, LocalSubject, TimerSnapshot } from './types'
 import { nowStamp } from './ids'
 
 /**
@@ -42,6 +42,7 @@ export function defaultSettings(): LocalSettings {
     id: 'singleton',
     display_name: '',
     daily_goals: Array.from({ length: DAYS_PER_WEEK }, () => DEFAULT_DAILY_GOAL),
+    timer: null,
     pomodoro_work: 25,
     pomodoro_break: 5,
     pomodoro_long_break: 15,
@@ -86,6 +87,31 @@ export function normalizeSettings(input: object): LocalSettings {
     ...(rest as Partial<LocalSettings>),
     id: 'singleton',
     daily_goals: Array.from({ length: DAYS_PER_WEEK }, (_, index) => clampGoal(source[index])),
+    timer: asTimer(row.timer),
+  }
+}
+
+/**
+ * Der Timer kommt als freies JSON vom Server. Eine halb gefüllte Zeile wäre
+ * schlimmer als gar keine — sie zeigte eine Restzeit, die es nicht gibt.
+ */
+function asTimer(value: unknown): TimerSnapshot | null {
+  if (!value || typeof value !== 'object') return null
+  const t = value as Record<string, unknown>
+  if (typeof t.subjectId !== 'string') return null
+  if (t.phase !== 'work' && t.phase !== 'break' && t.phase !== 'long') return null
+  if (typeof t.segmentStart !== 'number' || typeof t.workMs !== 'number') return null
+  if (typeof t.phaseMs !== 'number') return null
+
+  return {
+    subjectId: t.subjectId,
+    phase: t.phase,
+    running: t.running === true,
+    segmentStart: t.segmentStart,
+    workMs: Math.max(0, t.workMs),
+    phaseMs: Math.max(0, t.phaseMs),
+    completedBlocks: typeof t.completedBlocks === 'number' ? Math.max(0, t.completedBlocks) : 0,
+    pomodoro: t.pomodoro !== false,
   }
 }
 

@@ -40,12 +40,43 @@ export interface Session extends Syncable {
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
+export type TimerPhase = 'work' | 'break' | 'long'
+
+export interface PomodoroConfig {
+  work: number
+  break: number
+  longBreak: number
+  cycle: number
+}
+
+/**
+ * Zustand des Timers. Liegt in den Einstellungen und läuft deshalb über den
+ * Sync mit — beide Geräte rechnen aus denselben Zeitstempeln dieselbe
+ * Restzeit aus, ohne dass jede Sekunde übertragen werden müsste.
+ */
+export interface TimerSnapshot {
+  subjectId: string
+  phase: TimerPhase
+  running: boolean
+  /** Zeitpunkt, seit dem die laufende Phase zählt (epoch ms). */
+  segmentStart: number
+  /** Bereits gezählte Arbeitszeit in Millisekunden. */
+  workMs: number
+  /** In der laufenden Phase bereits verstrichene Zeit, wenn pausiert. */
+  phaseMs: number
+  completedBlocks: number
+  /** Mit Pomodoro-Phasen oder als durchlaufende Stoppuhr. */
+  pomodoro: boolean
+}
+
 export interface Settings {
   id: 'singleton'
   /** Wird in der Begrüßung auf der Heute-Seite angezeigt. */
   display_name: string
   /** Tagesziel je Wochentag in Minuten, sieben Werte, Montag zuerst. */
   daily_goals: number[]
+  /** Laufender Timer, auf beiden Geräten derselbe. Null heißt: keiner läuft. */
+  timer: TimerSnapshot | null
   pomodoro_work: number
   pomodoro_break: number
   pomodoro_long_break: number

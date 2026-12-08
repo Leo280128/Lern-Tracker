@@ -83,6 +83,11 @@ update public.settings
 alter table public.settings alter column daily_goals set default '{90,90,90,90,90,90,90}';
 alter table public.settings alter column daily_goals set not null;
 
+-- Der laufende Timer, damit iPad und iMac denselben zeigen. Übertragen werden
+-- nur Zeitstempel; die Restzeit rechnet jedes Gerät selbst aus. Null heißt:
+-- gerade läuft keiner.
+alter table public.settings add column if not exists timer jsonb;
+
 -- ------------------------------------------------------------------ Indizes
 -- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.
 create index if not exists subjects_sync_idx on public.subjects (user_id, updated_at);

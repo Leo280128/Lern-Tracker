@@ -1,65 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-export type TimerPhase = 'work' | 'break' | 'long'
-
-export interface TimerSnapshot {
-  subjectId: string
-  phase: TimerPhase
-  running: boolean
-  /** Zeitpunkt, seit dem die laufende Phase zählt (epoch ms). */
-  segmentStart: number
-  /** Bereits gezählte Arbeitszeit in Millisekunden. */
-  workMs: number
-  /** In der laufenden Phase bereits verstrichene Zeit, wenn pausiert. */
-  phaseMs: number
-  completedBlocks: number
-}
-
-export interface PomodoroConfig {
-  work: number
-  break: number
-  longBreak: number
-  cycle: number
-}
-
-const STORAGE_KEY = 'lern-tracker:timer'
-
-function emptySnapshot(subjectId: string): TimerSnapshot {
-  return {
-    subjectId,
-    phase: 'work',
-    running: false,
-    segmentStart: 0,
-    workMs: 0,
-    phaseMs: 0,
-    completedBlocks: 0,
-  }
-}
-
-function load(): TimerSnapshot | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as TimerSnapshot
-    if (typeof parsed?.workMs !== 'number') return null
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-function save(snapshot: TimerSnapshot | null): void {
-  try {
-    if (snapshot) localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
-    else localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // Privater Modus o. Ä. — der Timer läuft dann nur ohne Wiederherstellung.
-  }
-}
+import type { PomodoroConfig, TimerSnapshot } from '../data/types'
+import {
+  pauseSnapshot,
+  phaseMs,
+  phaseTargetMs,
+  resumeSnapshot,
+  settle,
+  skipSnapshot,
+  startSnapshot,
+  workMs,
+} from '../lib/timer'
 
 function beep(): void {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const Ctx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
     const osc = ctx.createOscillator()
@@ -81,15 +37,18 @@ function beep(): void {
  * Timer auf Zeitstempel-Basis: gerechnet wird aus `Date.now()`, nicht aus
  * Tick-Zählern. Dadurch stimmt die Zeit auch dann, wenn iOS die App im
  * Hintergrund einfriert oder das Display ausgeht.
+ *
+ * Der Zustand wird nicht hier gehalten, sondern hereingereicht — er liegt in
+ * den synchronisierten Einstellungen, damit iPad und iMac denselben Timer
+ * zeigen.
  */
-export function useTimer(config: PomodoroConfig, usePomodoro: boolean) {
-  const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(() => load())
+export function useTimer(
+  config: PomodoroConfig,
+  snapshot: TimerSnapshot | null,
+  write: (next: TimerSnapshot | null) => void,
+) {
   const [, forceTick] = useState(0)
-  const notified = useRef<string>('')
-
-  useEffect(() => {
-    save(snapshot)
-  }, [snapshot])
+  const announced = useRef<string>('')
 
   // Nur neu zeichnen, solange wirklich etwas läuft.
   useEffect(() => {
@@ -98,114 +57,59 @@ export function useTimer(config: PomodoroConfig, usePomodoro: boolean) {
     return () => window.clearInterval(id)
   }, [snapshot?.running])
 
-  const phaseTargetMs = useCallback(
-    (phase: TimerPhase) => {
-      const minutes =
-        phase === 'work' ? config.work : phase === 'break' ? config.break : config.longBreak
-      return Math.max(1, minutes) * 60_000
+  // Abgelaufene Phasen nachholen. War das Gerät eine Weile aus, können das
+  // mehrere auf einmal sein — geklingelt wird trotzdem nur einmal.
+  useEffect(() => {
+    if (!snapshot) return
+    const { snapshot: settled, rollovers } = settle(snapshot, config, Date.now())
+    if (rollovers === 0) return
+
+    const marker = `${settled.phase}-${settled.completedBlocks}`
+    if (announced.current !== marker) {
+      announced.current = marker
+      beep()
+    }
+    write(settled)
+  }, [snapshot, config, write])
+
+  const now = Date.now()
+  const liveMs = snapshot ? phaseMs(snapshot, now) : 0
+  const countedMs = snapshot ? workMs(snapshot, now) : 0
+
+  const start = useCallback(
+    (subjectId: string, pomodoro: boolean) => {
+      announced.current = ''
+      write(startSnapshot(subjectId, pomodoro, Date.now()))
     },
-    [config],
+    [write],
   )
 
-  const liveMs = snapshot
-    ? snapshot.phaseMs + (snapshot.running ? Date.now() - snapshot.segmentStart : 0)
-    : 0
-
-  const workMs = snapshot
-    ? snapshot.workMs + (snapshot.running && snapshot.phase === 'work' ? Date.now() - snapshot.segmentStart : 0)
-    : 0
-
-  const phaseDone = usePomodoro && snapshot != null && liveMs >= phaseTargetMs(snapshot.phase)
-
-  // Phasenwechsel beim Erreichen des Ziels — einmal pro Block melden.
-  useEffect(() => {
-    if (!snapshot || !snapshot.running || !usePomodoro) return
-    if (liveMs < phaseTargetMs(snapshot.phase)) return
-
-    const marker = `${snapshot.phase}-${snapshot.completedBlocks}`
-    if (notified.current === marker) return
-    notified.current = marker
-    beep()
-
-    setSnapshot((prev) => {
-      if (!prev) return prev
-      const finishedWork = prev.phase === 'work'
-      const blocks = finishedWork ? prev.completedBlocks + 1 : prev.completedBlocks
-      const nextPhase: TimerPhase = finishedWork
-        ? blocks % Math.max(1, config.cycle) === 0
-          ? 'long'
-          : 'break'
-        : 'work'
-      return {
-        ...prev,
-        workMs: finishedWork ? prev.workMs + phaseTargetMs('work') : prev.workMs,
-        phase: nextPhase,
-        phaseMs: 0,
-        segmentStart: Date.now(),
-        completedBlocks: blocks,
-      }
-    })
-  }, [snapshot, liveMs, usePomodoro, phaseTargetMs, config.cycle])
-
-  const start = useCallback((subjectId: string) => {
-    notified.current = ''
-    setSnapshot({ ...emptySnapshot(subjectId), running: true, segmentStart: Date.now() })
-  }, [])
-
   const pause = useCallback(() => {
-    setSnapshot((prev) => {
-      if (!prev || !prev.running) return prev
-      const delta = Date.now() - prev.segmentStart
-      return {
-        ...prev,
-        running: false,
-        phaseMs: prev.phaseMs + delta,
-        workMs: prev.phase === 'work' ? prev.workMs + delta : prev.workMs,
-        segmentStart: 0,
-      }
-    })
-  }, [])
+    if (snapshot) write(pauseSnapshot(snapshot, Date.now()))
+  }, [snapshot, write])
 
   const resume = useCallback(() => {
-    setSnapshot((prev) => (prev && !prev.running ? { ...prev, running: true, segmentStart: Date.now() } : prev))
-  }, [])
+    if (snapshot) write(resumeSnapshot(snapshot, Date.now()))
+  }, [snapshot, write])
 
   const skipPhase = useCallback(() => {
-    setSnapshot((prev) => {
-      if (!prev) return prev
-      const delta = prev.running ? Date.now() - prev.segmentStart : 0
-      const finishedWork = prev.phase === 'work'
-      const blocks = finishedWork ? prev.completedBlocks + 1 : prev.completedBlocks
-      const nextPhase: TimerPhase = finishedWork
-        ? blocks % Math.max(1, config.cycle) === 0
-          ? 'long'
-          : 'break'
-        : 'work'
-      notified.current = ''
-      return {
-        ...prev,
-        workMs: finishedWork ? prev.workMs + prev.phaseMs + delta : prev.workMs,
-        phase: nextPhase,
-        phaseMs: 0,
-        segmentStart: Date.now(),
-        completedBlocks: blocks,
-      }
-    })
-  }, [config.cycle])
+    if (!snapshot) return
+    announced.current = ''
+    write(skipSnapshot(snapshot, config, Date.now()))
+  }, [snapshot, config, write])
 
   const reset = useCallback(() => {
-    notified.current = ''
-    setSnapshot(null)
-  }, [])
+    announced.current = ''
+    write(null)
+  }, [write])
 
   return {
     snapshot,
     /** Verstrichene Arbeitszeit in Sekunden. */
-    workSeconds: Math.floor(workMs / 1000),
+    workSeconds: Math.floor(countedMs / 1000),
     /** Zeit in der laufenden Phase, in Sekunden. */
     phaseSeconds: Math.floor(liveMs / 1000),
-    phaseTargetSeconds: snapshot ? Math.floor(phaseTargetMs(snapshot.phase) / 1000) : 0,
-    phaseDone,
+    phaseTargetSeconds: snapshot ? Math.floor(phaseTargetMs(snapshot.phase, config) / 1000) : 0,
     start,
     pause,
     resume,

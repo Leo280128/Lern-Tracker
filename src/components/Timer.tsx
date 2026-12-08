@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useStore } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { Icon } from './Icon'
@@ -8,6 +8,7 @@ import { todayKey } from '../lib/date'
 import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
+import type { TimerSnapshot } from '../data/types'
 
 const PHASE_LABEL = {
   work: 'Fokus',
@@ -17,21 +18,40 @@ const PHASE_LABEL = {
 
 export function Timer() {
   const store = useStore()
-  const [usePomodoro, setUsePomodoro] = useState(true)
+  const [pomodoroPref, setPomodoroPref] = useState(true)
   const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState<Partial<SessionInput> | null>(null)
 
-  const timer = useTimer(
-    {
+  const config = useMemo(
+    () => ({
       work: store.settings.pomodoro_work,
       break: store.settings.pomodoro_break,
       longBreak: store.settings.pomodoro_long_break,
       cycle: store.settings.pomodoro_cycle,
-    },
-    usePomodoro,
+    }),
+    [
+      store.settings.pomodoro_work,
+      store.settings.pomodoro_break,
+      store.settings.pomodoro_long_break,
+      store.settings.pomodoro_cycle,
+    ],
   )
 
+  // Der Timer liegt in den Einstellungen und geht damit über den Sync an das
+  // andere Gerät. Übertragen werden nur die Zeitstempel — die Restzeit rechnet
+  // jedes Gerät selbst aus und zählt lokal herunter.
+  const { updateSettings } = store
+  const write = useCallback(
+    (next: TimerSnapshot | null) => void updateSettings({ timer: next }),
+    [updateSettings],
+  )
+
+  const timer = useTimer(config, store.settings.timer, write)
+
   const snapshot = timer.snapshot
+  // Läuft ein Timer, gilt sein Modus — sonst hätte das zweite Gerät eine
+  // andere Anzeige für denselben Timer.
+  const usePomodoro = snapshot ? snapshot.pomodoro : pomodoroPref
   const subjectId = snapshot?.subjectId ?? picked ?? store.subjects[0]?.id ?? null
   const subject = subjectId ? store.subjectById.get(subjectId) : undefined
   const minutes = Math.round(timer.workSeconds / 60)
@@ -69,7 +89,8 @@ export function Timer() {
           type="button"
           className="btn btn--ghost btn--sm"
           aria-pressed={usePomodoro}
-          onClick={() => setUsePomodoro((on) => !on)}
+          disabled={snapshot != null}
+          onClick={() => setPomodoroPref((on) => !on)}
         >
           Pomodoro {usePomodoro ? 'an' : 'aus'}
         </button>
@@ -151,7 +172,7 @@ export function Timer() {
               type="button"
               className="btn btn--primary"
               disabled={!subjectId}
-              onClick={() => subjectId && timer.start(subjectId)}
+              onClick={() => subjectId && timer.start(subjectId, pomodoroPref)}
             >
               <Icon name="play" size={15} /> Start
             </button>
