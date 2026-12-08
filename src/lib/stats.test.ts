@@ -197,11 +197,12 @@ describe('goalStreak', () => {
   it('zählt erreichte Tage im gewählten Zeitraum', () => {
     const data = [
       session('m', '2026-12-01', 90),
-      session('m', '2026-12-02', 30),
-      session('m', '2026-12-03', 180),
+      session('m', '2026-12-02', 30), // 60 zu wenig …
+      session('m', '2026-12-03', 180), // … und am Folgetag 90 übrig
     ]
     const info = goalStreak(data, goal, '2026-12-07', { from: '2026-12-01', to: '2026-12-07' })
-    expect(info.reachedInRange).toBe(2)
+    expect(info.reachedInRange).toBe(3)
+    expect(info.rescuedInRange).toBe(1)
   })
 
   it('bleibt bei Tagesziel 0 ohne Serie', () => {
@@ -303,5 +304,104 @@ describe('Ziele je Wochentag', () => {
     const info = goalStreak(data, (date) => goalForDate(goals, date), '2026-12-13')
     expect(info.todayReached).toBe(false)
     expect(info.longest).toBe(2)
+  })
+})
+
+describe('Ausgleich von Fehltagen', () => {
+  const goal = () => 90
+
+  it('rettet einen Fehltag, wenn am Tag danach nachgearbeitet wurde', () => {
+    const data = [
+      session('m', '2026-12-05', 90),
+      session('m', '2026-12-06', 60), // 30 zu wenig
+      session('m', '2026-12-07', 120), // eigenes Ziel + 30
+    ]
+    const info = goalStreak(data, goal, '2026-12-07')
+    expect(info.current).toBe(3)
+  })
+
+  it('rettet ihn auch, wenn am Tag davor vorgearbeitet wurde', () => {
+    const data = [
+      session('m', '2026-12-05', 150), // eigenes Ziel + 60
+      session('m', '2026-12-06', 30), // 60 zu wenig
+      session('m', '2026-12-07', 90),
+    ]
+    expect(goalStreak(data, goal, '2026-12-07').current).toBe(3)
+  })
+
+  it('rettet nichts, wenn der Nachbartag nur sein eigenes Ziel schafft', () => {
+    const data = [
+      session('m', '2026-12-05', 90),
+      session('m', '2026-12-06', 60),
+      session('m', '2026-12-07', 90), // kein Überschuss
+    ]
+    const info = goalStreak(data, goal, '2026-12-07')
+    expect(info.current).toBe(1) // nur heute
+    expect(info.longest).toBe(1)
+  })
+
+  it('reicht der Überschuss nicht für den ganzen Fehlbetrag, zählt er nicht', () => {
+    const data = [
+      session('m', '2026-12-06', 30), // 60 zu wenig
+      session('m', '2026-12-07', 140), // nur 50 übrig
+    ]
+    expect(goalStreak(data, goal, '2026-12-07').current).toBe(1)
+  })
+
+  it('gibt denselben Überschuss nicht zweimal aus', () => {
+    // Beide Nachbarn fehlen 60; der Samstag hat nur 60 übrig.
+    const data = [
+      session('m', '2026-12-05', 30),
+      session('m', '2026-12-06', 150),
+      session('m', '2026-12-07', 30),
+    ]
+    const info = goalStreak(data, goal, '2026-12-07')
+    // Der frühere Tag bekommt ihn, der spätere geht leer aus. Heute zählt
+    // nicht mit, bricht aber auch nichts ab — die Serie endet gestern.
+    expect(info.current).toBe(2) // 5. (gerettet) und 6.
+    expect(info.longest).toBe(2)
+    expect(info.todayReached).toBe(false)
+  })
+
+  it('ein Tag ohne Ziel lässt sich nicht ausgleichen', () => {
+    const data = [session('m', '2026-12-06', 0), session('m', '2026-12-07', 600)]
+    expect(goalStreak(data, () => 0, '2026-12-07').current).toBe(0)
+  })
+
+  it('weist ausgeglichene Tage im Zeitraum gesondert aus', () => {
+    const data = [
+      session('m', '2026-12-05', 90),
+      session('m', '2026-12-06', 60),
+      session('m', '2026-12-07', 120),
+    ]
+    const info = goalStreak(data, goal, '2026-12-07', { from: '2026-12-05', to: '2026-12-07' })
+    expect(info.reachedInRange).toBe(3)
+    expect(info.rescuedInRange).toBe(1)
+  })
+})
+
+describe('Hinweis auf Nacharbeit', () => {
+  const goal = () => 90
+
+  it('nennt den Fehlbetrag von gestern', () => {
+    const data = [session('m', '2026-12-06', 55)]
+    expect(goalStreak(data, goal, '2026-12-07').makeUpMinutes).toBe(35)
+  })
+
+  it('schweigt, wenn gestern das Ziel erreicht wurde', () => {
+    const data = [session('m', '2026-12-06', 90)]
+    expect(goalStreak(data, goal, '2026-12-07').makeUpMinutes).toBeNull()
+  })
+
+  it('schweigt, wenn gestern bereits durch Vorarbeit gerettet ist', () => {
+    const data = [
+      session('m', '2026-12-05', 180), // 90 übrig
+      session('m', '2026-12-06', 30), // 60 zu wenig — gedeckt
+    ]
+    expect(goalStreak(data, goal, '2026-12-07').makeUpMinutes).toBeNull()
+  })
+
+  it('schweigt vor dem ersten Eintrag überhaupt', () => {
+    expect(goalStreak([], goal, '2026-12-07').makeUpMinutes).toBeNull()
   })
 })

@@ -52,8 +52,16 @@ export interface StreakInfo {
   current: number
   longest: number
   todayReached: boolean
-  /** Anzahl erreichter Tagesziele im betrachteten Zeitraum. */
+  /** Tage im Zeitraum, die für die Serie zählen — ausgeglichene eingerechnet. */
   reachedInRange: number
+  /** Davon solche, die erst durch Vor- oder Nacharbeit gerettet wurden. */
+  rescuedInRange: number
+  /**
+   * Minuten, die gestern fehlen und sich heute noch nachholen lassen —
+   * zusätzlich zum heutigen Ziel. Null, wenn gestern zählt oder nichts mehr
+   * zu retten ist.
+   */
+  makeUpMinutes: number | null
 }
 
 export interface Projection {
@@ -210,9 +218,23 @@ export function subjectBreakdown(
 /* ------------------------------------------------------------------ */
 
 /**
- * Serie erreichter Tagesziele. Ein Tag zählt nur, wenn die Summe aller
- * Sessions das Tagesziel erreicht. Der heutige Tag bricht die Serie nicht ab,
- * solange er noch läuft — er zählt erst, wenn das Ziel erreicht ist.
+ * Serie erreichter Tagesziele.
+ *
+ * Grundregel: Ein Tag zählt, wenn die Summe seiner Sessions das Tagesziel
+ * erreicht. Der heutige Tag bricht die Serie nicht ab, solange er noch läuft.
+ *
+ * Ausgleichsregel: Ein verfehlter Tag ist gerettet, wenn der Tag unmittelbar
+ * davor oder danach den Fehlbetrag **zusätzlich zum eigenen Ziel** geschafft
+ * hat. Fehlen am Montag 30 Minuten, muss der Dienstag sein eigenes Ziel plus
+ * diese 30 Minuten erreichen.
+ *
+ * Ein Überschuss wird dabei nur einmal ausgegeben: Ein einzelner starker Tag
+ * kann nicht gleichzeitig den Tag davor und den danach retten, sonst ließe
+ * sich eine beliebig lange Serie aus einem einzigen langen Nachmittag bauen.
+ * Vergeben wird in zeitlicher Reihenfolge, und der frühere Nachbar zuerst.
+ *
+ * Ein Tag ohne Ziel (0 Minuten) zählt wie bisher nicht und lässt sich auch
+ * nicht ausgleichen — es gibt nichts auszugleichen.
  */
 export function goalStreak(
   sessions: SessionLike[],
@@ -227,40 +249,81 @@ export function goalStreak(
     if (!earliest || s.date < earliest) earliest = s.date
   }
 
-  const reached = (date: ISODate) => {
+  const first = earliest && earliest < today ? earliest : today
+  const days = rangeKeys(first, today)
+
+  const met = new Map<ISODate, boolean>()
+  const spare = new Map<ISODate, number>()
+  const missing = new Map<ISODate, number>()
+  for (const date of days) {
     const goal = goalFor(date)
-    return goal > 0 && (totals.get(date) ?? 0) >= goal
+    const total = totals.get(date) ?? 0
+    const ok = goal > 0 && total >= goal
+    met.set(date, ok)
+    spare.set(date, ok ? total - goal : 0)
+    missing.set(date, goal > 0 && !ok ? goal - total : 0)
   }
-  const todayReached = reached(today)
+
+  // Fehlbeträge aus den Nachbartagen decken, chronologisch und ohne
+  // Doppelverwendung: Was hier abgezogen wird, steht später nicht mehr bereit.
+  const rescued = new Set<ISODate>()
+  for (const date of days) {
+    const need = missing.get(date) ?? 0
+    if (need <= 0) continue
+    for (const neighbour of [addDays(date, -1), addDays(date, 1)]) {
+      const available = spare.get(neighbour) ?? 0
+      if (available >= need) {
+        spare.set(neighbour, available - need)
+        rescued.add(date)
+        break
+      }
+    }
+  }
+
+  const counts = (date: ISODate) => (met.get(date) ?? false) || rescued.has(date)
+  const todayReached = met.get(today) ?? false
+
+  // Was gestern fehlt, lässt sich heute noch aufholen — solange der Tag läuft.
+  const yesterday = addDays(today, -1)
+  const openYesterday = missing.get(yesterday) ?? 0
+  const makeUpMinutes = openYesterday > 0 && !counts(yesterday) ? openYesterday : null
 
   let current = 0
-  let cursor = todayReached ? today : addDays(today, -1)
-  while (reached(cursor)) {
+  let cursor = counts(today) ? today : addDays(today, -1)
+  while (counts(cursor)) {
     current += 1
     cursor = addDays(cursor, -1)
   }
 
   let longest = 0
   let run = 0
-  if (earliest) {
-    for (const date of rangeKeys(earliest, today)) {
-      if (reached(date)) {
-        run += 1
-        longest = Math.max(longest, run)
-      } else {
-        run = 0
-      }
+  for (const date of days) {
+    if (counts(date)) {
+      run += 1
+      longest = Math.max(longest, run)
+    } else {
+      run = 0
     }
   }
 
   let reachedInRange = 0
+  let rescuedInRange = 0
   if (range) {
     for (const date of rangeKeys(range.from, range.to)) {
-      if (reached(date)) reachedInRange += 1
+      if (!counts(date)) continue
+      reachedInRange += 1
+      if (rescued.has(date)) rescuedInRange += 1
     }
   }
 
-  return { current, longest: Math.max(longest, current), todayReached, reachedInRange }
+  return {
+    current,
+    longest: Math.max(longest, current),
+    todayReached,
+    reachedInRange,
+    rescuedInRange,
+    makeUpMinutes,
+  }
 }
 
 /* ------------------------------------------------------------------ */

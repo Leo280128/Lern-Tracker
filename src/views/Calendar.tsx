@@ -183,7 +183,11 @@ export function Calendar() {
           <StatTile
             label="Tagesziel erreicht"
             value={`${data.streak.reachedInRange}×`}
-            hint={`Rekordserie ${data.streak.longest} Tage`}
+            hint={
+              data.streak.rescuedInRange > 0
+                ? `${data.streak.rescuedInRange} davon ausgeglichen · Rekord ${data.streak.longest} Tage`
+                : `Rekordserie ${data.streak.longest} Tage`
+            }
           />
         </div>
       </div>

@@ -154,6 +154,13 @@ export function Today() {
               ? 'Heute erledigt — die Serie läuft weiter.'
               : `Noch ${formatMinutes(remaining)} für den heutigen Tag.`}
           </p>
+
+          {view.streak.makeUpMinutes != null ? (
+            <p className="stat__hint">
+              Gestern fehlen {formatMinutes(view.streak.makeUpMinutes)}. Schaffst du die heute
+              zusätzlich zum Tagesziel, zählt gestern nachträglich mit.
+            </p>
+          ) : null}
         </div>
 
         {/* --- Tagesziel --- */}

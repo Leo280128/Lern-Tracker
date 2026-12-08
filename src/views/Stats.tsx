@@ -309,9 +309,11 @@ export function Stats() {
             label="Tagesziel erreicht"
             value={`${data.streak.reachedInRange}×`}
             hint={
-              data.calendarDays > 0
-                ? `${formatPercent(data.streak.reachedInRange / data.calendarDays)} der Tage`
-                : undefined
+              data.streak.rescuedInRange > 0
+                ? `davon ${data.streak.rescuedInRange} ausgeglichen`
+                : data.calendarDays > 0
+                  ? `${formatPercent(data.streak.reachedInRange / data.calendarDays)} der Tage`
+                  : undefined
             }
           />
         </div>

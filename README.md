@@ -13,7 +13,7 @@ offline und hält beide Geräte über Supabase auf demselben Stand.
 
 | Bereich | Inhalt |
 |---|---|
-| **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Serie |
+| **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Serie mit Ausgleichsregel |
 | **Eintragen** | Wochengitter zum Nachtragen und Korrigieren, Woche für Woche zurückblätterbar |
 | **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde |
 | **Kalender** | Jahres-Heatmap, pro Fach filterbar, Klick auf einen Tag zeigt dessen Einträge |
