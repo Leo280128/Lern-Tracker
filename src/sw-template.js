@@ -74,16 +74,26 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(request, { ignoreSearch: false }).then((hit) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone()
-            void caches.open(CACHE).then((cache) => cache.put(request, copy))
-          }
-          return response
-        })
-        .catch(() => hit)
-      return hit ?? network
+      const fromNetwork = fetch(request).then((response) => {
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone()
+          void caches.open(CACHE).then((cache) => cache.put(request, copy))
+        }
+        return response
+      })
+
+      // Liegt die Datei im Cache, wird sie sofort ausgeliefert und im
+      // Hintergrund aufgefrischt. Ein Fehler dabei ist belanglos.
+      if (hit) {
+        void fromNetwork.catch(() => undefined)
+        return hit
+      }
+
+      // Sonst bleibt nur das Netz. Ein Fehler darf hier NICHT abgefangen
+      // werden: ein aufgelöstes `undefined` gilt dem Browser als harter
+      // Netzwerkfehler, und die Datei wird kein zweites Mal angefragt.
+      // Durchgereicht wird der Fehler dagegen vom Browser selbst behandelt.
+      return fromNetwork
     }),
   )
 })
