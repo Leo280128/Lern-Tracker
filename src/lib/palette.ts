@@ -35,6 +35,16 @@ export function seriesColor(slot: number): string {
 /** Farbe für die Sammelkategorie „Sonstige“, wenn mehr als 8 Fächer aktiv sind. */
 export const OTHER_COLOR = 'var(--ink-muted)'
 
+/**
+ * Auf welchen Flächen liest sich dunkle Schrift besser als helle? Gelb ist
+ * zu hell für weißen Text.
+ */
+const DARK_INK_SLOTS = [4]
+
+export function inkOnFill(slot: number): 'light' | 'dark' {
+  return DARK_INK_SLOTS.includes(slot) ? 'dark' : 'light'
+}
+
 /** Erster noch unbenutzter Slot, damit neue Fächer sich nicht doppeln. */
 export function nextFreeSlot(used: number[]): number {
   for (let slot = 1; slot <= MAX_SERIES; slot++) {

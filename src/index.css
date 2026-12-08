@@ -556,9 +556,17 @@ textarea {
 @media (min-width: 860px) {
   .dash {
     grid-template-columns: 1.35fr 1fr;
+    /* Karten wachsen nur so hoch, wie ihr Inhalt es verlangt. Sonst zieht die
+       höhere Karte einer Zeile die flachere mit und hinterlässt in ihr einen
+       leeren Streifen. Wer die Höhe der Nachbarin mitgehen will, sagt das
+       selbst — über .card--fill. */
+    align-items: start;
   }
   .dash > .dash__wide {
     grid-column: 1 / -1;
+  }
+  .dash > .card--fill {
+    align-self: stretch;
   }
 }
 
@@ -999,6 +1007,50 @@ textarea {
   fill: var(--ink);
   font-size: 10px;
   font-weight: 600;
+}
+
+/* Serien-Flamme. Die Kontur flackert über SMIL im SVG, hier liegen nur die
+   Funken und die Zahl. */
+.flame {
+  flex: none;
+  overflow: visible;
+}
+
+.flame__count {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.flame__sparks circle {
+  fill: #FF9A00;
+  animation: spark 3.3s ease-out infinite;
+  opacity: 0;
+}
+
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.3);
+  }
+}
+
+/* Wer auf Bewegung verzichten will, bekommt eine ruhige Flamme — kein
+   Dauerflackern am Bildschirmrand. */
+@media (prefers-reduced-motion: reduce) {
+  .flame__sparks {
+    display: none;
+  }
+
+  .flame animate {
+    display: none;
+  }
 }
 
 /* Tagesziele: je Wochentag ein Feld, nebeneinander solange Platz ist. */

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
+import { StreakFlame } from '../charts/StreakFlame'
+import { SegmentedBar } from '../charts/SegmentedBar'
 import { Sparkline } from '../charts/Sparkline'
 import { WeekBars } from '../charts/WeekBars'
 import { Icon } from '../components/Icon'
@@ -9,11 +11,9 @@ import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
 import { formatMinutes } from '../lib/format'
-import { seriesColor } from '../lib/palette'
+import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
 import { dailySeries, goalForDate, goalStreak, projection, sumMinutes, weekGoal } from '../lib/stats'
 import type { Session } from '../data/types'
-
-const QUICK_ADDS = [15, 30, 45]
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Gute Nacht'
@@ -78,15 +78,28 @@ export function Today() {
     }
   }, [store.sessions, store.settings.daily_goals, today])
 
+  // Woraus die heutige Zeit besteht. Nach Palettenreihenfolge angeordnet,
+  // damit nebeneinanderliegende Flächen unterscheidbar bleiben.
+  const todaySegments = useMemo(() => {
+    const byId = new Map<string, number>()
+    for (const s of view.todaySessions) {
+      byId.set(s.subject_id, (byId.get(s.subject_id) ?? 0) + s.minutes)
+    }
+    const used = store.subjects.filter((s) => (byId.get(s.id) ?? 0) > 0)
+    return arrangeSlots(used, (s) => s.color_slot).map((s) => ({
+      id: s.id,
+      name: s.name,
+      minutes: byId.get(s.id) ?? 0,
+      color: seriesColor(s.color_slot),
+      inkOnFill: inkOnFill(s.color_slot),
+    }))
+  }, [view.todaySessions, store.subjects])
+
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
   const date = parseKey(today)
   const name = store.settings.display_name.trim()
-
-  const quickAdd = (subjectId: string, minutes: number) => {
-    void store.addSession({ subject_id: subjectId, date: today, minutes })
-  }
 
   return (
     <>
@@ -126,18 +139,7 @@ export function Today() {
 
           <div className="card__grow">
             <div className="row" style={{ gap: 18 }}>
-              {/* Der Ring misst den Abstand zum eigenen Rekord, nicht ein
-                  abstraktes Ziel — deshalb steht die Serie selbst in der Mitte. */}
-              <GoalRing
-                progress={
-                  view.streak.longest > 0 ? view.streak.current / view.streak.longest : 0
-                }
-                size={88}
-                stroke={8}
-                centerText={String(view.streak.current)}
-                centerSub="Serie"
-                label={`${view.streak.current} Tage Serie, Rekord ${view.streak.longest}`}
-              />
+              <StreakFlame days={view.streak.current} size={88} />
               <div style={{ minWidth: 0 }}>
                 <p className="stat__label">
                   {view.streak.current === 1 ? 'Tag in Folge' : 'Tage in Folge'}
@@ -169,7 +171,7 @@ export function Today() {
             <span className="card__title">Tagesziel</span>
             <span className="badge">{formatMinutes(goal)}</span>
           </div>
-          <div className="hero card__grow">
+          <div className="hero">
             <div style={{ minWidth: 0 }}>
               <div className="hero__value">{formatMinutes(view.todayMinutes)}</div>
               <p className="hero__label">
@@ -183,62 +185,28 @@ export function Today() {
             <span className="spacer" />
             <GoalRing progress={progress} size={96} stroke={9} />
           </div>
+
+          {/* Die Karte steht neben dem hohen Timer und wird auf dessen Höhe
+              gezogen. Statt den Platz leer zu lassen, zeigt sie, woraus die
+              heutige Zeit besteht. */}
+          <div className="card__grow" style={{ justifyContent: 'flex-end' }}>
+            {todaySegments.length > 0 ? (
+              <div>
+                <p className="stat__label" style={{ marginBottom: 9 }}>
+                  Verteilung heute
+                </p>
+                <SegmentedBar segments={todaySegments} total={view.todayMinutes} />
+              </div>
+            ) : (
+              <p className="empty" style={{ margin: 0 }}>
+                Noch nichts eingetragen. Starte den Timer oder trage eine Zeit nach.
+              </p>
+            )}
+          </div>
         </div>
 
         {/* --- Timer --- */}
         <Timer />
-
-        {/* --- Schnelleingabe --- */}
-        <div className="card">
-          <div className="card__head">
-            <span className="card__title">Schnell eintragen</span>
-            <button
-              type="button"
-              className="btn btn--sm btn--icon"
-              onClick={() => setSheet({})}
-              aria-label="Eintrag mit allen Feldern"
-            >
-              <Icon name="plus" size={17} />
-            </button>
-          </div>
-
-          {store.subjects.length === 0 ? (
-            <p className="empty">Noch keine Fächer. Lege sie unter „Mehr“ an.</p>
-          ) : (
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {store.subjects.map((subject) => {
-                const minutes = sumMinutes(
-                  view.todaySessions.filter((s) => s.subject_id === subject.id),
-                )
-                return (
-                  <li key={subject.id} className="subject-row">
-                    <span
-                      className="subject-bar"
-                      aria-hidden="true"
-                      style={{ background: seriesColor(subject.color_slot) }}
-                    />
-                    <span style={{ fontWeight: 650, minWidth: 76 }}>{subject.name}</span>
-                    <span className="num stat__hint" style={{ minWidth: 56 }}>
-                      {formatMinutes(minutes, '–')}
-                    </span>
-                    <span className="spacer" />
-                    {QUICK_ADDS.map((quick) => (
-                      <button
-                        key={quick}
-                        type="button"
-                        className="btn btn--sm"
-                        onClick={() => quickAdd(subject.id, quick)}
-                        aria-label={`${quick} Minuten ${subject.name} eintragen`}
-                      >
-                        +{quick}
-                      </button>
-                    ))}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
 
         {/* --- Woche --- */}
         <div className="card">
@@ -279,10 +247,19 @@ export function Today() {
         </div>
 
         {/* --- Einträge heute --- */}
-        <div className="dash__wide card">
+        <div className="card">
           <div className="card__head">
             <span className="card__title">Einträge heute</span>
+            <span className="spacer" />
             <span className="stat__hint">{view.todaySessions.length}</span>
+            <button
+              type="button"
+              className="btn btn--sm btn--icon"
+              onClick={() => setSheet({})}
+              aria-label="Zeit eintragen"
+            >
+              <Icon name="plus" size={17} />
+            </button>
           </div>
           <SessionList
             sessions={view.todaySessions}

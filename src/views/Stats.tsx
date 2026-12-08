@@ -20,7 +20,7 @@ import {
   todayKey,
 } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
-import { arrangeSlots, MAX_SERIES, OTHER_COLOR, seriesColor } from '../lib/palette'
+import { arrangeSlots, inkOnFill, MAX_SERIES, OTHER_COLOR, seriesColor } from '../lib/palette'
 import {
   activeDays,
   bucketSeries,
@@ -46,7 +46,6 @@ const MODE_LABEL: Record<Mode, string> = {
 }
 
 /** Flächen, auf denen helle Palettenfarben dunkle Schrift brauchen. */
-const DARK_INK_SLOTS = [4]
 
 interface Range {
   from: string
@@ -181,7 +180,7 @@ export function Stats() {
       name: stat.subject.name,
       minutes: stat.minutes,
       color: seriesColor(stat.subject.color_slot),
-      inkOnFill: DARK_INK_SLOTS.includes(stat.subject.color_slot) ? ('dark' as const) : ('light' as const),
+      inkOnFill: inkOnFill(stat.subject.color_slot),
     }))
     if (tail.length > 0) {
       list.push({

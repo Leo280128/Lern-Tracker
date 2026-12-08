@@ -164,15 +164,6 @@ export function Settings() {
             Montagswert für alle Tage
           </button>
         </div>
-        <p className="stat__hint" style={{ marginTop: 8 }}>
-          Minuten oder z. B. 1,5h. 0 bedeutet: an diesem Tag ist nichts vorgesehen, er kann die
-          Serie dann auch nicht fortsetzen. Das Wochenziel ist die Summe der sieben Werte.
-        </p>
-        <p className="stat__hint" style={{ marginTop: 6 }}>
-          Ein verfehlter Tag bricht die Serie — es sei denn, du holst den Fehlbetrag am Tag davor
-          oder danach zusätzlich zu dessen eigenem Ziel nach. Ein Überschuss zählt dabei nur
-          einmal.
-        </p>
       </div>
 
       <div className="card">
