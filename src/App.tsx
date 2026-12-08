@@ -6,7 +6,6 @@ import { Today } from './views/Today'
 import { Log } from './views/Log'
 import { Stats } from './views/Stats'
 import { Calendar } from './views/Calendar'
-import { Exams } from './views/Exams'
 import { Settings } from './views/Settings'
 
 const ROUTES = [
@@ -14,7 +13,6 @@ const ROUTES = [
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
   { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
-  { id: 'pruefungen', label: 'Prüfungen', icon: 'flag', view: Exams },
   { id: 'einstellungen', label: 'Mehr', icon: 'settings', view: Settings },
 ] as const
 

@@ -38,15 +38,6 @@ export interface Session extends Syncable {
   ended_at: Timestamp | null
 }
 
-export interface Exam extends Syncable {
-  id: string
-  subject_id: string
-  title: string
-  date: ISODate
-  /** Optionales Lernzeit-Budget bis zur Prüfung, in Minuten. */
-  target_minutes: number | null
-}
-
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
 export interface Settings {
@@ -71,11 +62,10 @@ export interface LocalFlags {
 
 export type LocalSubject = Subject & LocalFlags
 export type LocalSession = Session & LocalFlags
-export type LocalExam = Exam & LocalFlags
 export type LocalSettings = Settings & LocalFlags
 
 /** Tabellen, die der Sync abdeckt. */
-export type SyncTable = 'subjects' | 'sessions' | 'exams' | 'settings'
+export type SyncTable = 'subjects' | 'sessions' | 'settings'
 
 export interface ExportBundle {
   format: 'lern-tracker'
@@ -83,6 +73,5 @@ export interface ExportBundle {
   exported_at: Timestamp
   subjects: Subject[]
   sessions: Session[]
-  exams: Exam[]
   settings: Settings
 }

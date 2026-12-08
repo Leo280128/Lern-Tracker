@@ -10,7 +10,7 @@ import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
-import { dailySeries, examProgress, goalStreak, projection, sumMinutes } from '../lib/stats'
+import { dailySeries, goalStreak, projection, sumMinutes } from '../lib/stats'
 import type { Session } from '../data/types'
 
 const QUICK_ADDS = [15, 30, 45]
@@ -59,11 +59,6 @@ export function Today() {
     const forecast = projection(weekPoints, weekGoal, today)
     const trend = dailySeries(store.sessions, addDays(today, -13), today)
 
-    const nextExam = store.exams
-      .map((exam) => examProgress(exam, store.sessions, store.subjectById, today))
-      .filter((p) => !p.isPast)
-      .sort((a, b) => a.daysLeft - b.daysLeft)[0]
-
     return {
       todaySessions,
       todayMinutes,
@@ -75,9 +70,8 @@ export function Today() {
       streak,
       forecast,
       trend,
-      nextExam,
     }
-  }, [store.sessions, store.subjects, store.exams, store.subjectById, store.settings.daily_goal_minutes, today])
+  }, [store.sessions, store.subjects, store.settings.daily_goal_minutes, today])
 
   const goal = store.settings.daily_goal_minutes
   const progress = goal > 0 ? view.todayMinutes / goal : 0
@@ -272,45 +266,8 @@ export function Today() {
           <WeekBars points={view.weekPoints} goal={goal} today={today} />
         </div>
 
-        {/* --- Nächste Prüfung --- */}
-        {view.nextExam ? (
-          <div className="card">
-            <div className="card__head">
-              <span className="card__title">Nächste Prüfung</span>
-              <span className="badge num">
-                {view.nextExam.daysLeft === 0
-                  ? 'heute'
-                  : `in ${view.nextExam.daysLeft} ${view.nextExam.daysLeft === 1 ? 'Tag' : 'Tagen'}`}
-              </span>
-            </div>
-            <div className="row" style={{ gap: 14 }}>
-              <span
-                className="subject-bar"
-                aria-hidden="true"
-                style={{
-                  height: 44,
-                  background: view.nextExam.subject
-                    ? seriesColor(view.nextExam.subject.color_slot)
-                    : 'var(--ink-muted)',
-                }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 650 }}>{view.nextExam.exam.title}</div>
-                <p className="stat__hint">
-                  {view.nextExam.subject?.name ?? 'Fach'} ·{' '}
-                  {formatMinutes(view.nextExam.investedMinutes)} investiert
-                  {view.nextExam.perDayMinutes != null
-                    ? ` · ${formatMinutes(view.nextExam.perDayMinutes)} pro Tag nötig`
-                    : ''}
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
         {/* --- Einträge heute --- */}
-        {/* Ohne Prüfungskarte daneben darf die Liste die volle Breite haben. */}
-        <div className={view.nextExam ? 'card' : 'dash__wide card'}>
+        <div className="dash__wide card">
           <div className="card__head">
             <span className="card__title">Einträge heute</span>
             <span className="stat__hint">{view.todaySessions.length}</span>

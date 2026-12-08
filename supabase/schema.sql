@@ -48,19 +48,6 @@ create table if not exists public.sessions (
 -- Kein Fremdschlüssel auf subjects: Einträge sollen ein gelöschtes Fach
 -- überleben, damit alte Statistiken nicht verschwinden.
 
--- -------------------------------------------------------------- Prüfungen
-create table if not exists public.exams (
-  id             uuid        primary key,
-  user_id        uuid        not null references auth.users (id) on delete cascade,
-  subject_id     uuid        not null,
-  title          text        not null,
-  date           date        not null,
-  target_minutes integer,
-  created_at     timestamptz not null default now(),
-  updated_at     timestamptz not null default now(),
-  deleted_at     timestamptz
-);
-
 -- ----------------------------------------------------------- Einstellungen
 -- Genau eine Zeile pro Konto, deshalb ist user_id hier der Primärschlüssel.
 create table if not exists public.settings (
@@ -84,20 +71,18 @@ alter table public.settings add column if not exists display_name text not null 
 -- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.
 create index if not exists subjects_sync_idx on public.subjects (user_id, updated_at);
 create index if not exists sessions_sync_idx on public.sessions (user_id, updated_at);
-create index if not exists exams_sync_idx    on public.exams    (user_id, updated_at);
 create index if not exists sessions_date_idx on public.sessions (user_id, date);
 
 -- -------------------------------------------------------- Row-Level-Security
 alter table public.subjects enable row level security;
 alter table public.sessions enable row level security;
-alter table public.exams    enable row level security;
 alter table public.settings enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['subjects', 'sessions', 'exams', 'settings'] loop
+  foreach t in array array['subjects', 'sessions', 'settings'] loop
     execute format('drop policy if exists own_rows_select on public.%I', t);
     execute format('drop policy if exists own_rows_insert on public.%I', t);
     execute format('drop policy if exists own_rows_update on public.%I', t);
@@ -130,9 +115,17 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['subjects', 'sessions', 'exams', 'settings'] loop
+  foreach t in array array['subjects', 'sessions', 'settings'] loop
     execute format(
       'grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end
 $$;
+
+-- ------------------------------------------------- Abgelegte Prüfungstabelle
+-- Die Prüfungsfunktion gibt es nicht mehr. Die Tabelle wird hier nicht
+-- angelegt; eine aus einer früheren Fassung bleibt aber bestehen, bis sie
+-- jemand von Hand entfernt. Das Löschen ist endgültig, deshalb steht es
+-- auskommentiert hier und läuft nicht einfach mit:
+--
+--   drop table if exists public.exams;

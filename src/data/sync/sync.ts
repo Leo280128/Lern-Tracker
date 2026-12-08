@@ -6,12 +6,11 @@ import type { SyncTable } from '../types'
 import { getClient } from './supabase'
 import { latestStamp, mergeRemote, normalizeTimestamps, type Versioned } from './merge'
 
-const TABLES: SyncTable[] = ['subjects', 'sessions', 'exams', 'settings']
+const TABLES: SyncTable[] = ['subjects', 'sessions', 'settings']
 /** Worüber der Upsert eine vorhandene Zeile erkennt. */
 const CONFLICT_TARGET: Record<SyncTable, string> = {
   subjects: 'id',
   sessions: 'id',
-  exams: 'id',
   settings: 'user_id',
 }
 const EPOCH = '1970-01-01T00:00:00.000Z'
@@ -117,7 +116,6 @@ async function run(): Promise<void> {
     const localByTable: Record<SyncTable, AnyLocalRow[]> = {
       subjects: local.subjects,
       sessions: local.sessions,
-      exams: local.exams,
       settings: local.settings ? [local.settings] : [],
     }
 

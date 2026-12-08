@@ -3,7 +3,6 @@ import {
   activeDays,
   bucketSeries,
   dailySeries,
-  examProgress,
   goalStreak,
   movingAverage,
   pickGranularity,
@@ -12,7 +11,7 @@ import {
   subjectBreakdown,
   sumMinutes,
 } from './stats'
-import type { Exam, Session, Subject } from '../data/types'
+import type { Session, Subject } from '../data/types'
 
 function subject(id: string, name: string, weekly = 210): Subject {
   return {
@@ -268,47 +267,5 @@ describe('records', () => {
     expect(r.bestWeek).toBeNull()
     expect(r.longestSession).toBe(0)
     expect(r.bestStreak).toBe(0)
-  })
-})
-
-describe('examProgress', () => {
-  const exam: Exam = {
-    id: 'e1',
-    subject_id: 'm',
-    title: 'Klausur Analysis',
-    date: '2026-12-17',
-    target_minutes: 600,
-    created_at: '2026-12-01T09:00:00.000Z',
-    updated_at: '2026-12-01T09:00:00.000Z',
-    deleted_at: null,
-  }
-  const byId = new Map([['m', MATHE]])
-
-  it('zählt nur Zeit im Fach ab Anlage der Prüfung', () => {
-    const data = [
-      session('m', '2026-11-25', 120), // vor dem Anlegen
-      session('m', '2026-12-02', 90),
-      session('b', '2026-12-03', 90), // anderes Fach
-      session('m', '2026-12-05', 150),
-    ]
-    const p = examProgress(exam, data, byId, '2026-12-07')
-    expect(p.investedMinutes).toBe(240)
-    expect(p.daysLeft).toBe(10)
-    expect(p.remainingMinutes).toBe(360)
-    expect(p.perDayMinutes).toBe(36)
-    expect(p.isPast).toBe(false)
-    expect(p.subject?.name).toBe('Mathe')
-  })
-
-  it('markiert vergangene Prüfungen', () => {
-    const p = examProgress(exam, [], byId, '2026-12-20')
-    expect(p.isPast).toBe(true)
-    expect(p.daysLeft).toBe(-3)
-  })
-
-  it('lässt das Budget offen, wenn keins gesetzt ist', () => {
-    const p = examProgress({ ...exam, target_minutes: null }, [], byId, '2026-12-07')
-    expect(p.remainingMinutes).toBeNull()
-    expect(p.perDayMinutes).toBeNull()
   })
 })

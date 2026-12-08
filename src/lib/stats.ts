@@ -1,4 +1,4 @@
-import type { Exam, ISODate, Session, Subject } from '../data/types'
+import type { ISODate, Session, Subject } from '../data/types'
 import {
   addDays,
   diffDays,
@@ -324,44 +324,5 @@ export function records(sessions: Session[], dailyGoal: number, today: ISODate =
     bestWeek,
     longestSession,
     bestStreak: goalStreak(sessions, dailyGoal, today).longest,
-  }
-}
-
-/* ------------------------------------------------------------------ */
-
-export interface ExamProgress {
-  exam: Exam
-  subject: Subject | undefined
-  daysLeft: number
-  /** Lernzeit im Fach seit dem Anlegen der Prüfung. */
-  investedMinutes: number
-  remainingMinutes: number | null
-  perDayMinutes: number | null
-  isPast: boolean
-}
-
-export function examProgress(
-  exam: Exam,
-  sessions: SessionLike[],
-  subjectById: Map<string, Subject>,
-  today: ISODate = todayKey(),
-): ExamProgress {
-  const since = exam.created_at.slice(0, 10)
-  const invested = sessions
-    .filter((s) => s.subject_id === exam.subject_id && s.date >= since && s.date <= exam.date)
-    .reduce((sum, s) => sum + s.minutes, 0)
-
-  const daysLeft = diffDays(today, exam.date)
-  const remaining = exam.target_minutes == null ? null : Math.max(0, exam.target_minutes - invested)
-
-  return {
-    exam,
-    subject: subjectById.get(exam.subject_id),
-    daysLeft,
-    investedMinutes: invested,
-    remainingMinutes: remaining,
-    perDayMinutes:
-      remaining == null ? null : daysLeft > 0 ? Math.ceil(remaining / daysLeft) : remaining,
-    isPast: daysLeft < 0,
   }
 }

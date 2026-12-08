@@ -153,19 +153,6 @@ describe('Push', () => {
     const { db, sync } = await freshModules()
     await db.putRows('subjects', [subject()])
     await db.putRows('sessions', [session()])
-    await db.putRows('exams', [
-      {
-        id: 'ex-1',
-        subject_id: 'sub-1',
-        title: 'Klausur',
-        date: '2026-12-20',
-        target_minutes: null,
-        created_at: STAMP,
-        updated_at: STAMP,
-        deleted_at: null,
-        dirty: 1,
-      },
-    ])
     const { defaultSettings } = await import('../seed')
     await db.putRows('settings', [defaultSettings()])
 
@@ -177,7 +164,6 @@ describe('Push', () => {
     expect(targets).toEqual({
       subjects: 'id',
       sessions: 'id',
-      exams: 'id',
       settings: 'user_id',
     })
   })

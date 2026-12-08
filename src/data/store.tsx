@@ -13,9 +13,7 @@ import { defaultSettings, seedSubjects } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
 import { nextFreeSlot } from '../lib/palette'
 import type {
-  Exam,
   ExportBundle,
-  LocalExam,
   LocalSession,
   LocalSettings,
   LocalSubject,
@@ -42,18 +40,10 @@ export interface SubjectInput {
   weekly_goal_minutes?: number
 }
 
-export interface ExamInput {
-  subject_id: string
-  title: string
-  date: string
-  target_minutes?: number | null
-}
-
 interface StoreState {
   ready: boolean
   subjects: LocalSubject[]
   sessions: LocalSession[]
-  exams: LocalExam[]
   settings: LocalSettings
 }
 
@@ -65,7 +55,6 @@ export interface StoreApi {
   allSubjects: Subject[]
   subjectById: Map<string, Subject>
   sessions: Session[]
-  exams: Exam[]
   settings: Settings
 
   addSession: (input: SessionInput) => Promise<string>
@@ -75,10 +64,6 @@ export interface StoreApi {
   addSubject: (input: SubjectInput) => Promise<string>
   updateSubject: (id: string, patch: Partial<SubjectInput> & { archived?: boolean; sort_order?: number }) => Promise<void>
   deleteSubject: (id: string) => Promise<void>
-
-  addExam: (input: ExamInput) => Promise<string>
-  updateExam: (id: string, patch: Partial<ExamInput>) => Promise<void>
-  deleteExam: (id: string) => Promise<void>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
 
@@ -102,7 +87,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ready: false,
     subjects: [],
     sessions: [],
-    exams: [],
     settings: defaultSettings(),
   }))
   const load = useCallback(async () => {
@@ -118,7 +102,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const settings = defaultSettings()
           await putRows('subjects', subjects)
           await putRows('settings', [settings])
-          return { ready: true, subjects, sessions: [], exams: [], settings }
+          return { ready: true, subjects, sessions: [], settings }
         }
 
         // Felder, die es beim letzten Start noch nicht gab, aus den
@@ -139,7 +123,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ready: true,
           subjects: data.subjects,
           sessions: data.sessions,
-          exams: data.exams,
           settings,
         }
       })().finally(() => {
@@ -158,9 +141,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /** Schreibt eine Zeile lokal, markiert sie als zu synchronisieren. */
   const commit = useCallback(
-    async <K extends 'subjects' | 'sessions' | 'exams'>(
+    async <K extends 'subjects' | 'sessions'>(
       table: K,
-      row: K extends 'subjects' ? LocalSubject : K extends 'sessions' ? LocalSession : LocalExam,
+      row: K extends 'subjects' ? LocalSubject : LocalSession,
     ) => {
       await putRows(table, [row])
       setState((prev) => {
@@ -183,13 +166,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .filter((s) => !s.deleted_at)
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.created_at < b.created_at ? 1 : -1))
 
-    const exams = state.exams.filter((e) => !e.deleted_at).sort((a, b) => a.date.localeCompare(b.date))
 
     const subjectById = new Map<string, Subject>(visibleSubjects.map((s) => [s.id, s]))
 
     const findSession = (id: string) => state.sessions.find((s) => s.id === id)
     const findSubject = (id: string) => state.subjects.find((s) => s.id === id)
-    const findExam = (id: string) => state.exams.find((e) => e.id === id)
 
     return {
       ready: state.ready,
@@ -197,7 +178,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       allSubjects: visibleSubjects,
       subjectById,
       sessions,
-      exams,
       settings: state.settings,
 
       async addSession(input) {
@@ -287,42 +267,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await commit('subjects', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
       },
 
-      async addExam(input) {
-        const now = nowStamp()
-        const row: LocalExam = {
-          id: newId(),
-          subject_id: input.subject_id,
-          title: input.title.trim(),
-          date: input.date,
-          target_minutes: input.target_minutes ?? null,
-          created_at: now,
-          updated_at: now,
-          deleted_at: null,
-          dirty: 1,
-        }
-        await commit('exams', row)
-        return row.id
-      },
-
-      async updateExam(id, patch) {
-        const current = findExam(id)
-        if (!current) return
-        await commit('exams', {
-          ...current,
-          ...patch,
-          title: patch.title === undefined ? current.title : patch.title.trim(),
-          updated_at: nowStamp(),
-          dirty: 1,
-        })
-      },
-
-      async deleteExam(id) {
-        const current = findExam(id)
-        if (!current) return
-        const stamp = nowStamp()
-        await commit('exams', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
-      },
-
       async updateSettings(patch) {
         const row: LocalSettings = {
           ...state.settings,
@@ -342,7 +286,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           exported_at: nowStamp(),
           subjects: state.subjects.map(stripLocal) as Subject[],
           sessions: state.sessions.map(stripLocal) as Session[],
-          exams: state.exams.map(stripLocal) as Exam[],
           settings: stripLocal(state.settings) as Settings,
         }
       },
@@ -371,7 +314,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         await putRows('subjects', mark(keepNewer(bundle.subjects, existing?.subjects)))
         await putRows('sessions', mark(keepNewer(bundle.sessions, existing?.sessions)))
-        await putRows('exams', mark(keepNewer(bundle.exams, existing?.exams)))
         if (bundle.settings) {
           await putRows('settings', [
             { ...defaultSettings(), ...bundle.settings, id: 'singleton', dirty: 1 },

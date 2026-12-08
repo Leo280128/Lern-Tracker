@@ -1,6 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type {
-  LocalExam,
   LocalSession,
   LocalSettings,
   LocalSubject,
@@ -8,7 +7,11 @@ import type {
 } from './types'
 
 const DB_NAME = 'lern-tracker'
-const DB_VERSION = 1
+/**
+ * Version 2 entfernt den Prüfungs-Speicher. Bestehende Datenbanken müssen
+ * ihn beim Öffnen loswerden, sonst bleibt er als Leiche liegen.
+ */
+const DB_VERSION = 2
 
 /** Werte im `meta`-Store, die nur dieses Gerät betreffen. */
 export interface MetaRecord {
@@ -27,11 +30,6 @@ interface LernTrackerDB extends DBSchema {
     value: LocalSession
     indexes: { by_dirty: number; by_date: string; by_subject: string }
   }
-  exams: {
-    key: string
-    value: LocalExam
-    indexes: { by_dirty: number; by_date: string }
-  }
   settings: {
     key: string
     value: LocalSettings
@@ -48,7 +46,18 @@ let dbPromise: Promise<IDBPDatabase<LernTrackerDB>> | null = null
 export function getDB(): Promise<IDBPDatabase<LernTrackerDB>> {
   if (!dbPromise) {
     dbPromise = openDB<LernTrackerDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, oldVersion) {
+        if (oldVersion >= 1) {
+          // Bestehende Datenbank: nur noch aufräumen, nichts neu anlegen.
+          // 'exams' steht nicht mehr im Schema-Typ, liegt in alten
+          // Datenbanken aber noch da — daher die beiden Umgehungen.
+          const names: DOMStringList = db.objectStoreNames
+          if (names.contains('exams')) {
+            db.deleteObjectStore('exams' as never)
+          }
+          return
+        }
+
         const subjects = db.createObjectStore('subjects', { keyPath: 'id' })
         subjects.createIndex('by_dirty', 'dirty')
 
@@ -56,10 +65,6 @@ export function getDB(): Promise<IDBPDatabase<LernTrackerDB>> {
         sessions.createIndex('by_dirty', 'dirty')
         sessions.createIndex('by_date', 'date')
         sessions.createIndex('by_subject', 'subject_id')
-
-        const exams = db.createObjectStore('exams', { keyPath: 'id' })
-        exams.createIndex('by_dirty', 'dirty')
-        exams.createIndex('by_date', 'date')
 
         const settings = db.createObjectStore('settings', { keyPath: 'id' })
         settings.createIndex('by_dirty', 'dirty')
@@ -74,21 +79,19 @@ export function getDB(): Promise<IDBPDatabase<LernTrackerDB>> {
 export async function readAll(): Promise<{
   subjects: LocalSubject[]
   sessions: LocalSession[]
-  exams: LocalExam[]
   settings: LocalSettings | undefined
 }> {
   const db = await getDB()
-  const [subjects, sessions, exams, settingsRows] = await Promise.all([
+  const [subjects, sessions, settingsRows] = await Promise.all([
     db.getAll('subjects'),
     db.getAll('sessions'),
-    db.getAll('exams'),
     db.getAll('settings'),
   ])
-  return { subjects, sessions, exams, settings: settingsRows[0] }
+  return { subjects, sessions, settings: settingsRows[0] }
 }
 
 /** Eine Zeile aus einer der synchronisierten Tabellen. */
-export type AnyLocalRow = LocalSubject | LocalSession | LocalExam | LocalSettings
+export type AnyLocalRow = LocalSubject | LocalSession | LocalSettings
 
 /**
  * idb kann den Store-Typ nicht mehr auflösen, sobald der Tabellenname erst zur
@@ -137,11 +140,10 @@ export async function clearDirty(
 
 export async function wipeData(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['subjects', 'sessions', 'exams', 'settings'], 'readwrite')
+  const tx = db.transaction(['subjects', 'sessions', 'settings'], 'readwrite')
   await Promise.all([
     tx.objectStore('subjects').clear(),
     tx.objectStore('sessions').clear(),
-    tx.objectStore('exams').clear(),
     tx.objectStore('settings').clear(),
     tx.done,
   ])

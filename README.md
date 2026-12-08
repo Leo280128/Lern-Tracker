@@ -13,11 +13,10 @@ offline und hält beide Geräte über Supabase auf demselben Stand.
 
 | Bereich | Inhalt |
 |---|---|
-| **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Serie, nächste Prüfung |
+| **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Serie |
 | **Eintragen** | Wochengitter zum Nachtragen und Korrigieren, Woche für Woche zurückblätterbar |
 | **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde |
 | **Kalender** | Jahres-Heatmap, pro Fach filterbar, Klick auf einen Tag zeigt dessen Einträge |
-| **Prüfungen** | Countdown, bereits investierte Zeit, nötige Minuten pro Tag bis zum Termin |
 | **Einstellungen** | Fächer, Ziele, Pomodoro-Längen, Farbschema, Sync, Export/Import |
 
 Die Daten liegen zuerst immer lokal im Gerät (IndexedDB). Die App funktioniert
