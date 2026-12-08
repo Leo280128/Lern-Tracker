@@ -114,3 +114,25 @@ begin
   end loop;
 end
 $$;
+
+-- --------------------------------------------------------- Tabellenrechte
+-- Row-Level-Security entscheidet, WELCHE Zeilen jemand sieht. Davor liegt
+-- aber noch die klassische Postgres-Rechtevergabe, die entscheidet, ob die
+-- Tabelle überhaupt angefasst werden darf. Neue Supabase-Projekte vergeben
+-- diese Rechte nicht mehr von selbst — ohne den folgenden Block scheitert
+-- jeder Zugriff mit "permission denied for table …", auch angemeldet.
+--
+-- Nur die Rolle "authenticated" bekommt Rechte. "anon" (nicht angemeldet)
+-- bleibt außen vor: zwei Schlösser statt einem.
+grant usage on schema public to authenticated;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['subjects', 'sessions', 'exams', 'settings'] loop
+    execute format(
+      'grant select, insert, update, delete on public.%I to authenticated', t);
+  end loop;
+end
+$$;
