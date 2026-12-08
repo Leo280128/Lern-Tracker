@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { formatDateLong } from '../lib/date'
 import { addDays, diffDays, monthShort, parseKey, startOfWeek } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { HEATMAP_STEPS, heatLevel, heatmapColor } from '../lib/palette'
 import type { DayPoint } from '../lib/stats'
 import { Tooltip, useTooltip } from './Tooltip'
+import { useSize } from './useSize'
 
 interface Props {
   points: DayPoint[]
@@ -13,15 +14,20 @@ interface Props {
   scaleMax?: number
 }
 
-const CELL = 11
-const STEP = 14
+/**
+ * Kästchengröße. Bei einem langen Zeitraum die kompakte Stufe, bei einem
+ * kurzen wachsen die Kästchen bis STEP_MAX mit — sonst steht in einer neu
+ * eingerichteten App ein fingerbreiter Streifen in einer breiten Karte.
+ */
+const STEP_MIN = 14
+const STEP_MAX = 26
+const CELL_GAP = 3
 const GUTTER = 24
-const HEAD = 16
 const WEEKDAY_LABELS = ['Mo', '', 'Mi', '', 'Fr', '', 'So']
 
 export function Heatmap({ points, onSelect, scaleMax }: Props) {
   const { tip, show, hide } = useTooltip()
-  const scroller = useRef<HTMLDivElement | null>(null)
+  const { ref: scroller, width: available } = useSize<HTMLDivElement>(320)
 
   const model = useMemo(() => {
     if (points.length === 0) return null
@@ -56,8 +62,18 @@ export function Heatmap({ points, onSelect, scaleMax }: Props) {
 
   if (!model) return <p className="empty">Keine Daten im Zeitraum.</p>
 
-  const width = GUTTER + model.weeks * STEP
-  const height = HEAD + 7 * STEP
+  const fitted = Math.floor((available - GUTTER) / model.weeks)
+  const step = Math.max(STEP_MIN, Math.min(STEP_MAX, fitted))
+  const cell = step - CELL_GAP
+
+  // Beschriftung und die Ränder, die sie trägt, wachsen mit den Kästchen:
+  // 9-px-Text neben 23-px-Feldern liest sich nicht mehr.
+  const font = Math.max(9, Math.min(12, Math.round(step * 0.45)))
+  const gutter = GUTTER + (font - 9) * 1.5
+  const head = font + 8
+
+  const width = gutter + model.weeks * step
+  const height = head + 7 * step
 
   return (
     <div>
@@ -72,14 +88,19 @@ export function Heatmap({ points, onSelect, scaleMax }: Props) {
           aria-label="Kalender der Lernzeiten, Farbintensität nach Minuten pro Tag"
         >
           {model.months.map((month) => (
-            <text key={`${month.label}-${month.column}`} x={GUTTER + month.column * STEP} y={9} style={{ fontSize: 9 }}>
+            <text
+              key={`${month.label}-${month.column}`}
+              x={gutter + month.column * step}
+              y={font}
+              style={{ fontSize: font }}
+            >
               {month.label}
             </text>
           ))}
 
           {WEEKDAY_LABELS.map((label, row) =>
             label ? (
-              <text key={row} x={0} y={HEAD + row * STEP + CELL - 1.5} style={{ fontSize: 9 }}>
+              <text key={row} x={0} y={head + row * step + cell - 1.5} style={{ fontSize: font }}>
                 {label}
               </text>
             ) : null,
@@ -91,11 +112,11 @@ export function Heatmap({ points, onSelect, scaleMax }: Props) {
               if (date < model.first || date > model.last) return null
               const minutes = model.byDate.get(date) ?? 0
               const level = heatLevel(minutes, model.max)
-              const x = GUTTER + column * STEP
-              const y = HEAD + row * STEP
+              const x = gutter + column * step
+              const y = head + row * step
               const reveal = () =>
                 show({
-                  x: x + CELL / 2,
+                  x: x + cell / 2,
                   y,
                   title: formatDateLong(date),
                   rows: [{ label: 'Gelernt', value: formatMinutes(minutes, 'nichts') }],
@@ -106,8 +127,8 @@ export function Heatmap({ points, onSelect, scaleMax }: Props) {
                   className="heatmap__cell"
                   x={x}
                   y={y}
-                  width={CELL}
-                  height={CELL}
+                  width={cell}
+                  height={cell}
                   style={{ fill: heatmapColor(level), cursor: onSelect ? 'pointer' : 'default' }}
                   tabIndex={0}
                   role="button"

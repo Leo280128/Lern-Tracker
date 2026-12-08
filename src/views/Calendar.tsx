@@ -5,10 +5,13 @@ import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { StatTile } from '../components/StatTile'
 import {
+  addDays,
   endOfYear,
   formatDateLong,
+  formatDateShort,
   monthShort,
   parseKey,
+  startOfWeek,
   startOfYear,
   todayKey,
 } from '../lib/date'
@@ -16,6 +19,12 @@ import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { activeDays, dailySeries, goalStreak, sumMinutes } from '../lib/stats'
 import type { Session } from '../data/types'
+
+/**
+ * Kürzester Zeitraum, den die Leiste zeigt. Ohne Untergrenze schrumpft sie
+ * am ersten Tag auf eine einzige Spalte zusammen.
+ */
+const MIN_WEEKS = 6
 
 export function Calendar() {
   const store = useStore()
@@ -39,9 +48,32 @@ export function Calendar() {
     [store.sessions, subjectFilter],
   )
 
+  // Der erste Eintrag überhaupt — bewusst über alle Fächer, nicht über die
+  // gefilterten. Sonst verschöbe ein Fachfilter die Zeitachse, und zwei
+  // Fächer ließen sich nicht mehr vergleichen.
+  const firstEntry = useMemo(
+    () => (store.sessions.length ? store.sessions[store.sessions.length - 1]!.date : null),
+    [store.sessions],
+  )
+
   const data = useMemo(() => {
-    const from = startOfYear(`${year}-01-01`)
-    const to = year === Number(today.slice(0, 4)) ? today : endOfYear(from)
+    const yearStart = startOfYear(`${year}-01-01`)
+    const isCurrentYear = year === Number(today.slice(0, 4))
+    const to = isCurrentYear ? today : endOfYear(yearStart)
+
+    // Im laufenden Jahr beim ersten Eintrag beginnen statt am 1. Januar:
+    // eine frisch eingerichtete App zeigte sonst zehn leere Monate. Reicht
+    // die Geschichte weiter zurück als dieses Jahr, bleibt es beim 1. Januar.
+    let from = yearStart
+    if (isCurrentYear) {
+      const begin = firstEntry && firstEntry >= yearStart ? firstEntry : today
+      const earliest = startOfWeek(begin)
+      const minimum = startOfWeek(addDays(today, -7 * (MIN_WEEKS - 1)))
+      from = earliest < minimum ? earliest : minimum
+      if (from < yearStart) from = yearStart
+    }
+
+    const trimmed = from > yearStart
     const points = dailySeries(scoped, from, to)
 
     const months = Array.from({ length: 12 }, (_, index) => ({
@@ -52,13 +84,14 @@ export function Calendar() {
     return {
       from,
       to,
+      trimmed,
       points,
       total: sumMinutes(points),
       active: activeDays(points),
       best: months.reduce((a, b) => (b.minutes > a.minutes ? b : a), { label: '–', minutes: 0 }),
       streak: goalStreak(store.sessions, store.settings.daily_goal_minutes, today, { from, to }),
     }
-  }, [scoped, year, today, store.sessions, store.settings.daily_goal_minutes])
+  }, [scoped, year, today, firstEntry, store.sessions, store.settings.daily_goal_minutes])
 
   const daySessions = selected ? store.sessions.filter((s) => s.date === selected) : []
 
@@ -126,7 +159,9 @@ export function Calendar() {
 
       <div className="card">
         <div className="card__head">
-          <span className="card__title">{year}</span>
+          <span className="card__title">
+            {data.trimmed ? `seit ${formatDateShort(data.from)}` : year}
+          </span>
           <span className="stat__hint">{formatMinutes(data.total)} gesamt</span>
         </div>
         <Heatmap points={data.points} onSelect={setSelected} />
@@ -137,7 +172,7 @@ export function Calendar() {
           <StatTile
             label="Lerntage"
             value={`${data.active}`}
-            hint={`von ${data.points.length} Tagen im Jahr`}
+            hint={`von ${data.points.length} Tagen ${data.trimmed ? 'im Zeitraum' : 'im Jahr'}`}
           />
           <StatTile label="Stärkster Monat" value={data.best.label} hint={formatMinutes(data.best.minutes)} />
           <StatTile
