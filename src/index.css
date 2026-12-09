@@ -66,12 +66,12 @@
   --timer-from: #e8641f;
   --timer-to: #f3a062;
 
-  --radius-xl: 24px;
-  --radius-lg: 18px;
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius-xl: 26px;
+  --radius-lg: 20px;
+  --radius: 15px;
+  --radius-sm: 11px;
 
-  --shadow: 0 1px 2px rgba(13, 20, 36, 0.04), 0 10px 28px -18px rgba(13, 20, 36, 0.22);
+  --shadow: 0 1px 2px rgba(13, 20, 36, 0.03), 0 20px 44px -30px rgba(13, 20, 36, 0.26);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 44px;
@@ -236,8 +236,12 @@ h4 {
   letter-spacing: -0.02em;
 }
 
+/* Seitentitel groß und leicht — die Größe trägt, nicht die Strichstärke. */
 h1 {
-  font-size: 1.4rem;
+  font-size: clamp(1.75rem, 3.6vw, 2.35rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 h2 {
   font-size: 1.1rem;
@@ -462,19 +466,40 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 22px;
 }
 
 .page-head__sub {
   color: var(--ink-2);
   font-size: 0.86rem;
+  margin-top: 4px;
 }
 
 .card {
   position: relative;
   border-radius: var(--radius-xl);
-  padding: 20px;
+  padding: 22px;
   overflow: hidden;
+}
+
+/* Begrüßungskarte mit einem weichen Farbschleier im Rücken. */
+.card--hero::before {
+  content: '';
+  position: absolute;
+  inset: -8% -8% auto -8%;
+  height: 86%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(44% 80% at 16% 30%, rgba(99, 102, 241, 0.26), transparent 70%),
+    radial-gradient(40% 72% at 52% 14%, rgba(56, 189, 248, 0.22), transparent 70%),
+    radial-gradient(44% 82% at 92% 26%, rgba(244, 114, 182, 0.24), transparent 72%);
+  filter: blur(18px);
+}
+
+.card--hero > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* Reflex: eine weiche Aufhellung aus der oberen linken Ecke. */
@@ -521,10 +546,6 @@ textarea {
   align-items: center;
   gap: 11px;
   margin-bottom: 16px;
-  padding-bottom: 14px;
-  /* Gestrichelte Haarlinie: trennt Kopf und Inhalt, ohne wie ein Rahmen zu
-     wirken. */
-  border-bottom: 1px dashed var(--border-strong);
 }
 
 /* Köpfe ohne Icon-Kachel sollen die Überschrift trotzdem links halten. */
@@ -546,34 +567,56 @@ textarea {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
 }
 
 .tile svg {
-  stroke: #fff;
+  stroke: currentColor;
 }
 
 .tile--violet {
-  background: linear-gradient(145deg, #a06bff, #7a3cf0);
+  background: rgba(147, 51, 234, 0.12);
+  color: #7c3aed;
 }
 .tile--red {
-  background: linear-gradient(145deg, #ff7a7a, #f0384a);
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
 }
 .tile--blue {
-  background: linear-gradient(145deg, #74b4ff, #2f7ff0);
+  background: rgba(43, 127, 255, 0.12);
+  color: #2070e8;
 }
 .tile--orange {
-  background: linear-gradient(145deg, #ffb866, #f37c1a);
+  background: rgba(217, 119, 6, 0.14);
+  color: #c2690a;
 }
 .tile--green {
-  background: linear-gradient(145deg, #5fd6a4, #12a877);
+  background: rgba(13, 148, 136, 0.14);
+  color: #0d9488;
 }
 .tile--slate {
-  background: linear-gradient(145deg, #9aa6bd, #64718b);
+  background: rgba(81, 96, 123, 0.12);
+  color: #51607b;
 }
+
+/* Im Dunkeln trägt dieselbe Tönung eine hellere Glyphe. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .tile--violet { color: #b794f6; }
+  :root:not([data-theme='light']) .tile--red { color: #f08b8b; }
+  :root:not([data-theme='light']) .tile--blue { color: #7cb3ff; }
+  :root:not([data-theme='light']) .tile--orange { color: #e8a860; }
+  :root:not([data-theme='light']) .tile--green { color: #4fc7b6; }
+  :root:not([data-theme='light']) .tile--slate { color: #a3b0c7; }
+}
+
+:root[data-theme='dark'] .tile--violet { color: #b794f6; }
+:root[data-theme='dark'] .tile--red { color: #f08b8b; }
+:root[data-theme='dark'] .tile--blue { color: #7cb3ff; }
+:root[data-theme='dark'] .tile--orange { color: #e8a860; }
+:root[data-theme='dark'] .tile--green { color: #4fc7b6; }
+:root[data-theme='dark'] .tile--slate { color: #a3b0c7; }
 
 .grid {
   display: grid;
@@ -859,9 +902,9 @@ textarea {
 }
 
 .greeting__name {
-  font-size: clamp(1.5rem, 4.2vw, 1.95rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.038em;
   line-height: 1.15;
   margin: 3px 0 7px;
 }
@@ -873,7 +916,7 @@ textarea {
 }
 
 .stat__value {
-  font-size: 1.3rem;
+  font-size: 1.42rem;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
@@ -889,11 +932,26 @@ textarea {
   color: var(--ink-muted);
 }
 
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
 .delta--up {
   color: var(--delta-up);
+  background: rgba(10, 172, 35, 0.12);
 }
+
 .delta--down {
   color: var(--critical);
+  background: rgba(220, 60, 61, 0.12);
 }
 
 /* ===== Tabellen und Listen ========================================= */

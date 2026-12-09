@@ -13,7 +13,10 @@ export function StatTile({ label, value, hint, delta }: Props) {
       <span className="stat__label">{label}</span>
       <span className="stat__value">{value}</span>
       {delta ? (
-        <span className={`stat__hint ${delta.good ? 'delta--up' : 'delta--down'}`}>{delta.text}</span>
+        <span className={`delta ${delta.good ? 'delta--up' : 'delta--down'}`}>
+          <span aria-hidden="true">{delta.good ? '↑' : '↓'}</span>
+          {delta.text}
+        </span>
       ) : null}
       {hint ? <span className="stat__hint">{hint}</span> : null}
     </div>

@@ -202,13 +202,12 @@ export function Stats() {
     return list
   }, [data.subjects])
 
+  // Die Pille trägt nur die Zahl; womit verglichen wird, steht als Hinweis
+  // darunter — sonst wird aus der Pille ein Satz.
   const deltaText =
     data.prev == null
       ? null
-      : {
-          text: `${formatDelta(data.minutes - data.prev)} gegenüber ${range.previous?.label ?? 'Vorperiode'}`,
-          good: data.minutes >= data.prev,
-        }
+      : { text: formatDelta(data.minutes - data.prev), good: data.minutes >= data.prev }
 
   const canGoForward = offset < 0
 
@@ -306,7 +305,12 @@ export function Stats() {
 
       <div className="card">
         <div className="grid grid--3">
-          <StatTile label="Gesamt" value={formatMinutes(data.minutes)} delta={deltaText} />
+          <StatTile
+            label="Gesamt"
+            value={formatMinutes(data.minutes)}
+            delta={deltaText}
+            hint={data.prev == null ? undefined : `gegenüber ${range.previous?.label ?? 'Vorperiode'}`}
+          />
           <StatTile
             label="Schnitt pro Lerntag"
             value={formatMinutes(data.active > 0 ? Math.round(data.minutes / data.active) : 0, '–')}

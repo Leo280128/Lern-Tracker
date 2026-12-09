@@ -106,7 +106,7 @@ export function Today() {
     <>
       <div className="dash">
         {/* --- Begrüßung mit Verlauf der letzten zwei Wochen --- */}
-        <div className="card">
+        <div className="card card--hero">
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div style={{ minWidth: 0 }}>
               <p className="greeting__hello">{greeting(now.getHours())},</p>
