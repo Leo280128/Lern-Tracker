@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSettings, seedSubjects } from './seed'
+import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
 
 describe('seedSubjects', () => {
   it('vergibt bei jedem Lauf dieselben IDs', () => {
@@ -58,5 +58,71 @@ describe('normalizeSettings', () => {
       daily_goals: [90, -5, 'viel', null, 30.4],
     })
     expect(row.daily_goals).toEqual([90, 0, 0, 0, 30, 0, 0])
+  })
+
+  describe('mit bereits bekanntem Stand', () => {
+    const known = {
+      ...defaultSettings(),
+      daily_goals: [60, 90, 90, 120, 45, 0, 0],
+      display_name: 'Leopold',
+      theme: 'dark' as const,
+    }
+
+    it('lässt eine Zeile ohne Wochentagsziele die gesetzten Ziele stehen', () => {
+      // Genau der Fall einer Datenbank ohne die Spalte `daily_goals`: die
+      // Zeile bringt nur das alte Einzelziel mit und darf die sieben Werte
+      // deshalb nicht überschreiben.
+      const row = normalizeSettings(
+        { id: 'singleton', daily_goal_minutes: 90, theme: 'light' },
+        known,
+      )
+      expect(row.daily_goals).toEqual([60, 90, 90, 120, 45, 0, 0])
+      // Was die Zeile mitbringt, gilt trotzdem.
+      expect(row.theme).toBe('light')
+      expect(row.display_name).toBe('Leopold')
+    })
+
+    it('übernimmt mitgelieferte Wochentagsziele', () => {
+      const row = normalizeSettings(
+        { id: 'singleton', daily_goals: [30, 30, 30, 30, 30, 30, 30] },
+        known,
+      )
+      expect(row.daily_goals).toEqual([30, 30, 30, 30, 30, 30, 30])
+    })
+
+    it('behält einen laufenden Timer, wenn die Zeile das Feld nicht kennt', () => {
+      const running = {
+        subjectId: 'sub-1',
+        phase: 'work' as const,
+        running: true,
+        segmentStart: 1_000,
+        workMs: 0,
+        phaseMs: 0,
+        completedBlocks: 0,
+        pomodoro: true,
+      }
+      const row = normalizeSettings({ id: 'singleton' }, { ...known, timer: running })
+      expect(row.timer).toEqual(running)
+    })
+
+    it('beendet den Timer, wenn die Zeile ausdrücklich keinen mitbringt', () => {
+      const row = normalizeSettings(
+        { id: 'singleton', timer: null },
+        {
+          ...known,
+          timer: {
+            subjectId: 'sub-1',
+            phase: 'work',
+            running: true,
+            segmentStart: 1_000,
+            workMs: 0,
+            phaseMs: 0,
+            completedBlocks: 0,
+            pomodoro: true,
+          },
+        },
+      )
+      expect(row.timer).toBeNull()
+    })
   })
 })

@@ -346,6 +346,45 @@ describe('Pull', () => {
     expect(stored?.theme).toBe('dark')
     expect(stored?.display_name).toBe('')
   })
+
+  it('überschreibt gesetzte Wochentagsziele nicht mit einer Zeile ohne die Spalte', async () => {
+    const { db, sync } = await freshModules()
+    const { defaultSettings } = await import('../seed')
+    await db.putRows('settings', [
+      {
+        ...defaultSettings(),
+        daily_goals: [60, 90, 90, 120, 45, 0, 0],
+        // Älter als die Serverzeile: das andere Gerät hat zuletzt geschrieben.
+        updated_at: '2026-12-07T10:00:00.000Z',
+        dirty: 0,
+      },
+    ])
+
+    // Eine Datenbank ohne die Spalte `daily_goals` liefert genau das: eine
+    // neuere Zeile, die von Wochentagszielen nichts weiß.
+    state.remote['settings'] = [
+      {
+        id: 'singleton',
+        user_id: 'user-1',
+        display_name: '',
+        daily_goal_minutes: 90,
+        pomodoro_work: 45,
+        pomodoro_break: 5,
+        pomodoro_long_break: 15,
+        pomodoro_cycle: 4,
+        theme: 'dark',
+        updated_at: '2026-12-08T12:00:00+00:00',
+      },
+    ]
+
+    await sync.syncNow()
+
+    const stored = (await db.readAll()).settings as LocalSettings | undefined
+    expect(stored?.daily_goals).toEqual([60, 90, 90, 120, 45, 0, 0])
+    // Was die Zeile mitbringt, kommt trotzdem an.
+    expect(stored?.pomodoro_work).toBe(45)
+    expect(stored?.theme).toBe('dark')
+  })
 })
 
 describe('Status', () => {
@@ -386,5 +425,7 @@ describe('Teilausfall', () => {
     const status = sync.getStatus()
     expect(status.phase).toBe('error')
     expect(status.message).toContain('daily_goals')
+    // Bei einer fehlenden Spalte steht in der Meldung, was zu tun ist.
+    expect(status.message).toContain('schema.sql')
   })
 })

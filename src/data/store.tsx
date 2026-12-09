@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { putRows, readAll, wipeData } from './db'
+import { planDedupe } from './dedupe'
 import { newId, nowStamp } from './ids'
 import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
@@ -82,6 +83,13 @@ function stripLocal<T extends { dirty: 0 | 1 }>(row: T): Omit<T, 'dirty'> {
   return rest
 }
 
+/** Geänderte Zeilen in eine bereits geladene Liste einsetzen. */
+function replaceRows<T extends { id: string }>(rows: T[], updates: T[]): T[] {
+  if (updates.length === 0) return rows
+  const byId = new Map(updates.map((row) => [row.id, row]))
+  return rows.map((row) => byId.get(row.id) ?? row)
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<StoreState>(() => ({
     ready: false,
@@ -119,10 +127,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         }
 
+        // Gleichnamige Fächer zusammenführen. Aus der Zeit mit zufälligen
+        // Start-IDs können Paare in der Datenbank liegen; eines bleibt, die
+        // Einträge des anderen ziehen um. Die Änderung ist als zu
+        // synchronisieren markiert und räumt damit auch das zweite Gerät auf.
+        let subjects = data.subjects
+        let sessions = data.sessions
+        const plan = planDedupe(subjects, sessions, nowStamp())
+        if (plan.subjects.length > 0) {
+          await putRows('subjects', plan.subjects)
+          await putRows('sessions', plan.sessions)
+          subjects = replaceRows(subjects, plan.subjects)
+          sessions = replaceRows(sessions, plan.sessions)
+          emitLocalChange()
+        }
+
         return {
           ready: true,
-          subjects: data.subjects,
-          sessions: data.sessions,
+          subjects,
+          sessions,
           settings,
         }
       })().finally(() => {

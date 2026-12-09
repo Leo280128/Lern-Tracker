@@ -1,4 +1,4 @@
-import type { LocalSession, LocalSettings, LocalSubject, TimerSnapshot } from './types'
+import type { LocalSession, LocalSettings, LocalSubject, Settings, TimerSnapshot } from './types'
 import { nowStamp } from './ids'
 
 /**
@@ -16,6 +16,9 @@ const START_SUBJECTS: { id: string; name: string; color_slot: number }[] = [
   { id: 'a1000000-0000-4000-8000-000000000003', name: 'Englisch', color_slot: 2 },
   { id: 'a1000000-0000-4000-8000-000000000004', name: 'Erdkunde', color_slot: 4 },
 ]
+
+/** Die IDs der Startfächer — der Abgleich erkennt daran die Erstbelegung. */
+export const SEED_SUBJECT_IDS: ReadonlySet<string> = new Set(START_SUBJECTS.map((s) => s.id))
 
 export const DEFAULT_DAILY_GOAL = 90
 export const DAYS_PER_WEEK = 7
@@ -63,23 +66,33 @@ export function defaultSettings(): LocalSettings {
  * Server — in keinem der drei Fälle ist ihre Form garantiert, deshalb der
  * lose Eingabetyp.
  */
-export function normalizeSettings(input: object): LocalSettings {
+export function normalizeSettings(input: object, known?: Settings): LocalSettings {
   // Schnittstellentypen haben keine Indexsignatur — deshalb hier einmal
   // breit annehmen und drinnen Feld für Feld prüfen.
   const row = input as Record<string, unknown>
-  const base = defaultSettings()
+  // Was die Zeile nicht mitbringt, kommt aus dem bereits bekannten Stand —
+  // und nur, wenn auch der fehlt, aus den Standardwerten. Sonst setzt eine
+  // Zeile aus einer älteren Fassung überall wieder die Vorgabe ein.
+  const base: LocalSettings = known
+    ? { ...defaultSettings(), ...(known as Partial<LocalSettings>) }
+    : defaultSettings()
 
-  let goals: number[] | null = Array.isArray(row.daily_goals)
+  const incoming: number[] | null = Array.isArray(row.daily_goals)
     ? (row.daily_goals as unknown[]).map(clampGoal)
     : null
 
-  // Frühere Fassungen kannten nur ein Ziel für alle Tage.
-  if (!goals && typeof row.daily_goal_minutes === 'number') {
-    const legacy = clampGoal(row.daily_goal_minutes)
-    goals = Array.from({ length: DAYS_PER_WEEK }, () => legacy)
-  }
+  // Ein bereits bekanntes Ziel je Wochentag wiegt schwerer als der alte
+  // Einzelwert: eine Zeile ohne die Spalte `daily_goals` kann die sieben
+  // Werte gar nicht ausdrücken und darf sie deshalb nicht überschreiben.
+  const kept = known && Array.isArray(known.daily_goals) ? known.daily_goals.map(clampGoal) : null
 
-  const source = goals ?? base.daily_goals
+  // Frühere Fassungen kannten nur ein Ziel für alle Tage.
+  const legacy =
+    typeof row.daily_goal_minutes === 'number'
+      ? Array.from({ length: DAYS_PER_WEEK }, () => clampGoal(row.daily_goal_minutes))
+      : null
+
+  const source = incoming ?? kept ?? legacy ?? base.daily_goals
   const { daily_goal_minutes: _legacy, ...rest } = row
 
   return {
@@ -87,7 +100,9 @@ export function normalizeSettings(input: object): LocalSettings {
     ...(rest as Partial<LocalSettings>),
     id: 'singleton',
     daily_goals: Array.from({ length: DAYS_PER_WEEK }, (_, index) => clampGoal(source[index])),
-    timer: asTimer(row.timer),
+    // `timer: null` heißt „gerade läuft keiner“. Fehlt das Feld ganz, weiß
+    // die Zeile nichts über Timer — dann bleibt der bekannte stehen.
+    timer: 'timer' in row ? asTimer(row.timer) : base.timer,
   }
 }
 

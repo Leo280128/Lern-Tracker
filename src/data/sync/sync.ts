@@ -1,8 +1,9 @@
 import type { Session } from '@supabase/supabase-js'
 import { clearDirty, getDirty, getMeta, putRows, readAll, setMeta, type AnyLocalRow } from '../db'
 import { normalizeSettings } from '../seed'
+import { nowStamp } from '../ids'
 import { emitRemoteChange, onLocalChange } from '../bus'
-import type { SyncTable } from '../types'
+import type { LocalSettings, SyncTable } from '../types'
 import { getClient } from './supabase'
 import { latestStamp, mergeRemote, normalizeTimestamps, type Versioned } from './merge'
 
@@ -14,6 +15,9 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   settings: 'user_id',
 }
 const EPOCH = '1970-01-01T00:00:00.000Z'
+/** Abgleich-Takt, je nachdem ob das Fenster vorn ist. */
+const VISIBLE_SYNC_MS = 20_000
+const HIDDEN_SYNC_MS = 120_000
 const PULL_KEY = (table: SyncTable) => `pull:${table}`
 
 export type SyncPhase = 'idle' | 'running' | 'offline' | 'error' | 'unconfigured' | 'signed-out'
@@ -150,10 +154,12 @@ async function run(): Promise<void> {
         remote,
       )
       // Eine Einstellungs-Zeile vom Server kann aus einer älteren App-Version
-      // stammen; fehlende Felder kommen aus den Standardwerten.
+      // oder aus einer Datenbank mit fehlenden Spalten stammen. Was sie nicht
+      // mitbringt, behält den lokalen Wert — sonst stünde nach jedem Abgleich
+      // wieder das Standard-Tagesziel da statt des selbst gesetzten.
       const prepared =
         table === 'settings'
-          ? writes.map((row) => ({ ...normalizeSettings(row), dirty: 0 as const }))
+          ? writes.map((row) => mergeSettingsRow(row, local.settings))
           : writes
 
       if (prepared.length > 0) {
@@ -164,7 +170,7 @@ async function run(): Promise<void> {
     }
 
     if (changed) emitRemoteChange()
-    if (failures.length > 0) throw new Error(failures.join(' · '))
+    if (failures.length > 0) throw new Error(describeFailures(failures))
 
     const stamp = new Date().toISOString()
     await setMeta('lastSync', stamp)
@@ -176,6 +182,37 @@ async function run(): Promise<void> {
       pending: await countPending(),
     })
   }
+}
+
+/**
+ * Eine fehlende Spalte ist der einzige Fehler, bei dem nicht die App etwas
+ * falsch macht, sondern die Datenbank hinterherhängt. Dann steht hier, was zu
+ * tun ist — sonst bliebe es bei einer Meldung, die niemand deuten kann.
+ */
+const MISSING_COLUMN = /could not find the '[a-z_]+' column|column [^ ]+ does not exist/i
+
+/** Felder, die eine Einstellungs-Zeile vom Server mitbringen sollte. */
+const SETTINGS_FIELDS = ['daily_goals', 'timer'] as const
+
+/**
+ * Mischt eine Einstellungs-Zeile vom Server mit dem lokalen Stand.
+ *
+ * Fehlt der Zeile eine Spalte, die diese App kennt, kann sie den Wert gar
+ * nicht ausdrücken — dann bleibt der lokale stehen. Die gemischte Zeile ist
+ * damit die neueste Fassung und bekommt einen eigenen Zeitstempel: ohne den
+ * holt sie das zweite Gerät nie ab, weil es den alten schon gesehen hat.
+ */
+function mergeSettingsRow(remote: object, local: LocalSettings | undefined): LocalSettings {
+  const merged = normalizeSettings(remote, local)
+  const incomplete = SETTINGS_FIELDS.some((field) => !(field in remote))
+  if (!incomplete || !local) return { ...merged, dirty: local?.dirty ?? 0 }
+  return { ...merged, updated_at: nowStamp(), dirty: 1 }
+}
+
+function describeFailures(failures: string[]): string {
+  const text = failures.join(' · ')
+  if (!MISSING_COLUMN.test(text)) return text
+  return `${text} — Die Tabellen in Supabase sind älter als die App. Führe supabase/schema.sql im SQL-Editor des Projekts aus, danach läuft der Abgleich von selbst weiter.`
 }
 
 /** Nach einem Login einmal alles neu holen. */
@@ -206,7 +243,17 @@ export function startSync(): () => void {
   const onVisible = () => {
     if (document.visibilityState === 'visible') void syncNow()
   }
-  const interval = window.setInterval(() => void syncNow(), 60_000)
+
+  // Sichtbar wird häufiger abgeglichen. Ein Timer, der auf dem anderen Gerät
+  // läuft, soll hier nicht eine Minute hinterherhängen; im Hintergrund reicht
+  // der seltene Takt, weil die Rückkehr ohnehin sofort abgleicht.
+  let lastTick = Date.now()
+  const interval = window.setInterval(() => {
+    const due = document.visibilityState === 'visible' ? VISIBLE_SYNC_MS : HIDDEN_SYNC_MS
+    if (Date.now() - lastTick < due) return
+    lastTick = Date.now()
+    void syncNow()
+  }, 5_000)
 
   window.addEventListener('online', onOnline)
   document.addEventListener('visibilitychange', onVisible)
