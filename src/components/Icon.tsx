@@ -21,6 +21,9 @@ type IconName =
   | 'user'
   | 'palette'
   | 'archive'
+  | 'search'
+  | 'chevron'
+  | 'grid'
 
 interface Props {
   name: IconName
@@ -131,6 +134,18 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M3.8 5.6h16.4v3.6H3.8z" />
       <path d="M5.4 9.2v9.2h13.2V9.2" />
       <path d="M10 12.6h4" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.4" />
+      <path d="m15.8 15.8 3.6 3.6" />
+    </>
+  ),
+  chevron: <path d="m8.6 10.4 3.4 3.4 3.4-3.4" />,
+  grid: (
+    <>
+      <path d="M4.6 4.6h5.6v5.6H4.6zM13.8 4.6h5.6v5.6h-5.6zM4.6 13.8h5.6v5.6H4.6zM13.8 13.8h5.6v5.6h-5.6z" />
     </>
   ),
   arrowLeft: (

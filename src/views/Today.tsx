@@ -10,7 +10,7 @@ import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
-import { formatMinutes } from '../lib/format'
+import { formatDelta, formatMinutes } from '../lib/format'
 import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
 import { dailySeries, goalForDate, goalStreak, projection, sumMinutes, weekGoal } from '../lib/stats'
 import type { Session } from '../data/types'
@@ -59,6 +59,11 @@ export function Today() {
     const goals = store.settings.daily_goals
     const weekTarget = weekGoal(goals)
 
+    // Vorwoche zum Vergleich — dieselben sieben Wochentage davor.
+    const prevMinutes = sumMinutes(
+      dailySeries(store.sessions, addDays(weekFrom, -7), addDays(weekTo, -7)),
+    )
+
     const streak = goalStreak(store.sessions, (date) => goalForDate(goals, date), today)
     const forecast = projection(weekPoints, weekTarget, today)
     const trend = dailySeries(store.sessions, addDays(today, -13), today)
@@ -68,6 +73,7 @@ export function Today() {
       todayMinutes,
       weekPoints,
       weekMinutes,
+      prevMinutes,
       weekTarget,
       weekGoals: weekPoints.map((p) => goalForDate(goals, p.date)),
       weekFrom,
@@ -96,6 +102,27 @@ export function Today() {
     }))
   }, [view.todaySessions, store.subjects])
 
+  // Woraus die Woche besteht — die vier stärksten Fächer stehen in der
+  // Kennzahlenzeile unter dem Wochendiagramm.
+  const weekSubjects = useMemo(() => {
+    const keys = new Set(view.weekPoints.map((p) => p.date))
+    const byId = new Map<string, number>()
+    for (const s of store.sessions) {
+      if (!keys.has(s.date)) continue
+      byId.set(s.subject_id, (byId.get(s.subject_id) ?? 0) + s.minutes)
+    }
+    return store.subjects
+      .map((subject) => ({
+        id: subject.id,
+        name: subject.name,
+        minutes: byId.get(subject.id) ?? 0,
+        color: seriesColor(subject.color_slot),
+      }))
+      .filter((item) => item.minutes > 0)
+      .sort((a, b) => b.minutes - a.minutes)
+      .slice(0, 4)
+  }, [view.weekPoints, store.sessions, store.subjects])
+
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
@@ -104,37 +131,51 @@ export function Today() {
 
   return (
     <>
+      <div className="page-head">
+        <div>
+          <h1>
+            {greeting(now.getHours())}
+            {name ? `, ${name}` : ''}
+          </h1>
+          <p className="page-head__sub">
+            {view.todayMinutes > 0
+              ? `${formatMinutes(view.todayMinutes)} heute — bleib dran.`
+              : 'Noch nichts eingetragen heute.'}
+          </p>
+        </div>
+      </div>
+
       <div className="dash">
-        {/* --- Begrüßung mit Verlauf der letzten zwei Wochen --- */}
-        <div className="card card--hero">
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            <div style={{ minWidth: 0 }}>
-              <p className="greeting__hello">{greeting(now.getHours())},</p>
-              <h1 className="greeting__name">{name || 'Zeit zu lernen'}</h1>
-              <p className="stat__hint">
-                {view.todayMinutes > 0
-                  ? `${formatMinutes(view.todayMinutes)} heute — bleib dran.`
-                  : 'Noch nichts eingetragen heute.'}
+        {/* --- Verlauf der letzten zwei Wochen --- */}
+        <div className="card">
+          <div className="card__head">
+            <span className="card__title">Verlauf</span>
+            <span className="spacer" />
+            <span className="stat__hint">Letzte 14 Tage</span>
+          </div>
+
+          <div className="hero" style={{ marginBottom: 10 }}>
+            <div>
+              <div className="hero__value">{formatMinutes(sumMinutes(view.trend))}</div>
+              <p className="hero__label">
+                {formatMinutes(Math.round(sumMinutes(view.trend) / view.trend.length))} im Schnitt
+                pro Tag
               </p>
             </div>
+          </div>
+
+          <TrendBars points={view.trend} goals={view.trendGoals} today={today} />
+        </div>
+
+        {/* --- Datum und Serie --- */}
+        <div className="card card--fill">
+          <div className="row">
+            <p className="stat__hint">{WEEKDAYS[date.getDay()]}</p>
             <span className="spacer" />
             <span className="badge num">
               {now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-
-          <div style={{ marginTop: 14 }}>
-            <TrendBars points={view.trend} goals={view.trendGoals} today={today} />
-          </div>
-          <p className="stat__hint" style={{ marginTop: 2 }}>
-            Letzte 14 Tage · {formatMinutes(sumMinutes(view.trend))} gesamt ·{' '}
-            {formatMinutes(Math.round(sumMinutes(view.trend) / view.trend.length))} im Schnitt
-          </p>
-        </div>
-
-        {/* --- Datum und Serie --- */}
-        <div className="card card--fill">
-          <p className="stat__hint">{WEEKDAYS[date.getDay()]}</p>
           <h2 style={{ fontSize: '1.5rem', marginTop: 2 }}>
             {date.getDate()}. {MONTHS[date.getMonth()]}
           </h2>
@@ -170,7 +211,6 @@ export function Today() {
         {/* --- Tagesziel --- */}
         <div className="card card--fill">
           <div className="card__head">
-            <span className="tile tile--violet" aria-hidden="true"><Icon name="target" size={17} /></span>
             <span className="card__title">Tagesziel</span>
             <span className="badge">{formatMinutes(goal)}</span>
           </div>
@@ -211,49 +251,67 @@ export function Today() {
         {/* --- Timer --- */}
         <Timer />
 
-        {/* --- Woche --- */}
-        <div className="card">
+        {/* --- Woche: die breite Kennzahlenkarte --- */}
+        <div className="card dash__wide">
           <div className="card__head">
-            <span className="tile tile--blue" aria-hidden="true"><Icon name="chart" size={17} /></span>
             <span className="card__title">Diese Woche</span>
+            <span className="spacer" />
             <span className="stat__hint">
               {formatDateShort(view.weekFrom)} – {formatDateShort(view.weekTo)}
             </span>
           </div>
 
-          <div className="hero" style={{ marginBottom: 6 }}>
-            <div>
-              <div className="stat__value" style={{ fontSize: '1.8rem', whiteSpace: 'nowrap' }}>
-                {formatMinutes(view.weekMinutes)}
-              </div>
-              <p className="stat__hint">
-                {view.weekTarget > 0 ? `von ${formatMinutes(view.weekTarget)} Soll` : 'kein Wochenziel'}
-              </p>
-            </div>
+          <div className="row" style={{ alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+            <div className="hero__value">{formatMinutes(view.weekMinutes)}</div>
+            {view.prevMinutes > 0 || view.weekMinutes > 0 ? (
+              <>
+                <span
+                  className={`delta ${view.weekMinutes >= view.prevMinutes ? 'delta--up' : 'delta--down'}`}
+                >
+                  <span aria-hidden="true">
+                    {view.weekMinutes >= view.prevMinutes ? '↑' : '↓'}
+                  </span>
+                  {formatDelta(view.weekMinutes - view.prevMinutes)}
+                </span>
+                <span className="stat__hint">gegenüber der Vorwoche</span>
+              </>
+            ) : null}
             <span className="spacer" />
             {view.weekTarget > 0 ? (
-              <div style={{ textAlign: 'right' }}>
-                <div className="stat__value" style={{ fontSize: '1.15rem' }}>
-                  {view.forecast.remainingMinutes > 0
-                    ? formatMinutes(view.forecast.perRemainingDay)
-                    : 'geschafft'}
-                </div>
-                <p className="stat__hint">
-                  {view.forecast.remainingMinutes > 0
-                    ? `pro Tag an ${view.forecast.daysRemaining} Resttagen`
-                    : 'Wochenziel erreicht'}
-                </p>
-              </div>
+              <span className="stat__hint">
+                {view.forecast.remainingMinutes > 0
+                  ? `${formatMinutes(view.forecast.perRemainingDay)} pro Tag an ${view.forecast.daysRemaining} Resttagen`
+                  : `Wochenziel von ${formatMinutes(view.weekTarget)} erreicht`}
+              </span>
             ) : null}
           </div>
 
-          <WeekBars points={view.weekPoints} goals={view.weekGoals} today={today} />
+          <div style={{ marginTop: 16 }}>
+            <WeekBars points={view.weekPoints} goals={view.weekGoals} today={today} />
+          </div>
+
+          {weekSubjects.length > 0 ? (
+            <div className="metrics">
+              {weekSubjects.map((item) => (
+                <div key={item.id} className="metrics__item">
+                  <p className="metrics__label">
+                    <span
+                      className="swatch"
+                      aria-hidden="true"
+                      style={{ background: item.color }}
+                    />
+                    {item.name}
+                  </p>
+                  <p className="metrics__value num">{formatMinutes(item.minutes)}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {/* --- Einträge heute --- */}
         <div className="card">
           <div className="card__head">
-            <span className="tile tile--green" aria-hidden="true"><Icon name="list" size={17} /></span>
             <span className="card__title">Einträge heute</span>
             <span className="spacer" />
             <span className="stat__hint">{view.todaySessions.length}</span>

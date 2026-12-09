@@ -5,7 +5,6 @@ import { SyncPanel } from '../components/SyncPanel'
 import { formatMinutes, parseDuration } from '../lib/format'
 import { todayKey } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
-import { Icon } from '../components/Icon'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -123,7 +122,6 @@ export function Settings() {
       <div className="dash">
         <div className="card dash__wide">
           <div className="card__head">
-            <span className="tile tile--violet" aria-hidden="true"><Icon name="target" size={17} /></span>
               <span className="card__title">Tagesziele</span>
             <span className="stat__hint num">{formatMinutes(weekTotal)} pro Woche</span>
           </div>
@@ -156,7 +154,6 @@ export function Settings() {
         <div className="stack">
           <div className="card">
             <div className="card__head">
-              <span className="tile tile--blue" aria-hidden="true"><Icon name="user" size={17} /></span>
                 <span className="card__title">Name</span>
             </div>
             <input
@@ -173,7 +170,6 @@ export function Settings() {
 
           <div className="card">
             <div className="card__head">
-              <span className="tile tile--green" aria-hidden="true"><Icon name="book" size={17} /></span>
                 <span className="card__title">Fächer</span>
               <span className="stat__hint">{store.subjects.length} aktiv</span>
             </div>
@@ -186,7 +182,6 @@ export function Settings() {
         <div className="stack">
           <div className="card">
             <div className="card__head">
-              <span className="tile tile--violet" aria-hidden="true"><Icon name="palette" size={17} /></span>
                 <span className="card__title">Darstellung</span>
             </div>
             <div className="segmented" role="group" aria-label="Farbschema">
@@ -206,7 +201,6 @@ export function Settings() {
 
           <div className="card">
             <div className="card__head">
-              <span className="tile tile--orange" aria-hidden="true"><Icon name="clock" size={17} /></span>
                 <span className="card__title">Timer</span>
             </div>
             <div className="grid grid--2">
@@ -271,7 +265,6 @@ export function Settings() {
 
           <div className="card">
             <div className="card__head">
-              <span className="tile tile--slate" aria-hidden="true"><Icon name="archive" size={17} /></span>
                 <span className="card__title">Daten</span>
               <span className="stat__hint">{store.sessions.length} Einträge</span>
             </div>

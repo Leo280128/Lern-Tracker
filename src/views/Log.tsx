@@ -16,7 +16,6 @@ import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { sumMinutes } from '../lib/stats'
 import type { Session } from '../data/types'
-import { Icon } from '../components/Icon'
 
 export function Log() {
   const store = useStore()
@@ -198,7 +197,6 @@ export function Log() {
 
       <div className="card">
         <div className="card__head">
-          <span className="tile tile--green" aria-hidden="true"><Icon name="list" size={17} /></span>
             <span className="card__title">Einträge dieser Woche</span>
           <span className="stat__hint">{grid.weekSessions.length}</span>
         </div>

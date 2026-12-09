@@ -85,9 +85,6 @@ export function Timer() {
   return (
     <div className="card">
       <div className="card__head">
-        <span className="tile tile--orange" aria-hidden="true">
-          <Icon name="clock" size={17} />
-        </span>
         <span className="card__title">Timer</span>
         <button
           type="button"
