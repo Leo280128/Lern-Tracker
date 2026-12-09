@@ -18,6 +18,7 @@ import {
   startOfWeek,
   startOfYear,
   todayKey,
+  weekdayShort,
 } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import { arrangeSlots, inkOnFill, MAX_SERIES, OTHER_COLOR, seriesColor } from '../lib/palette'
@@ -116,13 +117,26 @@ export function Stats() {
   )
 
   const data = useMemo(() => {
-    // Ein laufender Zeitraum wird nur bis heute gezeichnet. Sonst hinge an
-    // jedem Diagramm ein Schwanz aus Nulltagen, der die Kurve nach unten zieht
-    // und wie ein Einbruch aussieht.
     const visibleTo = range.to > today ? today : range.to
-    const points = dailySeries(scoped, range.from, visibleTo)
-    const granularity = pickGranularity(range.from, visibleTo)
-    const buckets = bucketSeries(points, granularity)
+    const granularity = pickGranularity(range.from, range.to)
+
+    // Bei Tagesauflösung steht der ganze Zeitraum im Diagramm — eine laufende
+    // Woche hört sonst mittwochs auf und man sieht nicht, was noch kommt. Die
+    // künftigen Tage bleiben als leere Marke stehen. Bei Wochen- und
+    // Monatsbalken wird dagegen bis heute geschnitten, sonst hinge am Jahr ein
+    // halbes Jahr Leere.
+    const chartTo = granularity === 'day' ? range.to : visibleTo
+    const chartPoints = dailySeries(scoped, range.from, chartTo)
+    const points = chartPoints.filter((p) => p.date <= today)
+
+    // Wenige Tage werden mit dem Wochentag beschriftet — "Mo" sagt mehr als "07".
+    const raw = bucketSeries(chartPoints, granularity)
+    const buckets = raw.map((bucket) => ({
+      ...bucket,
+      label: granularity === 'day' && raw.length <= 14 ? weekdayShort(bucket.key) : bucket.label,
+      future: bucket.key > today,
+    }))
+    // Der Schnitt läuft nur bis heute; Nulltage in der Zukunft würden ihn drücken.
     const average = granularity === 'day' ? movingAverage(points, 7) : undefined
 
     const minutes = sumMinutes(points)
@@ -314,6 +328,7 @@ export function Stats() {
 
       <div className="card">
         <div className="card__head">
+          <span className="tile tile--blue" aria-hidden="true"><Icon name="chart" size={17} /></span>
           <span className="card__title">
             Verlauf {data.granularity === 'day' ? 'pro Tag' : data.granularity === 'week' ? 'pro Woche' : 'pro Monat'}
           </span>

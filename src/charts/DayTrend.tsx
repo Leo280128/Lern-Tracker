@@ -8,6 +8,8 @@ export interface TrendBucket {
   key: string
   label: string
   minutes: number
+  /** Tag liegt noch vor uns — wird leer, aber sichtbar gezeichnet. */
+  future?: boolean
 }
 
 interface Props {
@@ -109,6 +111,17 @@ export function DayTrend({
         {buckets.map((bucket, index) => {
           const x = PAD_LEFT + band * index + (band - barW) / 2
           const barH = (bucket.minutes / axis.max) * PLOT_H
+          // Ein Tag, der noch kommt, bekommt eine leere Marke statt eines
+          // Balkens — so bleibt die Woche vollständig, ohne Null zu behaupten.
+          if (bucket.minutes <= 0 && bucket.future) {
+            return (
+              <path
+                key={bucket.key}
+                className="chart__track"
+                d={barPath(x, PAD_TOP + PLOT_H - 3, barW, 3)}
+              />
+            )
+          }
           return (
             <path
               key={bucket.key}
@@ -147,6 +160,7 @@ export function DayTrend({
               x={PAD_LEFT + band * index + band / 2}
               y={PAD_TOP + PLOT_H + 14}
               textAnchor="middle"
+              style={bucket.future ? { fill: 'var(--ink-muted)', opacity: 0.7 } : undefined}
             >
               {bucket.label}
             </text>
@@ -165,7 +179,11 @@ export function DayTrend({
           const title = titleFor ? titleFor(bucket, index) : bucket.label
           const avg = average?.[index] ?? null
           const rows = [
-            { label: 'Gelernt', value: formatMinutes(bucket.minutes), color: 'var(--series-1)' },
+            {
+              label: 'Gelernt',
+              value: bucket.future && bucket.minutes <= 0 ? 'steht noch aus' : formatMinutes(bucket.minutes),
+              color: 'var(--series-1)',
+            },
             ...(avg != null
               ? [{ label: averageLabel, value: formatMinutes(Math.round(avg)), color: 'var(--series-2)' }]
               : []),
