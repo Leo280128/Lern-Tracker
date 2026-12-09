@@ -1396,3 +1396,103 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Drehräder für die Dauer ======================================
+   Drei Zeilen hoch, die mittlere ist die Auswahl. Gerechnet wird aus
+   der Scrollposition, deshalb muss .wheel__item 36 px hoch bleiben —
+   derselbe Wert steht als ITEM in DurationWheel.tsx.
+   =================================================================== */
+.wheels {
+  display: grid;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wheels__labels,
+.wheels__row {
+  display: grid;
+  grid-template-columns: 94px 94px;
+  gap: 8px;
+}
+
+.wheels__labels span {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.wheels__row {
+  position: relative;
+  height: 108px;
+}
+
+/* Das Band hinter der mittleren Zeile läuft über beide Räder durch. */
+.wheels__band {
+  position: absolute;
+  inset: 36px -6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  pointer-events: none;
+}
+
+.wheel {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sm);
+  /* Oben und unten ausblenden, damit das Rad gewölbt wirkt. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 30%,
+    #000 70%,
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wheel__pad {
+  height: 36px;
+}
+
+.wheel__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  scroll-snap-align: center;
+  font: inherit;
+  font-size: 1.22rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.wheel__item--on {
+  color: var(--ink);
+  font-weight: 600;
+}

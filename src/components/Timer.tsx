@@ -6,13 +6,10 @@ import { formatMinutes, formatStopwatch } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { todayKey } from '../lib/date'
 import { useTimer } from './useTimer'
+import { DurationWheel } from './DurationWheel'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
-
-/** Vorschläge für die Blocklänge. Ein abweichender Wert aus den
- *  Einstellungen stellt sich selbst dazu, sonst wäre er hier unsichtbar. */
-const LENGTHS = [15, 25, 45, 60, 90]
 
 const PHASE_LABEL = {
   work: 'Fokus',
@@ -60,14 +57,6 @@ export function Timer() {
   const subject = subjectId ? store.subjectById.get(subjectId) : undefined
   const minutes = Math.round(timer.workSeconds / 60)
 
-  const lengths = useMemo(
-    () =>
-      LENGTHS.includes(store.settings.pomodoro_work)
-        ? LENGTHS
-        : [...LENGTHS, store.settings.pomodoro_work].sort((a, b) => a - b),
-    [store.settings.pomodoro_work],
-  )
-
   const remaining = Math.max(0, timer.phaseTargetSeconds - timer.phaseSeconds)
   const phaseProgress =
     timer.phaseTargetSeconds > 0 ? timer.phaseSeconds / timer.phaseTargetSeconds : 0
@@ -76,7 +65,7 @@ export function Timer() {
     ? usePomodoro
       ? formatStopwatch(remaining).replace(/^00:/, '')
       : formatStopwatch(timer.workSeconds).replace(/^00:/, '')
-    : `${String(store.settings.pomodoro_work).padStart(2, '0')}:00`
+    : formatStopwatch(store.settings.pomodoro_work * 60).replace(/^00:/, '')
 
   const centerSub = snapshot ? PHASE_LABEL[snapshot.phase] : 'Fokusblock'
 
@@ -168,19 +157,10 @@ export function Timer() {
               <p className="stat__label" style={{ textAlign: 'center', marginBottom: 8 }}>
                 Wie lange?
               </p>
-              <div className="row row--wrap" style={{ justifyContent: 'center' }}>
-                {lengths.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="chip"
-                    aria-pressed={value === store.settings.pomodoro_work}
-                    onClick={() => void updateSettings({ pomodoro_work: value })}
-                  >
-                    {value} min
-                  </button>
-                ))}
-              </div>
+              <DurationWheel
+                minutes={store.settings.pomodoro_work}
+                onChange={(value) => void updateSettings({ pomodoro_work: value })}
+              />
             </div>
 
             <div className="row row--wrap" style={{ justifyContent: 'center' }}>
