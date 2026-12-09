@@ -617,6 +617,15 @@ textarea {
   margin-top: 0;
 }
 
+/* Zwei Karten-Säulen nebeneinander, die unabhängig voneinander wachsen.
+   Im Raster würde jede Karte auf die höchste ihrer Zeile warten und darunter
+   eine Lücke lassen — hier rückt sie direkt unter ihre Vorgängerin. */
+.stack {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
 /* ===== Buttons ===================================================== */
 .btn {
   display: inline-flex;
