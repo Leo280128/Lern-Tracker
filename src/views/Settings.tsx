@@ -97,10 +97,10 @@ export function Settings() {
   // Rechnung heil, wenn (noch) kein Ziel gesetzt ist.
   const peak = Math.max(1, ...goals)
 
-  const setPomodoro = (key: 'pomodoro_work' | 'pomodoro_break' | 'pomodoro_long_break' | 'pomodoro_cycle', value: string) => {
+  const setBlockLength = (value: string) => {
     const parsed = Number(value)
     if (!Number.isFinite(parsed) || parsed < 1) return
-    void store.updateSettings({ [key]: Math.round(parsed) })
+    void store.updateSettings({ pomodoro_work: Math.round(parsed) })
   }
 
   const handleFile = async (file: File) => {
@@ -260,63 +260,26 @@ export function Settings() {
             <div className="card__head">
                 <span className="card__title">Timer</span>
             </div>
-            <div className="grid grid--2">
-              <div className="field">
-                <label className="field__label" htmlFor="pomo-work">
-                  Fokusblock (Minuten)
-                </label>
-                <input
-                  id="pomo-work"
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={180}
-                  defaultValue={store.settings.pomodoro_work}
-                  onChange={(event) => setPomodoro('pomodoro_work', event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label className="field__label" htmlFor="pomo-break">
-                  Kurze Pause
-                </label>
-                <input
-                  id="pomo-break"
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={60}
-                  defaultValue={store.settings.pomodoro_break}
-                  onChange={(event) => setPomodoro('pomodoro_break', event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label className="field__label" htmlFor="pomo-long">
-                  Lange Pause
-                </label>
-                <input
-                  id="pomo-long"
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={120}
-                  defaultValue={store.settings.pomodoro_long_break}
-                  onChange={(event) => setPomodoro('pomodoro_long_break', event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label className="field__label" htmlFor="pomo-cycle">
-                  Blöcke bis zur langen Pause
-                </label>
-                <input
-                  id="pomo-cycle"
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={12}
-                  defaultValue={store.settings.pomodoro_cycle}
-                  onChange={(event) => setPomodoro('pomodoro_cycle', event.target.value)}
-                />
-              </div>
+            {/* Nur noch die Blocklänge. Kurze Pause, lange Pause und
+                „Blöcke bis zur langen Pause“ gehörten zum Pausenwechsel,
+                den es nicht mehr gibt. */}
+            <div className="field">
+              <label className="field__label" htmlFor="pomo-work">
+                Fokusblock (Minuten)
+              </label>
+              <input
+                id="pomo-work"
+                className="input"
+                type="number"
+                min={1}
+                max={180}
+                defaultValue={store.settings.pomodoro_work}
+                onChange={(event) => setBlockLength(event.target.value)}
+              />
+              <span className="stat__hint">
+                Wenn der Block voll ist, klingelt es einmal. Die Uhr läuft
+                weiter, damit nichts verloren geht.
+              </span>
             </div>
           </div>
 

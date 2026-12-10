@@ -112,9 +112,9 @@ function useRunningBlock(timer: TimerSnapshot | null): SessionLike | null {
 
   useEffect(() => {
     setMinutes(workMinutes(timer, Date.now()))
-    // Steht der Timer oder läuft gerade eine Pause, wächst die Arbeitszeit
-    // nicht weiter — der einmal gelesene Stand bleibt richtig.
-    if (!timer?.running || timer.phase !== 'work') return
+    // Steht der Timer, wächst die Lernzeit nicht weiter — der einmal
+    // gelesene Stand bleibt richtig.
+    if (!timer?.running) return
     const id = window.setInterval(() => setMinutes(workMinutes(timer, Date.now())), 1000)
     return () => window.clearInterval(id)
   }, [timer])

@@ -54,9 +54,6 @@ export function defaultSettings(): LocalSettings {
     daily_goals: Array.from({ length: DAYS_PER_WEEK }, () => DEFAULT_DAILY_GOAL),
     timer: null,
     pomodoro_work: 25,
-    pomodoro_break: 5,
-    pomodoro_long_break: 15,
-    pomodoro_cycle: 4,
     theme: 'system',
     updated_at: EPOCH,
     dirty: 0,
@@ -121,19 +118,19 @@ function asTimer(value: unknown): TimerSnapshot | null {
   if (!value || typeof value !== 'object') return null
   const t = value as Record<string, unknown>
   if (typeof t.subjectId !== 'string') return null
-  if (t.phase !== 'work' && t.phase !== 'break' && t.phase !== 'long') return null
   if (typeof t.segmentStart !== 'number' || typeof t.workMs !== 'number') return null
-  if (typeof t.phaseMs !== 'number') return null
+
+  // Ein Stand aus der Zeit mit Pausen kann mitten in einer Pause stehen.
+  // Dessen `segmentStart` zeigt dann in die Pause hinein — liefe er weiter,
+  // zählte die Pause als Lernzeit. Also kommt er angehalten an: die
+  // gezählte Zeit stimmt, weitergehen muss man selbst.
+  const wasPausing = 'phase' in t && t.phase !== 'work'
 
   return {
     subjectId: t.subjectId,
-    phase: t.phase,
-    running: t.running === true,
-    segmentStart: t.segmentStart,
+    running: !wasPausing && t.running === true,
+    segmentStart: wasPausing ? 0 : t.segmentStart,
     workMs: Math.max(0, t.workMs),
-    phaseMs: Math.max(0, t.phaseMs),
-    completedBlocks: typeof t.completedBlocks === 'number' ? Math.max(0, t.completedBlocks) : 0,
-    pomodoro: t.pomodoro !== false,
   }
 }
 

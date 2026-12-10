@@ -91,25 +91,42 @@ describe('normalizeSettings', () => {
     })
 
     it('behält einen laufenden Timer, wenn die Zeile das Feld nicht kennt', () => {
-      const running = {
-        subjectId: 'sub-1',
-        phase: 'work' as const,
-        running: true,
-        segmentStart: 1_000,
-        workMs: 0,
-        phaseMs: 0,
-        completedBlocks: 0,
-        pomodoro: true,
-      }
+      const running = { subjectId: 'sub-1', running: true, segmentStart: 1_000, workMs: 0 }
       const row = normalizeSettings({ id: 'singleton' }, { ...known, timer: running })
       expect(row.timer).toEqual(running)
     })
 
-    it('beendet den Timer, wenn die Zeile ausdrücklich keinen mitbringt', () => {
+    it('legt einen Timer aus der Zeit mit Pausen still, statt die Pause mitzuzählen', () => {
+      // Sein `segmentStart` zeigt in die Pause hinein. Liefe er weiter,
+      // würde die Pause als Lernzeit gebucht.
       const row = normalizeSettings(
-        { id: 'singleton', timer: null },
         {
-          ...known,
+          id: 'singleton',
+          timer: {
+            subjectId: 'sub-1',
+            phase: 'break',
+            running: true,
+            segmentStart: 1_000,
+            workMs: 25 * 60_000,
+            phaseMs: 0,
+            completedBlocks: 1,
+            pomodoro: true,
+          },
+        },
+        known,
+      )
+      expect(row.timer).toEqual({
+        subjectId: 'sub-1',
+        running: false,
+        segmentStart: 0,
+        workMs: 25 * 60_000,
+      })
+    })
+
+    it('übernimmt einen Timer aus der Zeit mit Pausen, der gerade im Fokus stand', () => {
+      const row = normalizeSettings(
+        {
+          id: 'singleton',
           timer: {
             subjectId: 'sub-1',
             phase: 'work',
@@ -120,6 +137,23 @@ describe('normalizeSettings', () => {
             completedBlocks: 0,
             pomodoro: true,
           },
+        },
+        known,
+      )
+      expect(row.timer).toEqual({
+        subjectId: 'sub-1',
+        running: true,
+        segmentStart: 1_000,
+        workMs: 0,
+      })
+    })
+
+    it('beendet den Timer, wenn die Zeile ausdrücklich keinen mitbringt', () => {
+      const row = normalizeSettings(
+        { id: 'singleton', timer: null },
+        {
+          ...known,
+          timer: { subjectId: 'sub-1', running: true, segmentStart: 1_000, workMs: 0 },
         },
       )
       expect(row.timer).toBeNull()

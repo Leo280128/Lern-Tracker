@@ -40,33 +40,21 @@ export interface Session extends Syncable {
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
-export type TimerPhase = 'work' | 'break' | 'long'
-
-export interface PomodoroConfig {
-  work: number
-  break: number
-  longBreak: number
-  cycle: number
-}
-
 /**
  * Zustand des Timers. Liegt in den Einstellungen und läuft deshalb über den
  * Sync mit — beide Geräte rechnen aus denselben Zeitstempeln dieselbe
  * Restzeit aus, ohne dass jede Sekunde übertragen werden müsste.
+ *
+ * Früher standen hier auch Phase, Blockzähler und ein Pomodoro-Schalter.
+ * Ohne Pausen gibt es nur noch eine Uhr: die gezählte Lernzeit.
  */
 export interface TimerSnapshot {
   subjectId: string
-  phase: TimerPhase
   running: boolean
-  /** Zeitpunkt, seit dem die laufende Phase zählt (epoch ms). */
+  /** Zeitpunkt, seit dem der laufende Abschnitt zählt (epoch ms). */
   segmentStart: number
-  /** Bereits gezählte Arbeitszeit in Millisekunden. */
+  /** Gezählte Zeit aus bereits beendeten Abschnitten, in Millisekunden. */
   workMs: number
-  /** In der laufenden Phase bereits verstrichene Zeit, wenn pausiert. */
-  phaseMs: number
-  completedBlocks: number
-  /** Mit Pomodoro-Phasen oder als durchlaufende Stoppuhr. */
-  pomodoro: boolean
 }
 
 export interface Settings {
@@ -77,11 +65,8 @@ export interface Settings {
   daily_goals: number[]
   /** Laufender Timer, auf beiden Geräten derselbe. Null heißt: keiner läuft. */
   timer: TimerSnapshot | null
+  /** Länge eines Fokusblocks in Minuten. */
   pomodoro_work: number
-  pomodoro_break: number
-  pomodoro_long_break: number
-  /** Nach wie vielen Arbeitsblöcken die lange Pause kommt. */
-  pomodoro_cycle: number
   theme: ThemeChoice
   updated_at: Timestamp
 }

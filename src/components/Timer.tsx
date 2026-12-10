@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useStore } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { Icon } from './Icon'
@@ -11,32 +11,10 @@ import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
 
-const PHASE_LABEL = {
-  work: 'Fokus',
-  break: 'Pause',
-  long: 'Lange Pause',
-} as const
-
 export function Timer() {
   const store = useStore()
-  const [pomodoroPref, setPomodoroPref] = useState(true)
   const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState<Partial<SessionInput> | null>(null)
-
-  const config = useMemo(
-    () => ({
-      work: store.settings.pomodoro_work,
-      break: store.settings.pomodoro_break,
-      longBreak: store.settings.pomodoro_long_break,
-      cycle: store.settings.pomodoro_cycle,
-    }),
-    [
-      store.settings.pomodoro_work,
-      store.settings.pomodoro_break,
-      store.settings.pomodoro_long_break,
-      store.settings.pomodoro_cycle,
-    ],
-  )
 
   // Der Timer liegt in den Einstellungen und geht damit über den Sync an das
   // andere Gerät. Übertragen werden nur die Zeitstempel — die Restzeit rechnet
@@ -47,27 +25,28 @@ export function Timer() {
     [updateSettings],
   )
 
-  const timer = useTimer(config, store.settings.timer, write)
+  const timer = useTimer(store.settings.pomodoro_work, store.settings.timer, write)
 
   const snapshot = timer.snapshot
-  // Läuft ein Timer, gilt sein Modus — sonst hätte das zweite Gerät eine
-  // andere Anzeige für denselben Timer.
-  const usePomodoro = snapshot ? snapshot.pomodoro : pomodoroPref
   const subjectId = snapshot?.subjectId ?? picked ?? store.subjects[0]?.id ?? null
   const subject = subjectId ? store.subjectById.get(subjectId) : undefined
   const minutes = Math.round(timer.workSeconds / 60)
 
-  const remaining = Math.max(0, timer.phaseTargetSeconds - timer.phaseSeconds)
-  const phaseProgress =
-    timer.phaseTargetSeconds > 0 ? timer.phaseSeconds / timer.phaseTargetSeconds : 0
+  const remaining = Math.max(0, timer.targetSeconds - timer.workSeconds)
+  const overSeconds = Math.max(0, timer.workSeconds - timer.targetSeconds)
+  const progress = timer.targetSeconds > 0 ? timer.workSeconds / timer.targetSeconds : 0
 
-  const centerText = snapshot
-    ? usePomodoro
-      ? formatStopwatch(remaining).replace(/^00:/, '')
-      : formatStopwatch(timer.workSeconds).replace(/^00:/, '')
-    : formatStopwatch(store.settings.pomodoro_work * 60).replace(/^00:/, '')
+  // Vor dem Start die eingestellte Länge, danach die Restzeit — und wenn
+  // der Block voll ist, die Überzeit mit Vorzeichen, damit man sieht, dass
+  // es nach oben und nicht nach unten geht.
+  const clock = (seconds: number) => formatStopwatch(seconds).replace(/^00:/, '')
+  const centerText = !snapshot
+    ? clock(timer.targetSeconds)
+    : timer.over
+      ? `+${clock(overSeconds)}`
+      : clock(remaining)
 
-  const centerSub = snapshot ? PHASE_LABEL[snapshot.phase] : 'Fokusblock'
+  const centerSub = !snapshot ? 'Fokusblock' : timer.over ? 'Überzeit' : 'Fokus'
 
   const finish = () => {
     if (!snapshot) return
@@ -86,21 +65,12 @@ export function Timer() {
     <div className="card">
       <div className="card__head">
         <span className="card__title">Timer</span>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          aria-pressed={usePomodoro}
-          disabled={snapshot != null}
-          onClick={() => setPomodoroPref((on) => !on)}
-        >
-          Pausen {usePomodoro ? 'an' : 'aus'}
-        </button>
       </div>
 
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
         <GoalRing
           className={snapshot?.running ? 'ring--pulse' : undefined}
-          progress={snapshot && usePomodoro ? phaseProgress : snapshot ? 1 : 0}
+          progress={snapshot ? progress : 0}
           size={148}
           stroke={9}
           from="var(--timer-from)"
@@ -108,9 +78,11 @@ export function Timer() {
           centerText={centerText}
           centerSub={centerSub}
           label={
-            snapshot
-              ? `${PHASE_LABEL[snapshot.phase]}, noch ${formatStopwatch(remaining)}`
-              : 'Timer bereit'
+            !snapshot
+              ? 'Timer bereit'
+              : timer.over
+                ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
+                : `Fokus, noch ${formatStopwatch(remaining)}`
           }
         />
 
@@ -118,7 +90,6 @@ export function Timer() {
           <>
             <p className="stat__hint" style={{ textAlign: 'center' }}>
               {subject?.name ?? 'Fach'} · {formatMinutes(minutes)} gezählt
-              {usePomodoro ? ` · Block ${snapshot.completedBlocks + (snapshot.phase === 'work' ? 1 : 0)}` : ''}
             </p>
 
             <div className="row row--wrap" style={{ justifyContent: 'center' }}>
@@ -131,11 +102,6 @@ export function Timer() {
                   <Icon name="play" size={15} /> Weiter
                 </button>
               )}
-              {usePomodoro ? (
-                <button type="button" className="btn btn--sm" onClick={timer.skipPhase}>
-                  {snapshot.phase === 'work' ? 'Block beenden' : 'Pause beenden'}
-                </button>
-              ) : null}
               <button
                 type="button"
                 className="btn btn--sm btn--primary"
@@ -184,7 +150,7 @@ export function Timer() {
               type="button"
               className="btn btn--primary"
               disabled={!subjectId}
-              onClick={() => subjectId && timer.start(subjectId, pomodoroPref)}
+              onClick={() => subjectId && timer.start(subjectId)}
             >
               <Icon name="play" size={15} /> Start
             </button>

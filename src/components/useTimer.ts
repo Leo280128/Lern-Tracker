@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PomodoroConfig, TimerSnapshot } from '../data/types'
+import type { TimerSnapshot } from '../data/types'
 import {
+  blockTargetMs,
   pauseSnapshot,
-  phaseMs,
-  phaseTargetMs,
   resumeSnapshot,
-  settle,
-  skipSnapshot,
   startSnapshot,
   workMs,
 } from '../lib/timer'
@@ -43,12 +40,12 @@ function beep(): void {
  * zeigen.
  */
 export function useTimer(
-  config: PomodoroConfig,
+  blockMinutes: number,
   snapshot: TimerSnapshot | null,
   write: (next: TimerSnapshot | null) => void,
 ) {
   const [, forceTick] = useState(0)
-  const announced = useRef<string>('')
+  const rang = useRef(false)
 
   // Nur neu zeichnen, solange wirklich etwas läuft.
   useEffect(() => {
@@ -57,29 +54,28 @@ export function useTimer(
     return () => window.clearInterval(id)
   }, [snapshot?.running])
 
-  // Abgelaufene Phasen nachholen. War das Gerät eine Weile aus, können das
-  // mehrere auf einmal sein — geklingelt wird trotzdem nur einmal.
-  useEffect(() => {
-    if (!snapshot) return
-    const { snapshot: settled, rollovers } = settle(snapshot, config, Date.now())
-    if (rollovers === 0) return
-
-    const marker = `${settled.phase}-${settled.completedBlocks}`
-    if (announced.current !== marker) {
-      announced.current = marker
-      beep()
-    }
-    write(settled)
-  }, [snapshot, config, write])
-
   const now = Date.now()
-  const liveMs = snapshot ? phaseMs(snapshot, now) : 0
   const countedMs = snapshot ? workMs(snapshot, now) : 0
+  const targetMs = blockTargetMs(blockMinutes)
+  const over = snapshot != null && countedMs >= targetMs
+
+  // Einmal klingeln, wenn der Block voll ist. Danach läuft die Uhr weiter:
+  // wer sitzen bleibt, soll die Zeit nicht verlieren, bloß weil der Block
+  // zu Ende ist. Früher begann hier die Pause.
+  useEffect(() => {
+    if (!over) {
+      rang.current = false
+      return
+    }
+    if (rang.current) return
+    rang.current = true
+    beep()
+  }, [over])
 
   const start = useCallback(
-    (subjectId: string, pomodoro: boolean) => {
-      announced.current = ''
-      write(startSnapshot(subjectId, pomodoro, Date.now()))
+    (subjectId: string) => {
+      rang.current = false
+      write(startSnapshot(subjectId, Date.now()))
     },
     [write],
   )
@@ -92,28 +88,22 @@ export function useTimer(
     if (snapshot) write(resumeSnapshot(snapshot, Date.now()))
   }, [snapshot, write])
 
-  const skipPhase = useCallback(() => {
-    if (!snapshot) return
-    announced.current = ''
-    write(skipSnapshot(snapshot, config, Date.now()))
-  }, [snapshot, config, write])
-
   const reset = useCallback(() => {
-    announced.current = ''
+    rang.current = false
     write(null)
   }, [write])
 
   return {
     snapshot,
-    /** Verstrichene Arbeitszeit in Sekunden. */
+    /** Gezählte Lernzeit in Sekunden. */
     workSeconds: Math.floor(countedMs / 1000),
-    /** Zeit in der laufenden Phase, in Sekunden. */
-    phaseSeconds: Math.floor(liveMs / 1000),
-    phaseTargetSeconds: snapshot ? Math.floor(phaseTargetMs(snapshot.phase, config) / 1000) : 0,
+    /** Länge des Fokusblocks in Sekunden. */
+    targetSeconds: Math.floor(targetMs / 1000),
+    /** Ob der Block voll ist und die Uhr in die Überzeit läuft. */
+    over,
     start,
     pause,
     resume,
-    skipPhase,
     reset,
   }
 }
