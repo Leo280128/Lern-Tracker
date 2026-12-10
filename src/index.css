@@ -2062,11 +2062,61 @@ textarea {
 
 @media (hover: hover) and (pointer: fine) {
   .card:hover {
-    transform: translateY(-3px);
     border-color: var(--border-strong);
     box-shadow:
       inset 0 1px 0 var(--edge),
       var(--shadow-lift);
+  }
+}
+
+/* ----- Der Zeiger zieht ----------------------------------------------
+   Die Trackpad-Geste an Apples App-Symbolen: das Element unter dem
+   Zeiger wächst und kippt in die Richtung, in die der Zeiger wandert.
+   --mx/--my setzt pointerMagnet.ts — null in der Mitte, ±1 am Rand.
+   Wie weit das trägt, steht beim Element selbst: eine große Karte darf
+   sich kaum rühren, sonst wird die Seite seekrank; ein kleiner Knopf
+   darf deutlich anspringen. --rise ist das Anheben von vorher, das jetzt
+   hier mitläuft, weil ein Element nur ein transform haben kann. */
+.card {
+  --pull: 4px;
+  --tilt: 1.1deg;
+  --swell: 1.006;
+  --rise: -3px;
+}
+
+.btn,
+.chip,
+.nav__item,
+.rail__btn,
+.side__item,
+.segmented__btn {
+  --pull: 2.5px;
+  --tilt: 5deg;
+  --swell: 1.055;
+}
+
+.skyline__day,
+.goalweek__day {
+  --pull: 2px;
+  --tilt: 6deg;
+  --swell: 1.07;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .is-pointed {
+    /* Hinlaufen schnell, damit es am Zeiger klebt. Zurück federt es in
+       der längeren Dauer der Grundregel, weil die Klasse dann weg ist. */
+    transition-duration: var(--t-press);
+    transform:
+      perspective(560px)
+      translate3d(
+        calc(var(--mx, 0) * var(--pull, 3px)),
+        calc(var(--my, 0) * var(--pull, 3px) + var(--rise, 0px)),
+        0
+      )
+      rotateY(calc(var(--mx, 0) * var(--tilt, 3deg)))
+      rotateX(calc(var(--my, 0) * var(--tilt, 3deg) * -1))
+      scale(var(--swell, 1.04));
   }
 }
 
@@ -2228,7 +2278,7 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 
-  .card:hover {
+  .is-pointed {
     transform: none;
   }
 }

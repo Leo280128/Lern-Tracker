@@ -10,6 +10,7 @@ import { Log } from './views/Log'
 import { Stats } from './views/Stats'
 import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
+import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak } from './lib/stats'
 import { todayKey } from './lib/date'
 import type { Session } from './data/types'
@@ -111,6 +112,8 @@ export function App() {
   useTheme(store.settings.theme)
 
   useEffect(() => startSync(), [])
+
+  useEffect(() => startPointerMagnet(), [])
 
   // Dauerhaften Speicher anfragen, damit iOS die Daten nicht wegräumt.
   useEffect(() => {
