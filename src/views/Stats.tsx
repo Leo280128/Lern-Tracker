@@ -205,7 +205,7 @@ export function Stats() {
         name: `Sonstige (${tail.length})`,
         minutes: sumMinutes(tail),
         color: OTHER_COLOR,
-        inkOnFill: 'light' as const,
+        inkOnFill: '#ffffff',
       })
     }
     return list

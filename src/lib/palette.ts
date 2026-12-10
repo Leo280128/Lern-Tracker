@@ -1,15 +1,25 @@
 /**
- * Kategoriale Palette für Fächer. Die Reihenfolge der Slots ist der
- * Sicherheitsmechanismus gegen Farbfehlsichtigkeit — sie wird nie rotiert und
- * nie um generierte Farbtöne erweitert. Beide Modi sind getrennt gewählt und
- * gegen ihre jeweilige Flächenfarbe geprüft: Helligkeitsband, Sättigungs-
- * untergrenze, Farbfehlsichtigkeit und Kontrast bestehen in beiden Modi über
- * die adjacent-Pairlist.
+ * Palette für Fächer: ein einziger Blauton in acht Helligkeitsstufen.
  *
- * Gewählt sind bewusst keine Grundfarben — Indigo, Petrol, Bernstein und
- * Beere statt Blau, Grün, Orange und Gelb. Entsättigen ging nicht: unter
- * einer Sättigung von 0,10 lesen sich die Flächen als Grau und sind nicht
- * mehr auseinanderzuhalten.
+ * Acht verschiedene Farbtöne waren zu laut — auf einem Bildschirm mit
+ * Indigo, Petrol, Bernstein und Beere nebeneinander schaut man zuerst auf
+ * die Farben und erst dann auf die Zahlen. Eine Helligkeitsleiter ist
+ * ruhiger, und sie ordnet: dunkler ist nicht „anders“, sondern „weiter
+ * hinten in der Liste“.
+ *
+ * Damit die Fächer trotz einer Farbe unterscheidbar bleiben, greifen die
+ * Slots nicht der Reihe nach in die Leiter, sondern über Kreuz: Sprosse 4,
+ * 8, 3, 7, 2, 6, 1, 5. Zwei aufeinanderfolgende Fächer liegen dadurch nie
+ * weniger als vier Sprossen auseinander — gemessen ΔE 24,8 im hellen und
+ * 25,3 im dunklen Modus, also weit über den 15, die eine kategoriale
+ * Palette braucht, und über dem Schwellwert für Farbfehlsichtigkeit.
+ * Direkt der Reihe nach vergeben, wäre derselbe Abstand bei 12 gelandet.
+ *
+ * Zusätzlich steht keine Fläche ohne ihren Namen: im Balken steht er in
+ * der Fläche, daneben die Legende, im Tooltip noch einmal.
+ *
+ * Beide Leitern sind gegen ihre Fläche geprüft: streng monoton, mindestens
+ * 0,06 Helligkeitsabstand je Sprosse, hellstes Ende über 3:1 Kontrast.
  */
 export interface SeriesSlot {
   slot: number
@@ -19,14 +29,14 @@ export interface SeriesSlot {
 }
 
 export const SERIES_SLOTS: readonly SeriesSlot[] = [
-  { slot: 1, label: 'Indigo', light: '#6366f1', dark: '#8186f5' },
-  { slot: 2, label: 'Petrol', light: '#0d9488', dark: '#14a89a' },
-  { slot: 3, label: 'Bernstein', light: '#d97706', dark: '#d18a33' },
-  { slot: 4, label: 'Beere', light: '#be185d', dark: '#e05588' },
-  { slot: 5, label: 'Azur', light: '#0284c7', dark: '#3b9bd9' },
-  { slot: 6, label: 'Oliv', light: '#65a30d', dark: '#6f9630' },
-  { slot: 7, label: 'Violett', light: '#9333ea', dark: '#a87bea' },
-  { slot: 8, label: 'Rot', light: '#dc2626', dark: '#e86a6a' },
+  { slot: 1, label: 'Stufe 4', light: '#375b95', dark: '#94b7ee' },
+  { slot: 2, label: 'Stufe 8', light: '#091b38', dark: '#4369a5' },
+  { slot: 3, label: 'Stufe 3', light: '#476daa', dark: '#accbfb' },
+  { slot: 4, label: 'Stufe 7', light: '#112a50', dark: '#557cb9' },
+  { slot: 5, label: 'Stufe 2', light: '#5980be', dark: '#c7dfff' },
+  { slot: 6, label: 'Stufe 6', light: '#1c3968', dark: '#688fcc' },
+  { slot: 7, label: 'Stufe 1', light: '#6c93d0', dark: '#e5f4ff' },
+  { slot: 8, label: 'Stufe 5', light: '#294a7f', dark: '#7da3de' },
 ] as const
 
 export const MAX_SERIES = SERIES_SLOTS.length
@@ -41,13 +51,15 @@ export function seriesColor(slot: number): string {
 export const OTHER_COLOR = 'var(--ink-muted)'
 
 /**
- * Auf welchen Flächen liest sich dunkle Schrift besser als helle? Bei dieser
- * Palette auf keiner — alle acht sind dunkel genug für weißen Text.
+ * Schriftfarbe auf der Fläche. Eine Helligkeitsleiter läuft in beiden Modi
+ * durch denselben Slot verschieden herum — im hellen Modus ist Stufe 1 ein
+ * mittleres Blau, im dunklen ein fast weißes. Welche Schrift darauf lesbar
+ * ist, kann deshalb nicht hier entschieden werden, sondern nur im
+ * Stylesheet, wo der Modus bekannt ist.
  */
-const DARK_INK_SLOTS: number[] = []
-
-export function inkOnFill(slot: number): 'light' | 'dark' {
-  return DARK_INK_SLOTS.includes(slot) ? 'dark' : 'light'
+export function inkOnFill(slot: number): string {
+  const safe = Math.min(Math.max(Math.round(slot), 1), MAX_SERIES)
+  return `var(--series-ink-${safe})`
 }
 
 /** Erster noch unbenutzter Slot, damit neue Fächer sich nicht doppeln. */

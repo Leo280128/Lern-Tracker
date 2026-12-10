@@ -7,8 +7,9 @@ export interface Segment {
   name: string
   minutes: number
   color: string
-  /** Schriftfarbe auf der Fläche — hell oder dunkel je nach Helligkeit. */
-  inkOnFill?: 'light' | 'dark'
+  /** Schriftfarbe auf der Fläche — als CSS-Wert, weil erst das Stylesheet
+   *  weiß, ob gerade der helle oder der dunkle Modus läuft. */
+  inkOnFill?: string
 }
 
 interface Props {
@@ -92,7 +93,7 @@ export function SegmentedBar({ segments, total }: Props) {
                   y={HEIGHT / 2 + 3.5}
                   className="num"
                   style={{
-                    fill: segment.inkOnFill === 'dark' ? '#0b0b0b' : '#ffffff',
+                    fill: segment.inkOnFill ?? '#ffffff',
                     fontWeight: 650,
                   }}
                 >

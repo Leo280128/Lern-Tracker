@@ -36,14 +36,24 @@
   --specular: transparent;
   --blur: none;
 
-  --series-1: #6366f1;
-  --series-2: #0d9488;
-  --series-3: #d97706;
-  --series-4: #be185d;
-  --series-5: #0284c7;
-  --series-6: #65a30d;
-  --series-7: #9333ea;
-  --series-8: #dc2626;
+  --series-1: #375b95;
+  --series-2: #091b38;
+  --series-3: #476daa;
+  --series-4: #112a50;
+  --series-5: #5980be;
+  --series-6: #1c3968;
+  --series-7: #6c93d0;
+  --series-8: #294a7f;
+
+  /* Schrift auf der Fläche — hier, weil nur hier der Modus bekannt ist. */
+  --series-ink-1: #ffffff;
+  --series-ink-2: #ffffff;
+  --series-ink-3: #ffffff;
+  --series-ink-4: #ffffff;
+  --series-ink-5: #0b0b0b;
+  --series-ink-6: #ffffff;
+  --series-ink-7: #0b0b0b;
+  --series-ink-8: #ffffff;
 
   --heat-0: rgba(16, 24, 40, 0.06);
   --heat-1: #b6d5f8;
@@ -53,19 +63,24 @@
   --heat-5: #1b64be;
   --heat-6: #0e3d7e;
 
-  --good: #0aac23;
+  /* Gedeckt statt Signalgrün: es markiert ein erreichtes Ziel, es warnt
+     nicht vor einem Brand. */
+  --good: #2e7a4a;
   --warning: #fbb315;
   --serious: #f18a59;
   --critical: #dc3c3d;
-  --delta-up: #006c10;
+  --delta-up: #2a6a42;
+  --delta-down: #9c4a46;
 
   --accent: #2b7fff;
   --accent-2: #5b9dff;
   --accent-ink: #11427f;
   --accent-wash: rgba(43, 127, 255, 0.12);
   --accent-ring: rgba(43, 127, 255, 0.34);
-  --timer-from: #e8641f;
-  --timer-to: #f3a062;
+  /* Der Timer-Ring trug als Einziger Orange. Jetzt derselbe Akzent wie
+     überall — zwei Ringe nebeneinander in zwei Farben waren einer zu viel. */
+  --timer-from: var(--accent);
+  --timer-to: var(--accent-2);
 
   --radius-xl: 26px;
   --radius-lg: 20px;
@@ -106,14 +121,24 @@
     --edge: transparent;
     --specular: transparent;
 
-    --series-1: #8186f5;
-    --series-2: #14a89a;
-    --series-3: #d18a33;
-    --series-4: #e05588;
-    --series-5: #3b9bd9;
-    --series-6: #6f9630;
-    --series-7: #a87bea;
-    --series-8: #e86a6a;
+    --series-1: #94b7ee;
+    --series-2: #4369a5;
+    --series-3: #accbfb;
+    --series-4: #557cb9;
+    --series-5: #c7dfff;
+    --series-6: #688fcc;
+    --series-7: #e5f4ff;
+    --series-8: #7da3de;
+
+    /* Schrift auf der Fläche — hier, weil nur hier der Modus bekannt ist. */
+    --series-ink-1: #0b0b0b;
+    --series-ink-2: #ffffff;
+    --series-ink-3: #0b0b0b;
+    --series-ink-4: #0b0b0b;
+    --series-ink-5: #0b0b0b;
+    --series-ink-6: #0b0b0b;
+    --series-ink-7: #0b0b0b;
+    --series-ink-8: #0b0b0b;
 
     --heat-0: rgba(255, 255, 255, 0.05);
     --heat-1: #1757ac;
@@ -123,15 +148,17 @@
     --heat-5: #519ced;
     --heat-6: #84b9f3;
 
-    --delta-up: #53c556;
+    --good: #5aa87c;
+    --delta-up: #7fbd98;
+    --delta-down: #d99a95;
 
     --accent: #4a9bff;
     --accent-2: #7fbcff;
     --accent-ink: #dbe9ff;
     --accent-wash: rgba(74, 155, 255, 0.14);
     --accent-ring: rgba(74, 155, 255, 0.38);
-    --timer-from: #ff8a4c;
-    --timer-to: #ffc49a;
+    --timer-from: var(--accent);
+    --timer-to: var(--accent-2);
 
     --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
     --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
@@ -164,14 +191,24 @@
   --edge: transparent;
   --specular: transparent;
 
-  --series-1: #8186f5;
-  --series-2: #14a89a;
-  --series-3: #d18a33;
-  --series-4: #e05588;
-  --series-5: #3b9bd9;
-  --series-6: #6f9630;
-  --series-7: #a87bea;
-  --series-8: #e86a6a;
+  --series-1: #94b7ee;
+  --series-2: #4369a5;
+  --series-3: #accbfb;
+  --series-4: #557cb9;
+  --series-5: #c7dfff;
+  --series-6: #688fcc;
+  --series-7: #e5f4ff;
+  --series-8: #7da3de;
+
+  /* Schrift auf der Fläche — hier, weil nur hier der Modus bekannt ist. */
+  --series-ink-1: #0b0b0b;
+  --series-ink-2: #ffffff;
+  --series-ink-3: #0b0b0b;
+  --series-ink-4: #0b0b0b;
+  --series-ink-5: #0b0b0b;
+  --series-ink-6: #0b0b0b;
+  --series-ink-7: #0b0b0b;
+  --series-ink-8: #0b0b0b;
 
   --heat-0: rgba(255, 255, 255, 0.05);
   --heat-1: #1757ac;
@@ -181,15 +218,17 @@
   --heat-5: #519ced;
   --heat-6: #84b9f3;
 
-  --delta-up: #53c556;
+  --good: #5aa87c;
+  --delta-up: #7fbd98;
+  --delta-down: #d99a95;
 
   --accent: #4a9bff;
   --accent-2: #7fbcff;
   --accent-ink: #dbe9ff;
   --accent-wash: rgba(74, 155, 255, 0.14);
   --accent-ring: rgba(74, 155, 255, 0.38);
-  --timer-from: #ff8a4c;
-  --timer-to: #ffc49a;
+  --timer-from: var(--accent);
+  --timer-to: var(--accent-2);
 
   --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
   --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
@@ -352,10 +391,12 @@ textarea {
   height: 360px;
   z-index: 0;
   pointer-events: none;
+  /* Ein Hauch Akzent, sonst nichts. Vorher lagen hier drei Farben
+     übereinander — Indigo, Türkis und Rosa —, und damit saß über dem
+     Seitentitel ein Regenbogen, den niemand bestellt hatte. */
   background:
-    radial-gradient(54% 100% at 10% 0%, rgba(99, 102, 241, 0.14), transparent 72%),
-    radial-gradient(46% 92% at 50% 0%, rgba(56, 189, 248, 0.11), transparent 72%),
-    radial-gradient(54% 100% at 92% 0%, rgba(244, 114, 182, 0.13), transparent 74%);
+    radial-gradient(58% 100% at 10% 0%, rgba(43, 127, 255, 0.10), transparent 72%),
+    radial-gradient(52% 96% at 88% 0%, rgba(43, 127, 255, 0.07), transparent 74%);
 }
 
 .app__main > * {
@@ -1114,12 +1155,14 @@ textarea {
 
 .delta--up {
   color: var(--delta-up);
-  background: rgba(10, 172, 35, 0.12);
+  background: color-mix(in srgb, var(--delta-up) 11%, transparent);
 }
 
+/* Eine schwächere Woche ist keine Katastrophe: gedecktes Rot, nicht das
+   Alarmrot, das dem Löschen vorbehalten bleibt. */
 .delta--down {
-  color: var(--critical);
-  background: rgba(220, 60, 61, 0.12);
+  color: var(--delta-down);
+  background: color-mix(in srgb, var(--delta-down) 11%, transparent);
 }
 
 /* ===== Tabellen und Listen ========================================= */
@@ -1287,45 +1330,64 @@ textarea {
   font-weight: 600;
 }
 
-/* Serien-Flamme. Die Kontur flackert über SMIL im SVG, hier liegen nur die
-   Funken und die Zahl. */
+/* Serien-Flamme: eine Kontur, eine Zahl, sonst nichts. Das Flackern der
+   Silhouette läuft über SMIL im SVG, das Zeichnen beim Laden hier. */
 .flame {
   flex: none;
   overflow: visible;
 }
 
-.flame__count {
-  font-size: 30px;
-  font-weight: 700;
+.flame__line {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
 }
 
-.flame__sparks circle {
-  fill: #FF9A00;
-  animation: spark 3.3s ease-out infinite;
-  opacity: 0;
+.flame--alive .flame__line {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  animation:
+    flame-draw 1s var(--ease-out) both,
+    flame-glow 5.6s ease-in-out 1s infinite;
 }
 
-@keyframes spark {
-  0% {
-    opacity: 0;
-    transform: translateY(0) scale(1);
+/* Die Kontur zieht sich einmal von unten nach oben nach. */
+@keyframes flame-draw {
+  from {
+    stroke-dashoffset: 1;
   }
-  12% {
-    opacity: 0.9;
+  to {
+    stroke-dashoffset: 0;
   }
+}
+
+/* Und atmet danach kaum merklich weiter — andere Periode als das
+   Silhouettenflackern, damit sich nichts sichtbar wiederholt. */
+@keyframes flame-glow {
+  0%,
   100% {
-    opacity: 0;
-    transform: translateY(-70px) scale(0.3);
+    opacity: 1;
   }
+  50% {
+    opacity: 0.74;
+  }
+}
+
+.flame__count {
+  font-size: 27px;
+  font-weight: 700;
+  fill: var(--ink-muted);
+}
+
+.flame--alive .flame__count {
+  fill: var(--ink);
 }
 
 /* Wer auf Bewegung verzichten will, bekommt eine ruhige Flamme — kein
    Dauerflackern am Bildschirmrand. */
 @media (prefers-reduced-motion: reduce) {
-  .flame__sparks {
-    display: none;
-  }
-
   .flame animate {
     display: none;
   }
