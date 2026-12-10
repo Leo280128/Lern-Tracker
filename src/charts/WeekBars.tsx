@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { stagger } from '../lib/motion'
 import { useId } from 'react'
 import { formatMinutes } from '../lib/format'
 import { weekdayShort } from '../lib/date'
@@ -86,6 +88,8 @@ export function WeekBars({ points, goals, today }: Props) {
               />
               {barH > 0 ? (
                 <rect
+                  className="chart__rise"
+                  style={{ animationDelay: stagger(index, points.length) } as CSSProperties}
                   x={x}
                   y={TOP + HEIGHT - barH}
                   width={BAR_W}

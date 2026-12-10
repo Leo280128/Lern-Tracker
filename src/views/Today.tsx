@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
+import { CountUp } from '../components/CountUp'
 import { StreakFlame } from '../charts/StreakFlame'
 import { SegmentedBar } from '../charts/SegmentedBar'
 import { TrendBars } from '../charts/TrendBars'
@@ -14,6 +16,33 @@ import { formatDelta, formatMinutes } from '../lib/format'
 import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
 import { dailySeries, goalForDate, goalStreak, projection, sumMinutes, weekGoal } from '../lib/stats'
 import type { Session } from '../data/types'
+
+/** Acht Funken, gleichmäßig im Kreis, mit leicht versetztem Start. */
+const SPARKS = Array.from({ length: 8 }, (_, index) => {
+  const angle = (index / 8) * Math.PI * 2
+  return {
+    dx: `${Math.round(Math.cos(angle) * 62)}px`,
+    dy: `${Math.round(Math.sin(angle) * 62)}px`,
+    delay: `${index * 25}ms`,
+  }
+})
+
+function Sparks() {
+  return (
+    <>
+      {SPARKS.map((spark, index) => (
+        <span
+          key={index}
+          className="goalburst__spark"
+          aria-hidden="true"
+          style={
+            { '--dx': spark.dx, '--dy': spark.dy, animationDelay: spark.delay } as CSSProperties
+          }
+        />
+      ))}
+    </>
+  )
+}
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Gute Nacht'
@@ -126,6 +155,20 @@ export function Today() {
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
+  const reached = goal > 0 && view.todayMinutes >= goal
+
+  // Gefeiert wird der Übergang, nicht der Zustand: wer die Seite öffnet und
+  // sein Ziel längst erreicht hat, bekommt keinen Funkenregen ins Gesicht.
+  const [cheer, setCheer] = useState(false)
+  const wasReached = useRef<boolean | null>(null)
+  useEffect(() => {
+    const before = wasReached.current
+    wasReached.current = reached
+    if (before !== false || !reached) return
+    setCheer(true)
+    const timeout = window.setTimeout(() => setCheer(false), 1100)
+    return () => window.clearTimeout(timeout)
+  }, [reached])
   const date = parseKey(today)
   const name = store.settings.display_name.trim()
 
@@ -156,7 +199,9 @@ export function Today() {
 
           <div className="hero" style={{ marginBottom: 10 }}>
             <div>
-              <div className="hero__value">{formatMinutes(sumMinutes(view.trend))}</div>
+              <div className="hero__value">
+                <CountUp value={sumMinutes(view.trend)} format={formatMinutes} />
+              </div>
               <p className="hero__label">
                 {formatMinutes(Math.round(sumMinutes(view.trend) / view.trend.length))} im Schnitt
                 pro Tag
@@ -216,7 +261,9 @@ export function Today() {
           </div>
           <div className="hero">
             <div style={{ minWidth: 0 }}>
-              <div className="hero__value">{formatMinutes(view.todayMinutes)}</div>
+              <div className="hero__value">
+                <CountUp value={view.todayMinutes} format={formatMinutes} />
+              </div>
               <p className="hero__label">
                 {goal <= 0
                   ? 'Kein Tagesziel gesetzt'
@@ -226,7 +273,10 @@ export function Today() {
               </p>
             </div>
             <span className="spacer" />
-            <GoalRing progress={progress} size={96} stroke={9} />
+            <span className={cheer ? 'goalburst goalburst--on' : 'goalburst'}>
+              <GoalRing progress={progress} size={96} stroke={9} />
+              {cheer ? <Sparks /> : null}
+            </span>
           </div>
 
           {/* Die Karte steht neben dem hohen Timer und wird auf dessen Höhe
@@ -262,7 +312,9 @@ export function Today() {
           </div>
 
           <div className="row" style={{ alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-            <div className="hero__value">{formatMinutes(view.weekMinutes)}</div>
+            <div className="hero__value">
+              <CountUp value={view.weekMinutes} format={formatMinutes} />
+            </div>
             {view.prevMinutes > 0 || view.weekMinutes > 0 ? (
               <>
                 <span

@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
+import { stagger } from '../lib/motion'
 import { formatRelativeDay } from '../lib/date'
 import { seriesColor } from '../lib/palette'
 import type { Session, Subject } from '../data/types'
@@ -23,10 +25,19 @@ export function SessionList({
 
   return (
     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-      {sessions.map((session) => {
+      {sessions.map((session, index) => {
         const subject = subjectById.get(session.subject_id)
         return (
-          <li key={session.id} style={{ borderBottom: '1px solid var(--grid)' }}>
+          <li
+            key={session.id}
+            className="row-in"
+            style={
+              {
+                borderBottom: '1px solid var(--grid)',
+                animationDelay: stagger(index, sessions.length, 260),
+              } as CSSProperties
+            }
+          >
             <button
               type="button"
               className="btn btn--ghost"

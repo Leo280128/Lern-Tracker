@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
+import { stagger } from '../lib/motion'
 import { weekdayShort } from '../lib/date'
 import type { ISODate } from '../data/types'
 
@@ -43,7 +45,7 @@ export function WeekStack({ days, selected, today, onSelect }: Props) {
 
   return (
     <div className="skyline" role="group" aria-label="Woche nach Tagen">
-      {days.map((day) => {
+      {days.map((day, index) => {
         // Blöcke von unten stapeln; `offset` ist die schon belegte Höhe.
         let offset = 0
         const blocks = day.segments
@@ -88,12 +90,15 @@ export function WeekStack({ days, selected, today, onSelect }: Props) {
                   key={segment.id}
                   className="skyline__block"
                   aria-hidden="true"
-                  style={{
-                    bottom: `${bottom}%`,
-                    height: `calc(${size}% - ${GAP}px)`,
-                    minHeight: MIN_BLOCK,
-                    background: segment.color,
-                  }}
+                  style={
+                    {
+                      bottom: `${bottom}%`,
+                      height: `calc(${size}% - ${GAP}px)`,
+                      minHeight: MIN_BLOCK,
+                      background: segment.color,
+                      animationDelay: stagger(index, days.length),
+                    } as CSSProperties
+                  }
                 />
               ))}
             </span>

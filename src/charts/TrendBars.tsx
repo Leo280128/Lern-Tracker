@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { stagger } from '../lib/motion'
 import { useId, useMemo } from 'react'
 import { formatDateShort, parseKey, weekdayShort } from '../lib/date'
 import { formatMinutes } from '../lib/format'
@@ -100,6 +102,8 @@ export function TrendBars({ points, goals, today }: Props) {
             <g key={point.date}>
               {barH > 0 ? (
                 <path
+                  className="chart__rise"
+                  style={{ animationDelay: stagger(index, points.length) } as CSSProperties}
                   d={barPath(x, base - barH, barW, barH)}
                   fill={met ? `url(#trend-${id})` : 'var(--accent)'}
                   fillOpacity={met ? 1 : 0.28}

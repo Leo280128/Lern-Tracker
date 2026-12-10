@@ -99,6 +99,7 @@ export function Timer() {
 
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
         <GoalRing
+          className={snapshot?.running ? 'ring--pulse' : undefined}
           progress={snapshot && usePomodoro ? phaseProgress : snapshot ? 1 : 0}
           size={148}
           stroke={9}

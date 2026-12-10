@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { useStore } from './data/store'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
@@ -56,6 +57,40 @@ function useTheme(choice: 'system' | 'light' | 'dark'): void {
   }, [choice])
 }
 
+type Pill = { left: number; top: number; width: number; height: number }
+
+/**
+ * Misst den aktiven Navigationseintrag, damit die Pille dorthin gleiten
+ * kann. Gemessen wird nach dem Layout, aber vor dem Zeichnen — sonst
+ * blitzt sie für ein Bild an der alten Stelle auf.
+ */
+function useNavPill(route: string): [RefObject<HTMLElement>, Pill | null] {
+  const nav = useRef<HTMLElement>(null)
+  const [pill, setPill] = useState<Pill | null>(null)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = nav.current
+      const active = bar?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!bar || !active) {
+        setPill(null)
+        return
+      }
+      setPill({
+        left: active.offsetLeft,
+        top: active.offsetTop,
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+      })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [route])
+
+  return [nav, pill]
+}
+
 function systemPrefersDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true
 }
@@ -72,6 +107,7 @@ export function App() {
   const store = useStore()
   const route = useHashRoute()
   const [sheet, setSheet] = useState<{ session?: Session } | null>(null)
+  const [navRef, pill] = useNavPill(route)
   useTheme(store.settings.theme)
 
   useEffect(() => startSync(), [])
@@ -211,11 +247,29 @@ export function App() {
           <strong>{TITLE[route]}</strong>
         </p>
 
-        <View />
+        {/* Die Route als Schlüssel: React baut den Block bei jedem Wechsel
+            neu auf, und nur deshalb läuft die Einblendung erneut. */}
+        <div className="view" key={route}>
+          <View />
+        </div>
       </main>
 
       {/* --- Unten auf Telefon und iPad --- */}
-      <nav className="nav" aria-label="Hauptnavigation">
+      <nav className="nav" aria-label="Hauptnavigation" ref={navRef}>
+        <span
+          className="nav__pill"
+          aria-hidden="true"
+          style={
+            pill
+              ? {
+                  opacity: 1,
+                  width: pill.width,
+                  height: pill.height,
+                  transform: `translate(${pill.left}px, ${pill.top}px)`,
+                }
+              : { opacity: 0 }
+          }
+        />
         {ROUTES.map((item) => (
           <a
             key={item.id}

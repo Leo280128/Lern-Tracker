@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { stagger } from '../lib/motion'
 import { useEffect, useMemo } from 'react'
 import { formatDateLong } from '../lib/date'
 import { addDays, diffDays, monthShort, parseKey, startOfWeek } from '../lib/date'
@@ -129,7 +131,13 @@ export function Heatmap({ points, onSelect, scaleMax }: Props) {
                   y={y}
                   width={cell}
                   height={cell}
-                  style={{ fill: heatmapColor(level), cursor: onSelect ? 'pointer' : 'default' }}
+                  style={
+                    {
+                      fill: heatmapColor(level),
+                      cursor: onSelect ? 'pointer' : 'default',
+                      animationDelay: stagger(column, model.weeks),
+                    } as CSSProperties
+                  }
                   tabIndex={0}
                   role="button"
                   aria-label={`${formatDateLong(date)}: ${formatMinutes(minutes, 'nichts gelernt')}`}

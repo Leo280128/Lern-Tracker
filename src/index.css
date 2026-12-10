@@ -74,6 +74,7 @@
   --radius-sm: 11px;
 
   --shadow: 0 1px 2px rgba(13, 20, 36, 0.03), 0 20px 44px -30px rgba(13, 20, 36, 0.26);
+  --shadow-lift: 0 2px 6px rgba(13, 20, 36, 0.05), 0 30px 58px -26px rgba(13, 20, 36, 0.34);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 44px;
@@ -136,6 +137,7 @@
     --timer-to: #ffc49a;
 
     --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
+    --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
   }
 }
 
@@ -193,6 +195,7 @@
   --timer-to: #ffc49a;
 
   --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
+  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
 }
 
 /* ===== Grundlagen ================================================== */
@@ -1922,4 +1925,310 @@ textarea {
   font-size: 1.22rem;
   font-weight: 600;
   letter-spacing: -0.025em;
+}
+
+/* =====================================================================
+   Bewegung
+   Eine Stelle für alles, was sich rührt. Zwei Regeln halten das
+   zusammen: bewegt wird nur `transform` und `opacity` — alles andere
+   lässt den Browser das Layout neu rechnen und ruckelt auf dem iPad —,
+   und nichts dauert länger als eine halbe Sekunde. Wer in den
+   Systemeinstellungen weniger Bewegung verlangt, bekommt ganz unten
+   alles abgeschaltet.
+   ===================================================================== */
+:root {
+  /* Weicher Auslauf: schnell los, sanft ankommen. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Mit leichtem Überschwingen — nur für Dinge, die „einrasten“. */
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.52, 1);
+  --t-press: 0.11s;
+  --t-quick: 0.22s;
+  --t-move: 0.34s;
+  --t-grow: 0.55s;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0.001);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+/* Ein Funke fliegt nach außen und verglüht. Richtung und Weite stehen
+   als --dx/--dy am einzelnen Punkt. */
+@keyframes spark-out {
+  from {
+    opacity: 0.95;
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.25);
+  }
+}
+
+/* ----- Seitenwechsel ------------------------------------------------
+   Der Inhalt gleitet herein, statt umzuspringen. Der Schlüssel am
+   Container ist die Route: React baut ihn dadurch neu auf, und nur so
+   läuft die Animation bei jedem Wechsel erneut. */
+.view {
+  animation: rise-in var(--t-move) var(--ease-out) both;
+}
+
+/* ----- Blöcke heben sich unter dem Zeiger --------------------------- */
+.card {
+  transition:
+    transform var(--t-quick) var(--ease-out),
+    box-shadow var(--t-quick) var(--ease-out),
+    border-color var(--t-quick) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-strong);
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      var(--shadow-lift);
+  }
+}
+
+/* ----- Druck --------------------------------------------------------
+   Auf dem iPad gibt es keinen Mauszeiger: ohne diese Rückmeldung weiß
+   man beim Tippen nicht, ob man getroffen hat. */
+.btn,
+.chip,
+.nav__item,
+.rail__btn,
+.side__item,
+.segmented__btn,
+.skyline__day,
+.goalweek__day,
+.heat-scale__box {
+  transition:
+    background var(--t-quick) ease,
+    border-color var(--t-quick) ease,
+    color var(--t-quick) ease,
+    transform var(--t-press) var(--ease-out);
+}
+
+.btn:not(:disabled):active,
+.chip:active,
+.nav__item:active,
+.rail__btn:active,
+.side__item:active,
+.segmented__btn:active,
+.skyline__day:active,
+.goalweek__day:active {
+  transform: scale(0.955);
+}
+
+/* ----- Diagramme wachsen --------------------------------------------
+   Die Säulen fahren von unten hoch, Tag für Tag leicht versetzt. Der
+   Versatz steht als --i am einzelnen Balken. */
+.chart__rise {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: grow-up var(--t-grow) var(--ease-out) both;
+}
+
+.skyline__block,
+.goalweek__fill {
+  transform-origin: bottom;
+  animation: grow-up var(--t-grow) var(--ease-out) both;
+}
+
+/* Der angefahrene Block hellt auf — dieselbe Geste wie bei den Karten,
+   nur eine Ebene tiefer. */
+.skyline__block,
+.goalweek__fill,
+.heatmap__cell {
+  transition: filter var(--t-quick) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .skyline__day:hover .skyline__block,
+  .goalweek__day:hover .goalweek__fill {
+    filter: brightness(1.14) saturate(1.05);
+  }
+  .heatmap__cell:hover {
+    filter: brightness(1.3);
+  }
+}
+
+/* ----- Kalender baut sich auf ---------------------------------------
+   Spalte für Spalte von links; --c ist die Wochennummer im Gitter. */
+.heatmap__cell {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cell-in 0.34s var(--ease-out) both;
+}
+
+/* ----- Ring und Timer ----------------------------------------------- */
+.ring--pulse {
+  animation: breathe 3.4s ease-in-out infinite;
+}
+
+/* ----- Belohnung beim Tagesziel -------------------------------------
+   Einmal, wenn das Ziel fällt — nicht bei jedem Klick danach. */
+.goalburst {
+  position: relative;
+  display: inline-flex;
+}
+
+.goalburst--on .ring {
+  animation: pop 0.62s var(--ease-spring);
+}
+
+.goalburst__spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 999px;
+  background: var(--good);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.goalburst--on .goalburst__spark {
+  animation: spark-out 0.95s var(--ease-out) both;
+}
+
+/* ----- Eingabefenster ------------------------------------------------ */
+.sheet-backdrop {
+  animation: fade-in var(--t-quick) ease both;
+}
+
+.sheet {
+  animation: sheet-up var(--t-move) var(--ease-out) both;
+}
+
+/* ----- Einträge gleiten in die Liste --------------------------------- */
+.row-in {
+  animation: row-in var(--t-quick) var(--ease-out) both;
+}
+
+/* ----- Die Pille unter der Navigation wandert mit --------------------
+   Sie liegt als eigenes Element in der Leiste und wird auf den aktiven
+   Eintrag gemessen; deshalb kann sie gleiten, statt umzuspringen. */
+.nav__pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-ring);
+  transition:
+    transform var(--t-move) var(--ease-spring),
+    width var(--t-move) var(--ease-spring),
+    opacity var(--t-quick) ease;
+}
+
+.nav__item {
+  position: relative;
+  z-index: 1;
+}
+
+/* Die Füllung steckt jetzt in der Pille — der Eintrag selbst trägt nur
+   noch die Farbe. */
+.nav__item[aria-current='page'] {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* ----- Wer es ruhig will, bekommt es ruhig --------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .card:hover {
+    transform: none;
+  }
 }

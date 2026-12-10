@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
+import { CountUp } from '../components/CountUp'
 import { DurationWheel } from '../components/DurationWheel'
 import { formatMinutes, formatClock } from '../lib/format'
+import { stagger } from '../lib/motion'
 import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
 
@@ -125,7 +128,9 @@ export function Settings() {
         <div className="card dash__wide">
           <div className="card__head">
               <span className="card__title">Tagesziele</span>
-            <span className="stat__hint num">{formatMinutes(weekTotal)} pro Woche</span>
+            <span className="stat__hint num">
+              <CountUp value={weekTotal} format={formatMinutes} /> pro Woche
+            </span>
           </div>
           <div className="goalweek">
             {WEEKDAYS.map((name, index) => {
@@ -149,7 +154,12 @@ export function Settings() {
                     {value > 0 && (
                       <span
                         className="goalweek__fill"
-                        style={{ height: `${Math.round((value / peak) * 100)}%` }}
+                        style={
+                          {
+                            height: `${Math.round((value / peak) * 100)}%`,
+                            animationDelay: stagger(index, WEEKDAYS.length),
+                          } as CSSProperties
+                        }
                       />
                     )}
                   </span>

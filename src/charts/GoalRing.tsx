@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 interface Props {
   /** Erreichter Anteil, 0–1 (Werte über 1 werden geklemmt). */
@@ -12,6 +12,8 @@ interface Props {
   /** Text in der Mitte. Ohne Angabe steht dort der Prozentwert. */
   centerText?: string
   centerSub?: string
+  /** Zusatzklasse am SVG — etwa `ring--pulse` für den laufenden Timer. */
+  className?: string
 }
 
 export function GoalRing({
@@ -23,16 +25,26 @@ export function GoalRing({
   to = 'var(--accent-2)',
   centerText,
   centerSub,
+  className,
 }: Props) {
   const id = useId().replace(/:/g, '')
   const clamped = Math.max(0, Math.min(progress, 1))
+
+  // Der Ring startet leer und zeichnet sich erst nach dem ersten Bild auf
+  // seinen Wert. Ohne das eine Bild Verzögerung gäbe es nichts zu sehen:
+  // der Übergang bräuchte einen Anfangswert, den es noch nie gab.
+  const [drawn, setDrawn] = useState(0)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setDrawn(clamped))
+    return () => cancelAnimationFrame(frame)
+  }, [clamped])
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const done = clamped >= 1
 
   return (
     <svg
-      className="ring"
+      className={className ? `ring ${className}` : 'ring'}
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
@@ -63,7 +75,7 @@ export function GoalRing({
         stroke={`url(#ring-${id})`}
         strokeWidth={stroke}
         strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - clamped)}
+        strokeDashoffset={circumference * (1 - drawn)}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
       <text
