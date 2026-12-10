@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   addMonths,
+  clockAt,
+  clockSpan,
+  clockValue,
   diffDays,
   endOfMonth,
   endOfWeek,
@@ -9,6 +12,8 @@ import {
   isValidKey,
   isoWeek,
   rangeKeys,
+  stampFrom,
+  stampPlus,
   startOfMonth,
   startOfWeek,
   weekdayIndex,
@@ -89,5 +94,32 @@ describe('formatRelativeDay', () => {
     expect(formatRelativeDay('2026-12-06', '2026-12-07')).toBe('Gestern')
     expect(formatRelativeDay('2026-12-08', '2026-12-07')).toBe('Morgen')
     expect(formatRelativeDay('2026-12-01', '2026-12-07')).toBe('1. Dez')
+  })
+})
+
+describe('Uhrzeiten', () => {
+  it('liest die Ortszeit aus einem Zeitstempel', () => {
+    const stamp = stampFrom('2026-12-10', '14:05')
+    expect(stamp).not.toBeNull()
+    expect(clockAt(stamp)).toBe('14:05')
+    expect(clockValue(stamp)).toBe('14:05')
+  })
+
+  it('schweigt, wo nichts festgehalten wurde', () => {
+    expect(clockAt(null)).toBeNull()
+    expect(clockAt('kein Datum')).toBeNull()
+    expect(clockValue(undefined)).toBe('')
+    expect(stampFrom('2026-12-10', '25 Uhr')).toBeNull()
+  })
+
+  it('rechnet das Ende aus Beginn und Dauer', () => {
+    const start = stampFrom('2026-12-10', '14:05') as string
+    expect(clockSpan(start, stampPlus(start, 90))).toBe('14:05 – 15:35')
+  })
+
+  it('zeigt den Beginn allein, wenn das Ende fehlt', () => {
+    const start = stampFrom('2026-12-10', '09:00') as string
+    expect(clockSpan(start, null)).toBe('09:00')
+    expect(clockSpan(null, null)).toBeNull()
   })
 })

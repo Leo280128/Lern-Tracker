@@ -66,6 +66,20 @@ export function GoalRing({
         fill="none"
         strokeWidth={stroke}
       />
+      {/* Liegt hinter dem Bogen und ist dieselbe Geometrie — nur
+          weichgezeichnet. Sichtbar wird sie erst über `ring--pulse`. */}
+      <circle
+        className="ring__glow"
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke={`url(#ring-${id})`}
+        strokeWidth={stroke}
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - drawn)}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
       <circle
         className="ring__fill"
         cx={size / 2}

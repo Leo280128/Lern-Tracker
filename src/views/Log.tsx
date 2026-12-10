@@ -118,9 +118,8 @@ export function Log() {
           <h1>Eintragen</h1>
           <p className="page-head__sub">Zeiten nachtragen und korrigieren</p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={() => setSheet({})}>
-          + Eintrag
-        </button>
+        {/* Kein zweiter „+ Eintrag“: derselbe Knopf steht schon in der
+            Suchzeile darüber, und zwei übereinander sind einer zu viel. */}
       </div>
 
       <div className="card">

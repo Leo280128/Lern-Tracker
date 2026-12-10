@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
 import { stagger } from '../lib/motion'
-import { formatRelativeDay } from '../lib/date'
+import { clockSpan, formatRelativeDay } from '../lib/date'
 import { seriesColor } from '../lib/palette'
 import type { Session, Subject } from '../data/types'
 
@@ -27,6 +27,7 @@ export function SessionList({
     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {sessions.map((session, index) => {
         const subject = subjectById.get(session.subject_id)
+        const span = clockSpan(session.started_at, session.ended_at)
         return (
           <li
             key={session.id}
@@ -69,6 +70,7 @@ export function SessionList({
                 ) : null}
                 <span className="stat__hint" style={{ display: 'block' }}>
                   {showDate ? `${formatRelativeDay(session.date)} · ` : ''}
+                  {span ? `${span} · ` : ''}
                   {session.focus != null ? `Fokus ${session.focus}/5` : 'ohne Bewertung'}
                   {session.source === 'timer' ? ' · Timer' : ''}
                   {session.note ? ` · ${session.note}` : ''}

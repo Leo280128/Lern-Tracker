@@ -131,3 +131,47 @@ export function formatRelativeDay(key: ISODate, today: ISODate = todayKey()): st
   if (delta === 1) return 'Morgen'
   return formatDateShort(key)
 }
+
+/**
+ * Uhrzeit aus einem gespeicherten Zeitstempel, in Ortszeit: „14:05“.
+ *
+ * Gespeichert wird in UTC, damit iPad und iMac denselben Punkt meinen;
+ * angezeigt wird, was die Uhr an der Wand sagte.
+ */
+export function clockAt(stamp: string | null | undefined): string | null {
+  if (!stamp) return null
+  const date = new Date(stamp)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** „14:05 – 15:35“, oder null, wenn eine der beiden Zeiten fehlt. */
+export function clockSpan(from: string | null | undefined, to: string | null | undefined): string | null {
+  const start = clockAt(from)
+  const end = clockAt(to)
+  return start && end ? `${start} – ${end}` : start
+}
+
+/**
+ * Datum und Uhrzeit zu einem Zeitstempel zusammensetzen. Die Eingabe ist
+ * Ortszeit — der Nutzer tippt, was auf seiner Uhr stand.
+ */
+export function stampFrom(key: ISODate, clock: string): string | null {
+  if (!/^\d{2}:\d{2}$/.test(clock)) return null
+  const date = new Date(`${key}T${clock}:00`)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
+}
+
+/** Ortszeit-Uhrzeit eines Zeitstempels im Format, das <input type="time"> will. */
+export function clockValue(stamp: string | null | undefined): string {
+  if (!stamp) return ''
+  const date = new Date(stamp)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+/** Zeitstempel um eine Anzahl Minuten weiterschieben. */
+export function stampPlus(stamp: string, minutes: number): string {
+  return new Date(new Date(stamp).getTime() + minutes * 60_000).toISOString()
+}

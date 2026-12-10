@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { formatMinutes } from '../lib/format'
-import { formatDateLong, todayKey } from '../lib/date'
+import { clockSpan, clockValue, formatDateLong, stampFrom, stampPlus, todayKey } from '../lib/date'
 import { seriesColor } from '../lib/palette'
 import type { Session } from '../data/types'
 import { DurationWheel } from './DurationWheel'
@@ -30,15 +30,35 @@ export function SessionSheet({ session, initial, onClose }: Props) {
   const [topic, setTopic] = useState(session?.topic ?? '')
   const [note, setNote] = useState(session?.note ?? '')
   const [focus, setFocus] = useState<number | null>(session?.focus ?? null)
+  // Die Startzeit als „HH:MM“, wie sie im Feld steht. Leer heißt: nicht
+  // festgehalten — das Ende rechnet sich aus Start plus Dauer.
+  const [start, setStart] = useState(clockValue(session?.started_at ?? initial?.started_at))
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  // Was in der Liste stehen wird, schon während des Tippens.
+  const startStamp = start ? stampFrom(date, start) : null
+  const span = startStamp ? clockSpan(startStamp, stampPlus(startStamp, minutes)) : null
 
   const save = async () => {
     if (!subjectId) {
       setError('Bitte zuerst ein Fach anlegen.')
       return
     }
-    const payload = { subject_id: subjectId, date, minutes, topic, note, focus }
+    const started_at = start ? stampFrom(date, start) : null
+    const payload = {
+      subject_id: subjectId,
+      date,
+      minutes,
+      topic,
+      note,
+      focus,
+      started_at,
+      // Das Ende wird nicht getippt, sondern gerechnet: wer die Dauer
+      // später korrigiert, müsste sonst zwei Felder nachziehen.
+      ended_at: started_at ? stampPlus(started_at, minutes) : null,
+      source: session?.source ?? initial?.source,
+    }
     if (session) await store.updateSession(session.id, payload)
     else await store.addSession(payload)
     onClose()
@@ -89,6 +109,22 @@ export function SessionSheet({ session, initial, onClose }: Props) {
             onChange={(event) => setDate(event.target.value)}
           />
           <span className="stat__hint">{formatDateLong(date)}</span>
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor="session-start">
+            Beginn <span style={{ fontWeight: 400 }}>(optional)</span>
+          </label>
+          <input
+            id="session-start"
+            className="input"
+            type="time"
+            value={start}
+            onChange={(event) => setStart(event.target.value)}
+          />
+          <span className="stat__hint">
+            {span ?? 'Ohne Uhrzeit steht beim Eintrag nur die Dauer.'}
+          </span>
         </div>
 
         <div className="field">

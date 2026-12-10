@@ -71,6 +71,7 @@ export function Settings() {
   // Gedreht wird immer an genau einem Tag. Beim Öffnen ist das der heutige —
   // der Tag, dessen Ziel man am ehesten nachjustieren will.
   const [day, setDay] = useState(todayIndex)
+  const [editing, setEditing] = useState(false)
 
   const writeGoals = (next: number[], message: string) => {
     void store.updateSettings({ daily_goals: next })
@@ -168,19 +169,42 @@ export function Settings() {
               )
             })}
           </div>
+          {/* Das Drehrad stand hier immer offen und machte die Karte doppelt
+              so hoch, obwohl man Ziele selten ändert. Jetzt zeigt die Karte
+              die Woche, und das Rad kommt auf Knopfdruck. */}
           <div className="goalweek__editor">
             <div className="goalweek__pick">
-              <span className="goalweek__picked">{WEEKDAYS[day]}</span>
-              <button type="button" className="btn btn--sm" onClick={applyToAll}>
-                Für alle Tage
+              <span className="goalweek__picked">
+                {WEEKDAYS[day]}
+                <span className="goalweek__picked-value num">
+                  {formatMinutes(goals[day] ?? 0, 'frei')}
+                </span>
+              </span>
+              <span className="spacer" />
+              {editing ? (
+                <button type="button" className="btn btn--sm" onClick={applyToAll}>
+                  Für alle Tage
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={editing ? 'btn btn--sm btn--primary' : 'btn btn--sm'}
+                aria-expanded={editing}
+                onClick={() => setEditing((on) => !on)}
+              >
+                {editing ? 'Fertig' : 'Ziel ändern'}
               </button>
             </div>
-            <DurationWheel
-              minutes={goals[day] ?? 0}
-              onChange={(value) => setGoal(day, value)}
-              min={0}
-              maxHours={12}
-            />
+            {editing ? (
+              <div className="goalweek__wheel">
+                <DurationWheel
+                  minutes={goals[day] ?? 0}
+                  onChange={(value) => setGoal(day, value)}
+                  min={0}
+                  maxHours={12}
+                />
+              </div>
+            ) : null}
           </div>
         </div>
 
