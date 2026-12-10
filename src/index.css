@@ -76,6 +76,12 @@
   --accent-2: #5b9dff;
   --accent-ink: #11427f;
   --accent-wash: rgba(43, 127, 255, 0.12);
+  /* Die Marke der aktiven Seite in der Seitenleiste: eine gefüllte
+     Pille, die zum neuen Punkt gleitet. Hell fast schwarz, dunkel fast
+     weiß — in beiden Fällen die Umkehr der Leiste, damit sie sich aus
+     ihr heraushebt statt sich einzufügen. */
+  --pill: #1d1d1f;
+  --pill-ink: #ffffff;
   --accent-ring: rgba(43, 127, 255, 0.34);
   /* Der Ring bleibt im Akzent — zwei Ringe nebeneinander in zwei Farben
      waren einer zu viel. Dass er läuft, sagt jetzt der Schein, nicht die
@@ -158,6 +164,8 @@
     --accent-2: #7fbcff;
     --accent-ink: #dbe9ff;
     --accent-wash: rgba(74, 155, 255, 0.14);
+    --pill: #eef2f8;
+    --pill-ink: #11161f;
     --accent-ring: rgba(74, 155, 255, 0.38);
     --timer-from: var(--accent);
     --timer-to: var(--accent-2);
@@ -229,6 +237,8 @@
   --accent-2: #7fbcff;
   --accent-ink: #dbe9ff;
   --accent-wash: rgba(74, 155, 255, 0.14);
+  --pill: #eef2f8;
+  --pill-ink: #11161f;
   --accent-ring: rgba(74, 155, 255, 0.38);
   --timer-from: var(--accent);
   --timer-to: var(--accent-2);
@@ -696,8 +706,15 @@ textarea {
 }
 
 .side__nav {
+  position: relative;
   display: grid;
   gap: 2px;
+}
+
+/* Über die Pille, nicht darunter. */
+.side__nav > .side__item {
+  position: relative;
+  z-index: 1;
 }
 
 /* Der Fuß sitzt unten, egal wie kurz die Navigation darüber ist. */
@@ -737,13 +754,38 @@ textarea {
   cursor: pointer;
 }
 
-/* Aktiv ist eine weiße Karte, wie in der Vorlage — keine Farbfläche. */
+/* Aktiv ist eine dunkle Pille. Die Fläche selbst liegt als eigenes
+   Element darunter (.side__pill) und gleitet beim Seitenwechsel von der
+   alten Stelle zur neuen — ein Hintergrund je Punkt könnte das nicht,
+   er kann nur ein- und ausblenden. */
 .side__item[aria-current='page'] {
-  color: var(--ink);
+  color: var(--pill-ink);
   font-weight: 600;
-  background: var(--surface);
-  border-color: var(--border);
+}
+
+.side__item[aria-current='page']:hover {
+  color: var(--pill-ink);
+  background: transparent;
+}
+
+.side__pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 13px;
+  background: var(--pill);
   box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+/* Beim ersten Bild sitzt sie schon richtig; sonst käme sie beim Laden
+   von ganz oben hereingefahren. Das Gleiten schaltet erst ein Bild
+   später ein. */
+.side__pill--moves {
+  transition:
+    transform 0.42s var(--ease-spring, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    height 0.42s var(--ease-out);
 }
 
 /* ===== Karten ====================================================== */

@@ -109,7 +109,19 @@ export function App() {
   const route = useHashRoute()
   const [sheet, setSheet] = useState<{ session?: Session } | null>(null)
   const [navRef, pill] = useNavPill(route)
+  // Die Seitenleiste bekommt ihre eigene Messung: dieselbe Mechanik wie
+  // unten, aber ein anderer Streifen mit anderen Höhen.
+  const [sideNavRef, sidePill] = useNavPill(route)
+  // Gleiten erst ab dem zweiten Bild. Beim Laden soll die Pille schon an
+  // ihrer Stelle liegen, statt von ganz oben hereinzufahren.
+  const [pillMoves, setPillMoves] = useState(false)
   useTheme(store.settings.theme)
+
+  useEffect(() => {
+    if (!sidePill || pillMoves) return
+    const frame = requestAnimationFrame(() => setPillMoves(true))
+    return () => cancelAnimationFrame(frame)
+  }, [sidePill, pillMoves])
 
   useEffect(() => startSync(), [])
 
@@ -178,7 +190,14 @@ export function App() {
         {/* Fünf Einträge brauchen keine Zwischenüberschriften: die Gruppen
             kosteten nur Platz und sagten nichts, was die Namen nicht schon
             sagen. */}
-        <nav className="side__nav" aria-label="Hauptnavigation">
+        <nav className="side__nav" aria-label="Hauptnavigation" ref={sideNavRef}>
+          {sidePill ? (
+            <span
+              className={pillMoves ? 'side__pill side__pill--moves' : 'side__pill'}
+              aria-hidden="true"
+              style={{ transform: `translateY(${sidePill.top}px)`, height: sidePill.height }}
+            />
+          ) : null}
           {ROUTES.map((item) => (
             <a
               key={item.id}
