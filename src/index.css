@@ -1984,12 +1984,41 @@ textarea {
   }
 }
 
-/* ----- Seitenwechsel ------------------------------------------------
-   Der Inhalt gleitet herein, statt umzuspringen. Der Schlüssel am
-   Container ist die Route: React baut ihn dadurch neu auf, und nur so
-   läuft die Animation bei jedem Wechsel erneut. */
-.view {
-  animation: rise-in var(--t-move) var(--ease-out) both;
+/* ----- Seitenwechsel und Seitenaufbau --------------------------------
+   Nicht die Seite als Ganzes gleitet herein, sondern jeder Block für
+   sich, von oben nach unten versetzt. Der Schlüssel am Container ist die
+   Route: React baut ihn dadurch neu auf, und nur so läuft das bei jedem
+   Wechsel erneut — und beim Laden der Seite ohnehin.
+
+   `backwards` statt `both`: der Block bleibt während seiner Wartezeit
+   unten und unsichtbar, gibt den `transform` danach aber wieder frei.
+   Mit `both` behielte die Animation ihn für immer, und der Zeiger
+   könnte die Karte nicht mehr anheben. */
+.view > .page-head,
+.view .card {
+  animation: rise-in var(--t-move) var(--ease-out) backwards;
+}
+
+/* Der Versatz ist gedeckelt: eine Ansicht mit zehn Karten soll nicht
+   zehnmal so lange brauchen wie eine mit zwei. */
+.view .card:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.view .card:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.view .card:nth-child(4) {
+  animation-delay: 165ms;
+}
+
+.view .card:nth-child(5) {
+  animation-delay: 220ms;
+}
+
+.view .card:nth-child(n + 6) {
+  animation-delay: 270ms;
 }
 
 /* ----- Blöcke heben sich unter dem Zeiger --------------------------- */
