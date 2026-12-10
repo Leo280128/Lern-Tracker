@@ -12,6 +12,9 @@ interface Props {
   /** Text in der Mitte. Ohne Angabe steht dort der Prozentwert. */
   centerText?: string
   centerSub?: string
+  /** Schriftgröße in der Mitte. Ohne Angabe im Verhältnis zur Ringgröße. */
+  centerSize?: number
+  subSize?: number
   /** Zusatzklasse am SVG — etwa `ring--pulse` für den laufenden Timer. */
   className?: string
 }
@@ -25,6 +28,8 @@ export function GoalRing({
   to = 'var(--accent-2)',
   centerText,
   centerSub,
+  centerSize,
+  subSize,
   className,
 }: Props) {
   const id = useId().replace(/:/g, '')
@@ -38,6 +43,15 @@ export function GoalRing({
     const frame = requestAnimationFrame(() => setDrawn(clamped))
     return () => cancelAnimationFrame(frame)
   }, [clamped])
+  // Beide Zeilen zusammen sollen auf der Ringmitte sitzen, nicht die
+  // obere allein. Darum hängt die Grundlinie an der Schriftgröße und
+  // nicht an festen Zahlen — sonst rutscht der Text, sobald der Ring
+  // größer wird.
+  const mainSize = centerSize ?? size / 5.4
+  const noteSize = subSize ?? size / 11.5
+  const mainY = size / 2 + (centerSub ? mainSize * 0.1 : mainSize * 0.35)
+  const noteY = mainY + noteSize * 1.4
+
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const done = clamped >= 1
@@ -94,19 +108,19 @@ export function GoalRing({
       />
       <text
         x={size / 2}
-        y={size / 2 + (centerSub ? 1 : 6)}
+        y={mainY}
         textAnchor="middle"
         className="num"
-        style={{ fill: 'var(--ink)', fontSize: size / 5.4, fontWeight: 600, letterSpacing: '-0.03em' }}
+        style={{ fill: 'var(--ink)', fontSize: mainSize, fontWeight: 600, letterSpacing: '-0.03em' }}
       >
         {centerText ?? `${Math.round(clamped * 100)}%`}
       </text>
       {centerSub ? (
         <text
           x={size / 2}
-          y={size / 2 + size / 7}
+          y={noteY}
           textAnchor="middle"
-          style={{ fill: 'var(--ink-2)', fontSize: size / 11.5, fontWeight: 550 }}
+          style={{ fill: 'var(--ink-2)', fontSize: noteSize, fontWeight: 550 }}
         >
           {centerSub}
         </text>

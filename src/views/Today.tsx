@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { CountUp } from '../components/CountUp'
+import { useCountUp } from '../lib/useCountUp'
 import { StreakFlame } from '../charts/StreakFlame'
 import { SegmentedBar } from '../charts/SegmentedBar'
 import { TrendBars } from '../charts/TrendBars'
@@ -12,7 +13,7 @@ import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
-import { formatDelta, formatMinutes } from '../lib/format'
+import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
 import {
   dailySeries,
@@ -172,6 +173,9 @@ export function Today() {
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
+  // Die Zahl steht jetzt im Ring, also im SVG — dorthin passt kein
+  // <CountUp>-Element. Der Haken dahinter geht aber überall.
+  const countedMinutes = Math.round(useCountUp(view.todayMinutes))
   const reached = goal > 0 && view.todayMinutes >= goal
 
   // Gefeiert wird der Übergang, nicht der Zustand: wer die Seite öffnet und
@@ -274,44 +278,52 @@ export function Today() {
         <div className="card card--fill">
           <div className="card__head">
             <span className="card__title">Tagesziel</span>
-            <span className="badge">{formatMinutes(goal)}</span>
+            {/* Das Ziel selbst steht im Ring („von 1 h 30 min“); hier
+                oben hätte es doppelt gestanden. Also der Prozentwert,
+                den der Ring sonst nirgends in Zahlen nennt. */}
+            <span className="badge">{goal > 0 ? formatPercent(progress) : 'kein Ziel'}</span>
           </div>
-          <div className="hero">
-            <div style={{ minWidth: 0 }}>
-              <div className="hero__value">
-                <CountUp value={view.todayMinutes} format={formatMinutes} />
-              </div>
-              <p className="hero__label">
-                {goal <= 0
-                  ? 'Kein Tagesziel gesetzt'
-                  : remaining > 0
-                    ? `noch ${formatMinutes(remaining)}`
-                    : 'Ziel erreicht'}
-              </p>
-              {view.runningMinutes > 0 ? (
-                <p className="stat__hint" style={{ marginTop: 3 }}>
-                  davon {formatMinutes(view.runningMinutes)} aus dem laufenden Timer
-                </p>
-              ) : null}
-            </div>
-            <span className="spacer" />
+          {/* Die Karte steht neben dem hohen Timer und wird auf dessen Höhe
+              gezogen. Vorher standen die große Zahl links und ein kleiner
+              Ring rechts oben, und dazwischen klaffte das, was die Höhe
+              übrig ließ. Jetzt füllt ein großer Ring die Mitte und trägt
+              die Zahl in sich: ein Blickpunkt statt zweier. */}
+          <div className="goalhero">
             <span className={cheer ? 'goalburst goalburst--on' : 'goalburst'}>
-              <GoalRing progress={progress} size={96} stroke={9} />
+              <GoalRing
+                progress={progress}
+                size={198}
+                stroke={13}
+                centerText={formatMinutes(countedMinutes)}
+                centerSub={goal > 0 ? `von ${formatMinutes(goal)}` : undefined}
+                centerSize={27}
+                subSize={13}
+                label={`${formatMinutes(view.todayMinutes)} von ${formatMinutes(goal)}`}
+              />
               {cheer ? <Sparks /> : null}
             </span>
+            <p className="goalhero__label">
+              {goal <= 0
+                ? 'Kein Tagesziel gesetzt'
+                : remaining > 0
+                  ? `noch ${formatMinutes(remaining)}`
+                  : 'Ziel erreicht'}
+            </p>
+            {view.runningMinutes > 0 ? (
+              <p className="stat__hint">
+                davon {formatMinutes(view.runningMinutes)} aus dem laufenden Timer
+              </p>
+            ) : null}
           </div>
 
-          {/* Die Karte steht neben dem hohen Timer und wird auf dessen Höhe
-              gezogen. Statt den Platz leer zu lassen, zeigt sie, woraus die
-              heutige Zeit besteht. */}
-          <div className="card__grow" style={{ justifyContent: 'flex-end' }}>
+          <div>
             {todaySegments.length > 0 ? (
-              <div>
+              <>
                 <p className="stat__label" style={{ marginBottom: 9 }}>
                   Verteilung heute
                 </p>
                 <SegmentedBar segments={todaySegments} total={view.todayMinutes} />
-              </div>
+              </>
             ) : (
               <p className="empty" style={{ margin: 0 }}>
                 Noch nichts eingetragen. Starte den Timer oder trage eine Zeit nach.
