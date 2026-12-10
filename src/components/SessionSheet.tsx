@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
-import { formatMinutes, parseDuration } from '../lib/format'
+import { formatMinutes } from '../lib/format'
 import { formatDateLong, todayKey } from '../lib/date'
 import { seriesColor } from '../lib/palette'
 import type { Session } from '../data/types'
+import { DurationWheel } from './DurationWheel'
 import { FocusPicker } from './FocusPicker'
 import { Sheet } from './Sheet'
 
@@ -14,7 +15,8 @@ interface Props {
   onClose: () => void
 }
 
-const QUICK = [15, 25, 30, 45, 60, 90]
+/** Vorgabe für einen neuen Eintrag — eine halbe Stunde ist der häufigste Fall. */
+const DEFAULT_MINUTES = 30
 
 export function SessionSheet({ session, initial, onClose }: Props) {
   const store = useStore()
@@ -24,24 +26,16 @@ export function SessionSheet({ session, initial, onClose }: Props) {
     session?.subject_id ?? initial?.subject_id ?? subjects[0]?.id ?? '',
   )
   const [date, setDate] = useState(session?.date ?? initial?.date ?? todayKey())
-  const [durationText, setDurationText] = useState(
-    String(session?.minutes ?? initial?.minutes ?? ''),
-  )
+  const [minutes, setMinutes] = useState(session?.minutes ?? initial?.minutes ?? DEFAULT_MINUTES)
   const [topic, setTopic] = useState(session?.topic ?? '')
   const [note, setNote] = useState(session?.note ?? '')
   const [focus, setFocus] = useState<number | null>(session?.focus ?? null)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const minutes = useMemo(() => parseDuration(durationText), [durationText])
-
   const save = async () => {
     if (!subjectId) {
       setError('Bitte zuerst ein Fach anlegen.')
-      return
-    }
-    if (minutes == null || minutes <= 0) {
-      setError('Dauer bitte als Minuten (90), Stunden (1,5h) oder Uhrzeit (1:30) angeben.')
       return
     }
     const payload = { subject_id: subjectId, date, minutes, topic, note, focus }
@@ -98,37 +92,10 @@ export function SessionSheet({ session, initial, onClose }: Props) {
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor="session-duration">
-            Dauer
-          </label>
-          <div className="row row--wrap">
-            {QUICK.map((quick) => (
-              <button
-                key={quick}
-                type="button"
-                className="btn btn--sm"
-                onClick={() => setDurationText(String((parseDuration(durationText) ?? 0) + quick))}
-              >
-                +{quick}
-              </button>
-            ))}
-            {durationText ? (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDurationText('')}>
-                zurücksetzen
-              </button>
-            ) : null}
-          </div>
-          <input
-            id="session-duration"
-            className="input"
-            data-autofocus
-            inputMode="decimal"
-            placeholder="z. B. 90, 1:30 oder 1,5h"
-            value={durationText}
-            onChange={(event) => setDurationText(event.target.value)}
-          />
-          <span className="stat__hint">
-            {minutes != null && minutes > 0 ? formatMinutes(minutes) : 'Minuten, Stunden oder h:mm'}
+          <span className="field__label">Dauer</span>
+          <DurationWheel minutes={minutes} onChange={setMinutes} />
+          <span className="stat__hint" style={{ textAlign: 'center' }}>
+            {formatMinutes(minutes)}
           </span>
         </div>
 

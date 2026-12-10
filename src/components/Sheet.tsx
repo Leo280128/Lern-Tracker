@@ -16,7 +16,10 @@ export function Sheet({ title, onClose, children }: Props) {
     document.addEventListener('keydown', onKey)
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    panel.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    // Gibt es kein Feld, das den Fokus haben will, bekommt ihn das Fenster
+    // selbst — sonst bliebe er hinter dem Fenster auf der Seite stehen.
+    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]')
+    ;(first ?? panel.current)?.focus()
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = previousOverflow
@@ -30,7 +33,14 @@ export function Sheet({ title, onClose, children }: Props) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={panel}>
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        ref={panel}
+        tabIndex={-1}
+      >
         <div className="sheet__head">
           <h2>{title}</h2>
           <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
