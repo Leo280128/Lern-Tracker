@@ -1526,93 +1526,172 @@ textarea {
   background: var(--ink-muted);
 }
 
-/* ===== Wochengitter =============================================== */
-.weekgrid {
-  border-collapse: separate;
-  border-spacing: 0;
-  width: 100%;
-  min-width: 520px;
-  font-size: 0.86rem;
+/* ===== Wochensäulen ================================================
+   Sieben Schaltflächen, eine je Tag. Die Höhe ist die Zeit, die
+   Farbflächen sind die Fächer, der feine Strich quer das Tagesziel.
+   Eine Tabelle müsste für vier Fächer 28 Zellen zeigen, von denen
+   meist 24 leer sind — die Säulen brauchen für dieselbe Aussage
+   keine einzige leere Zelle.
+   ================================================================== */
+.skyline {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
 }
 
-.weekgrid th,
-.weekgrid td {
-  padding: 0;
-  border-bottom: 1px solid var(--grid);
-}
-
-.weekgrid thead th {
-  padding: 6px 4px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--ink-2);
-  text-align: center;
-}
-
-.weekgrid__subject {
-  min-width: 108px;
-  padding: 7px 10px 7px 0 !important;
-  text-align: left;
-  font-weight: 550;
-  color: var(--ink);
-}
-
-.weekgrid__cell {
-  width: 100%;
-  min-height: 42px;
+.skyline__day {
+  display: grid;
+  grid-template-rows: 16px 1fr auto auto;
+  justify-items: center;
+  align-items: end;
+  gap: 6px;
+  padding: 6px 2px 8px;
   border: 1px solid transparent;
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.86rem;
-  border-radius: var(--radius-sm);
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
 
-.weekgrid__cell:hover {
-  background: var(--track);
-  color: var(--ink);
+.skyline__day:hover {
+  background: var(--surface-2);
 }
 
-.weekgrid__cell--filled {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.weekgrid__cell--today {
+.skyline__day--on {
   border-color: var(--accent-ring);
   background: var(--accent-wash);
 }
 
-.weekgrid__total {
-  text-align: right;
-  padding-right: 4px !important;
-  font-variant-numeric: tabular-nums;
+/* Tage, die noch kommen: sichtbar, aber zurückgenommen. */
+.skyline__day--ahead {
+  opacity: 0.4;
+}
+
+.skyline__value {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.skyline__track {
+  position: relative;
+  width: 100%;
+  max-width: 46px;
+  height: 150px;
+  border-radius: var(--radius-sm);
+  background: var(--track);
+}
+
+/* Die Blöcke sitzen auf gerechneten Höhen; 2px Lücke dazwischen steckt
+   in der Höhe selbst (siehe GAP in WeekStack.tsx). */
+.skyline__block {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 4px;
+}
+
+/* Zwei kurze Kerben links und rechts neben der Säule. Sie liegen immer auf
+   dem Kartenhintergrund und bleiben dadurch sichtbar, egal wie hoch die
+   Säule an dieser Stelle schon ist. */
+.skyline__goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+}
+
+.skyline__goal::before,
+.skyline__goal::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink-muted);
+}
+
+.skyline__goal::before {
+  right: calc(100% + 3px);
+}
+
+.skyline__goal::after {
+  left: calc(100% + 3px);
+}
+
+.skyline__name {
+  font-size: 0.76rem;
   font-weight: 600;
+  color: var(--ink-2);
+}
+
+.skyline__date {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.skyline__day--today .skyline__name,
+.skyline__day--today .skyline__date {
+  color: var(--accent);
+}
+
+.skyline__day--on .skyline__value,
+.skyline__day--on .skyline__name {
+  color: var(--ink);
+}
+
+.weeknav__range {
   white-space: nowrap;
 }
 
-.weekgrid tfoot td,
-.weekgrid tfoot th {
-  border-bottom: 0;
-  border-top: 1px solid var(--border);
-  padding-top: 9px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  text-align: center;
+@media (max-width: 560px) {
+  .weeknav__range {
+    display: none;
+  }
 }
 
-.weekgrid tfoot .weekgrid__subject {
-  text-align: left;
-  color: var(--ink-2);
-  font-size: 0.78rem;
+@media (max-width: 430px) {
+  .skyline {
+    gap: 2px;
+  }
+  .skyline__track {
+    max-width: 32px;
+    height: 116px;
+  }
+  .skyline__day {
+    padding: 6px 0 8px;
+  }
 }
 
-.weekgrid__dots {
+/* Summen je Fach unter den Säulen — die Spalte „Summe“ der alten Tabelle. */
+.legend--totals {
+  gap: 8px 18px;
+  margin-top: 16px;
+}
+
+.legend__value {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* ===== Tagesfortschritt ============================================ */
+.daybar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.daybar__fill {
   display: block;
-  font-size: 0.6rem;
-  line-height: 1.2;
-  color: var(--ink-muted);
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.daybar__fill--done {
+  background: var(--good);
 }
 
 @media (prefers-reduced-motion: reduce) {
