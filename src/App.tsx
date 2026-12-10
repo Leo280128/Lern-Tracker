@@ -16,11 +16,11 @@ import { todayKey } from './lib/date'
 import type { Session } from './data/types'
 
 const ROUTES = [
-  { id: 'heute', label: 'Heute', group: 'Überblick', icon: 'home', view: Today },
-  { id: 'eintragen', label: 'Eintragen', group: 'Überblick', icon: 'write', view: Log },
-  { id: 'statistik', label: 'Statistik', group: 'Auswertung', icon: 'chart', view: Stats },
-  { id: 'kalender', label: 'Kalender', group: 'Auswertung', icon: 'calendar', view: Calendar },
-  { id: 'einstellungen', label: 'Mehr', group: 'Auswertung', icon: 'settings', view: Settings },
+  { id: 'heute', label: 'Heute', icon: 'home', view: Today },
+  { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
+  { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
+  { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
+  { id: 'einstellungen', label: 'Mehr', icon: 'settings', view: Settings },
 ] as const
 
 /** Überschrift der Seite — in der Schiene steht die Kurzform. */
@@ -143,58 +143,20 @@ export function App() {
     today,
   )
 
-  const groups = ['Überblick', 'Auswertung'] as const
-
   const themeButton = (
     <button
       type="button"
-      className="rail__btn"
-      title={isDark ? 'Helles Design' : 'Dunkles Design'}
-      aria-label={isDark ? 'Zu hellem Design wechseln' : 'Zu dunklem Design wechseln'}
+      className="side__item side__item--btn"
       onClick={() => void store.updateSettings({ theme: isDark ? 'light' : 'dark' })}
     >
-      <Icon name={isDark ? 'sun' : 'moon'} size={19} />
+      <Icon name={isDark ? 'sun' : 'moon'} size={18} />
+      {isDark ? 'Helles Design' : 'Dunkles Design'}
     </button>
   )
 
   return (
     <div className="app">
-      {/* --- Dunkle Schiene: Marke und Griffe, die überall gelten --- */}
-      <div className="rail" aria-hidden="false">
-        <span className="rail__brand" aria-hidden="true">
-          LZ
-        </span>
-        <button
-          type="button"
-          className="rail__btn"
-          title="Zeit eintragen"
-          aria-label="Zeit eintragen"
-          onClick={() => setSheet({})}
-        >
-          <Icon name="plus" size={20} />
-        </button>
-        <a
-          className="rail__btn"
-          href="#/statistik"
-          title="Statistik"
-          aria-label="Statistik"
-          aria-current={route === 'statistik' ? 'page' : undefined}
-        >
-          <Icon name="grid" size={19} />
-        </a>
-        <a
-          className="rail__btn"
-          href="#/einstellungen"
-          title="Einstellungen"
-          aria-label="Einstellungen"
-          aria-current={route === 'einstellungen' ? 'page' : undefined}
-        >
-          <Icon name="settings" size={19} />
-        </a>
-        <span className="rail__end">{themeButton}</span>
-      </div>
-
-      {/* --- Helle Seitenleiste mit Profil und benannter Navigation --- */}
+      {/* --- Seitenleiste: Profil, Navigation, Darstellung --- */}
       <aside className="side">
         <a className="side__profile" href="#/einstellungen">
           <span className="side__avatar" aria-hidden="true">
@@ -213,24 +175,26 @@ export function App() {
           </span>
         </a>
 
+        {/* Fünf Einträge brauchen keine Zwischenüberschriften: die Gruppen
+            kosteten nur Platz und sagten nichts, was die Namen nicht schon
+            sagen. */}
         <nav className="side__nav" aria-label="Hauptnavigation">
-          {groups.map((group) => (
-            <div key={group} className="side__group">
-              <p className="side__label">{group}</p>
-              {ROUTES.filter((item) => item.group === group).map((item) => (
-                <a
-                  key={item.id}
-                  className="side__item"
-                  href={`#/${item.id}`}
-                  aria-current={item.id === route ? 'page' : undefined}
-                >
-                  <Icon name={item.icon} size={18} />
-                  {TITLE[item.id]}
-                </a>
-              ))}
-            </div>
+          {ROUTES.map((item) => (
+            <a
+              key={item.id}
+              className="side__item"
+              href={`#/${item.id}`}
+              aria-current={item.id === route ? 'page' : undefined}
+            >
+              <Icon name={item.icon} size={18} />
+              {TITLE[item.id]}
+            </a>
           ))}
         </nav>
+
+        {/* Der Umschalter war der einzige Griff, den es nur in der Schiene
+            gab — hier steht er mit Namen statt als Symbol ohne Erklärung. */}
+        <div className="side__foot">{themeButton}</div>
       </aside>
 
       <main className="app__main">
