@@ -121,7 +121,10 @@ function useRunningBlock(timer: TimerSnapshot | null): SessionLike | null {
 
   return useMemo(() => {
     if (!timer || minutes < 1) return null
-    return { subject_id: timer.subjectId, date: todayKey(), minutes, focus: null }
+    // Ohne gewähltes Fach zählt der laufende Block trotzdem zum Tag; in
+    // der Verteilung nach Fächern taucht er erst auf, wenn er eingetragen
+    // ist. Ein leeres Fach gehört zu keinem Balken.
+    return { subject_id: timer.subjectId ?? '', date: todayKey(), minutes, focus: null }
   }, [timer, minutes])
 }
 

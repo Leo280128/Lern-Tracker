@@ -49,7 +49,10 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
  * Ohne Pausen gibt es nur noch eine Uhr: die gezählte Lernzeit.
  */
 export interface TimerSnapshot {
-  subjectId: string
+  /** Fach, falls schon gewählt. Null heißt: wird beim Eintragen bestimmt. */
+  subjectId: string | null
+  /** Blocklänge in Minuten; null heißt Stoppuhr, also ohne Ziel. */
+  targetMinutes: number | null
   running: boolean
   /** Zeitpunkt, seit dem der laufende Abschnitt zählt (epoch ms). */
   segmentStart: number

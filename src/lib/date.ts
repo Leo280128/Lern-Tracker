@@ -175,3 +175,52 @@ export function clockValue(stamp: string | null | undefined): string {
 export function stampPlus(stamp: string, minutes: number): string {
   return new Date(new Date(stamp).getTime() + minutes * 60_000).toISOString()
 }
+
+/**
+ * Alle Schreibweisen eines Datums in einer Zeichenkette, zum Durchsuchen.
+ *
+ * Wer nach einem Tag sucht, tippt nicht den Schlüssel, den die Datenbank
+ * führt: mal „10.12.“, mal „Dezember“, mal „10. Dez“. Statt zu raten,
+ * welche Form gemeint ist, steht hier jede davon nebeneinander — die
+ * Suche braucht dann nur noch zu prüfen, ob das Getippte vorkommt.
+ */
+export function dateHaystack(key: ISODate): string {
+  const d = parseKey(key)
+  const day = d.getDate()
+  const month = d.getMonth() + 1
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return [
+    key,
+    `${day}.${month}.${d.getFullYear()}`,
+    `${pad(day)}.${pad(month)}.${d.getFullYear()}`,
+    `${pad(day)}.${pad(month)}.${String(d.getFullYear()).slice(2)}`,
+    formatDateLong(key),
+    MONTHS_LONG[d.getMonth()],
+    WEEKDAYS_LONG[weekdayIndex(key)],
+  ].join(' ')
+}
+
+const MONTHS_LONG = [
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+  'August',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+] as const
+
+const WEEKDAYS_LONG = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+] as const

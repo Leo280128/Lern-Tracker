@@ -3,7 +3,6 @@ import { useStore } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { Icon } from './Icon'
 import { formatMinutes, formatStopwatch } from '../lib/format'
-import { seriesColor } from '../lib/palette'
 import { todayKey } from '../lib/date'
 import { useTimer } from './useTimer'
 import { DurationWheel } from './DurationWheel'
@@ -13,7 +12,6 @@ import type { TimerSnapshot } from '../data/types'
 
 export function Timer() {
   const store = useStore()
-  const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState<Partial<SessionInput> | null>(null)
 
   // Der Timer liegt in den Einstellungen und geht damit über den Sync an das
@@ -28,30 +26,42 @@ export function Timer() {
   const timer = useTimer(store.settings.pomodoro_work, store.settings.timer, write)
 
   const snapshot = timer.snapshot
-  const subjectId = snapshot?.subjectId ?? picked ?? store.subjects[0]?.id ?? null
-  const subject = subjectId ? store.subjectById.get(subjectId) : undefined
+  const subject = snapshot?.subjectId ? store.subjectById.get(snapshot.subjectId) : undefined
   const minutes = Math.round(timer.workSeconds / 60)
 
-  const remaining = Math.max(0, timer.targetSeconds - timer.workSeconds)
-  const overSeconds = Math.max(0, timer.workSeconds - timer.targetSeconds)
-  const progress = timer.targetSeconds > 0 ? timer.workSeconds / timer.targetSeconds : 0
+  const target = timer.targetSeconds
+  const stopwatch = snapshot != null && target == null
+  const remaining = target == null ? 0 : Math.max(0, target - timer.workSeconds)
+  const overSeconds = target == null ? 0 : Math.max(0, timer.workSeconds - target)
 
-  // Vor dem Start die eingestellte Länge, danach die Restzeit — und wenn
-  // der Block voll ist, die Überzeit mit Vorzeichen, damit man sieht, dass
-  // es nach oben und nicht nach unten geht.
+  // Vor dem Start die eingestellte Länge; danach die Restzeit, bei voller
+  // Zeit die Überzeit mit Vorzeichen — es geht ja nach oben —, und die
+  // Stoppuhr zählt von Anfang an aufwärts.
   const clock = (seconds: number) => formatStopwatch(seconds).replace(/^00:/, '')
   const centerText = !snapshot
-    ? clock(timer.targetSeconds)
-    : timer.over
-      ? `+${clock(overSeconds)}`
-      : clock(remaining)
+    ? clock(target ?? 0)
+    : stopwatch
+      ? clock(timer.workSeconds)
+      : timer.over
+        ? `+${clock(overSeconds)}`
+        : clock(remaining)
 
-  const centerSub = !snapshot ? 'Fokusblock' : timer.over ? 'Überzeit' : 'Fokus'
+  const centerSub = !snapshot
+    ? 'Fokusblock'
+    : stopwatch
+      ? 'Stoppuhr'
+      : timer.over
+        ? 'Überzeit'
+        : 'Fokus'
+
+  // Ohne Ziel gibt es keinen Anteil zu zeigen; der volle Ring sagt dann
+  // nur „läuft“.
+  const progress = !snapshot ? 0 : stopwatch || target == null ? 1 : timer.workSeconds / target
 
   const finish = () => {
     if (!snapshot) return
     setPending({
-      subject_id: snapshot.subjectId,
+      subject_id: snapshot.subjectId ?? undefined,
       date: todayKey(),
       minutes: Math.max(1, minutes),
       source: 'timer',
@@ -70,7 +80,7 @@ export function Timer() {
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
         <GoalRing
           className={snapshot?.running ? 'ring--pulse' : undefined}
-          progress={snapshot ? progress : 0}
+          progress={progress}
           size={148}
           stroke={9}
           from="var(--timer-from)"
@@ -80,16 +90,19 @@ export function Timer() {
           label={
             !snapshot
               ? 'Timer bereit'
-              : timer.over
-                ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
-                : `Fokus, noch ${formatStopwatch(remaining)}`
+              : stopwatch
+                ? `Stoppuhr, ${formatStopwatch(timer.workSeconds)}`
+                : timer.over
+                  ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
+                  : `Fokus, noch ${formatStopwatch(remaining)}`
           }
         />
 
         {snapshot ? (
           <>
             <p className="stat__hint" style={{ textAlign: 'center' }}>
-              {subject?.name ?? 'Fach'} · {formatMinutes(minutes)} gezählt
+              {subject ? `${subject.name} · ` : ''}
+              {formatMinutes(minutes)} gezählt
             </p>
 
             <div className="row row--wrap" style={{ justifyContent: 'center' }}>
@@ -127,37 +140,26 @@ export function Timer() {
               />
             </div>
 
+            {/* Keine Fächerauswahl mehr: welches Fach es war, fragt das
+                Eintragsblatt am Ende ohnehin. Vorher stand die Liste hier
+                unten und machte die Karte lang, ohne etwas zu entscheiden,
+                was sich nicht später entscheiden ließe. */}
             <div className="row row--wrap" style={{ justifyContent: 'center' }}>
-              {store.subjects.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={item.id === subjectId}
-                  onClick={() => setPicked(item.id)}
-                >
-                  <span
-                    className="swatch"
-                    aria-hidden="true"
-                    style={{ background: seriesColor(item.color_slot) }}
-                  />
-                  {item.name}
-                </button>
-              ))}
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => timer.start(null, store.settings.pomodoro_work)}
+              >
+                <Icon name="play" size={15} /> Start
+              </button>
+              <button type="button" className="btn" onClick={() => timer.start(null, null)}>
+                <Icon name="clock" size={15} /> Stoppuhr
+              </button>
             </div>
 
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={!subjectId}
-              onClick={() => subjectId && timer.start(subjectId)}
-            >
-              <Icon name="play" size={15} /> Start
-            </button>
-
-            {store.subjects.length === 0 ? (
-              <p className="stat__hint">Erst ein Fach anlegen.</p>
-            ) : null}
+            <p className="stat__hint" style={{ textAlign: 'center' }}>
+              Die Stoppuhr läuft ohne Ziel, bis du sie beendest.
+            </p>
           </>
         )}
       </div>

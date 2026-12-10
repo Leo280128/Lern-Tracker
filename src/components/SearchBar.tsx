@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from './Icon'
-import { formatDateLong } from '../lib/date'
+import { dateHaystack, formatDateLong } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import type { Session } from '../data/types'
@@ -13,8 +13,8 @@ interface Props {
 
 const LIMIT = 8
 
-/** Sucht in Fach, Thema und Notiz. Die Liste ist bewusst kurz: sie soll
- *  zum richtigen Eintrag führen, nicht die Statistik ersetzen. */
+/** Sucht in Fach, Thema, Notiz und Datum. Die Liste ist bewusst kurz: sie
+ *  soll zum richtigen Eintrag führen, nicht die Statistik ersetzen. */
 export function SearchBar({ onPick }: Props) {
   const store = useStore()
   const [query, setQuery] = useState('')
@@ -27,7 +27,8 @@ export function SearchBar({ onPick }: Props) {
     const found: Session[] = []
     for (const session of store.sessions) {
       const subject = store.subjectById.get(session.subject_id)?.name ?? ''
-      const hay = `${subject} ${session.topic} ${session.note}`.toLowerCase()
+      const hay =
+        `${subject} ${session.topic} ${session.note} ${dateHaystack(session.date)}`.toLowerCase()
       if (hay.includes(needle)) found.push(session)
       if (found.length >= LIMIT) break
     }
@@ -55,7 +56,7 @@ export function SearchBar({ onPick }: Props) {
         className="search__input"
         type="search"
         value={query}
-        placeholder="Suchen — Fach, Thema, Notiz"
+        placeholder="Suchen — Fach, Thema, Notiz, Datum"
         aria-label="Einträge durchsuchen"
         onChange={(event) => {
           setQuery(event.target.value)

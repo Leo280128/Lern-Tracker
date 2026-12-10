@@ -106,7 +106,7 @@ export function normalizeSettings(input: object, known?: Settings): LocalSetting
     daily_goals: Array.from({ length: DAYS_PER_WEEK }, (_, index) => clampGoal(source[index])),
     // `timer: null` heißt „gerade läuft keiner“. Fehlt das Feld ganz, weiß
     // die Zeile nichts über Timer — dann bleibt der bekannte stehen.
-    timer: 'timer' in row ? asTimer(row.timer) : base.timer,
+    timer: 'timer' in row ? asTimer(row.timer, base.pomodoro_work) : base.timer,
   }
 }
 
@@ -114,10 +114,9 @@ export function normalizeSettings(input: object, known?: Settings): LocalSetting
  * Der Timer kommt als freies JSON vom Server. Eine halb gefüllte Zeile wäre
  * schlimmer als gar keine — sie zeigte eine Restzeit, die es nicht gibt.
  */
-function asTimer(value: unknown): TimerSnapshot | null {
+function asTimer(value: unknown, fallbackTarget: number): TimerSnapshot | null {
   if (!value || typeof value !== 'object') return null
   const t = value as Record<string, unknown>
-  if (typeof t.subjectId !== 'string') return null
   if (typeof t.segmentStart !== 'number' || typeof t.workMs !== 'number') return null
 
   // Ein Stand aus der Zeit mit Pausen kann mitten in einer Pause stehen.
@@ -127,7 +126,15 @@ function asTimer(value: unknown): TimerSnapshot | null {
   const wasPausing = 'phase' in t && t.phase !== 'work'
 
   return {
-    subjectId: t.subjectId,
+    subjectId: typeof t.subjectId === 'string' && t.subjectId ? t.subjectId : null,
+    // Ein Stand ohne Zielangabe stammt aus der Zeit, als es nur den
+    // Countdown gab — dann gilt die eingestellte Blocklänge.
+    targetMinutes:
+      t.targetMinutes === null
+        ? null
+        : typeof t.targetMinutes === 'number'
+          ? Math.max(1, Math.round(t.targetMinutes))
+          : fallbackTarget,
     running: !wasPausing && t.running === true,
     segmentStart: wasPausing ? 0 : t.segmentStart,
     workMs: Math.max(0, t.workMs),

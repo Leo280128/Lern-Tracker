@@ -1,13 +1,15 @@
 import type { TimerSnapshot } from '../data/types'
 
 /**
- * Länge eines Fokusblocks in Millisekunden.
+ * Länge eines Fokusblocks in Millisekunden; null für die Stoppuhr, die
+ * ohne Ziel läuft.
  *
- * Mehr als eine Phase gibt es nicht mehr: früher wechselte der Timer
- * zwischen Fokus, kurzer und langer Pause, und die Pausen zählten nicht
- * als Lernzeit. Jetzt läuft eine einzige Uhr.
+ * Mehr als eine Phase gibt es nicht: früher wechselte der Timer zwischen
+ * Fokus, kurzer und langer Pause, und die Pausen zählten nicht als
+ * Lernzeit. Jetzt läuft eine einzige Uhr.
  */
-export function blockTargetMs(workMinutes: number): number {
+export function blockTargetMs(workMinutes: number | null): number | null {
+  if (workMinutes == null) return null
   return Math.max(1, workMinutes) * 60_000
 }
 
@@ -28,8 +30,12 @@ export function workMinutes(snapshot: TimerSnapshot | null, now: number): number
   return Math.round(workMs(snapshot, now) / 60_000)
 }
 
-export function startSnapshot(subjectId: string, now: number): TimerSnapshot {
-  return { subjectId, running: true, segmentStart: now, workMs: 0 }
+export function startSnapshot(
+  subjectId: string | null,
+  targetMinutes: number | null,
+  now: number,
+): TimerSnapshot {
+  return { subjectId, targetMinutes, running: true, segmentStart: now, workMs: 0 }
 }
 
 /**

@@ -91,7 +91,13 @@ describe('normalizeSettings', () => {
     })
 
     it('behält einen laufenden Timer, wenn die Zeile das Feld nicht kennt', () => {
-      const running = { subjectId: 'sub-1', running: true, segmentStart: 1_000, workMs: 0 }
+      const running = {
+        subjectId: 'sub-1',
+        targetMinutes: 25,
+        running: true,
+        segmentStart: 1_000,
+        workMs: 0,
+      }
       const row = normalizeSettings({ id: 'singleton' }, { ...known, timer: running })
       expect(row.timer).toEqual(running)
     })
@@ -117,6 +123,7 @@ describe('normalizeSettings', () => {
       )
       expect(row.timer).toEqual({
         subjectId: 'sub-1',
+        targetMinutes: known.pomodoro_work,
         running: false,
         segmentStart: 0,
         workMs: 25 * 60_000,
@@ -142,6 +149,9 @@ describe('normalizeSettings', () => {
       )
       expect(row.timer).toEqual({
         subjectId: 'sub-1',
+        // Ein Stand ohne Zielangabe kommt aus der Zeit vor der Stoppuhr:
+        // dann gilt die eingestellte Blocklänge, nicht „ohne Ziel“.
+        targetMinutes: known.pomodoro_work,
         running: true,
         segmentStart: 1_000,
         workMs: 0,
@@ -153,7 +163,13 @@ describe('normalizeSettings', () => {
         { id: 'singleton', timer: null },
         {
           ...known,
-          timer: { subjectId: 'sub-1', running: true, segmentStart: 1_000, workMs: 0 },
+          timer: {
+            subjectId: 'sub-1',
+            targetMinutes: 25,
+            running: true,
+            segmentStart: 1_000,
+            workMs: 0,
+          },
         },
       )
       expect(row.timer).toBeNull()

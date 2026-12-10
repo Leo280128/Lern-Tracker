@@ -3,6 +3,7 @@ import {
   addDays,
   addMonths,
   clockAt,
+  dateHaystack,
   clockSpan,
   clockValue,
   diffDays,
@@ -121,5 +122,29 @@ describe('Uhrzeiten', () => {
     const start = stampFrom('2026-12-10', '09:00') as string
     expect(clockSpan(start, null)).toBe('09:00')
     expect(clockSpan(null, null)).toBeNull()
+  })
+})
+
+describe('dateHaystack', () => {
+  const hay = dateHaystack('2026-12-10').toLowerCase()
+
+  it('findet das Datum in den Schreibweisen, die jemand tippen würde', () => {
+    for (const needle of [
+      '10.12.',
+      '10.12.2026',
+      '10.12.26',
+      '2026-12-10',
+      'dezember',
+      '10. dez',
+      'donnerstag',
+    ]) {
+      expect(hay, needle).toContain(needle)
+    }
+  })
+
+  it('verwechselt Tag und Monat nicht', () => {
+    expect(dateHaystack('2026-01-02').toLowerCase()).toContain('2.1.2026')
+    expect(dateHaystack('2026-01-02').toLowerCase()).toContain('02.01.2026')
+    expect(dateHaystack('2026-01-02').toLowerCase()).not.toContain('1.2.2026')
   })
 })

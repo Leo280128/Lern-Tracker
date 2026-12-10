@@ -217,13 +217,15 @@ export function App() {
       </aside>
 
       <main className="app__main">
-        <div className="topbar">
-          <SearchBar onPick={(session) => setSheet({ session })} />
-          <span className="spacer" />
-          <button type="button" className="btn btn--primary" onClick={() => setSheet({})}>
-            <Icon name="plus" size={16} /> Eintrag
-          </button>
-        </div>
+        {/* Der Knopf „+ Eintrag“ stand auf jeder Seite oben rechts, obwohl
+            jede Seite, auf der man einträgt, den Weg dorthin ohnehin
+            anbietet. Und die Suche steht da, wo man einen bestimmten
+            Eintrag sucht statt ihn anzulegen. */}
+        {route === 'statistik' ? (
+          <div className="topbar">
+            <SearchBar onPick={(session) => setSheet({ session })} />
+          </div>
+        ) : null}
 
         <p className="crumbs">
           <a href="#/heute">Lern-Tracker</a>

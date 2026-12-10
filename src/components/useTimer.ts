@@ -40,7 +40,8 @@ function beep(): void {
  * zeigen.
  */
 export function useTimer(
-  blockMinutes: number,
+  /** Länge für den nächsten Start; der laufende bringt seine eigene mit. */
+  defaultMinutes: number,
   snapshot: TimerSnapshot | null,
   write: (next: TimerSnapshot | null) => void,
 ) {
@@ -56,8 +57,11 @@ export function useTimer(
 
   const now = Date.now()
   const countedMs = snapshot ? workMs(snapshot, now) : 0
-  const targetMs = blockTargetMs(blockMinutes)
-  const over = snapshot != null && countedMs >= targetMs
+  // Das Ziel steckt im laufenden Timer, nicht in den Einstellungen:
+  // sonst verschöbe sich die Restzeit, sobald man die Blocklänge
+  // mittendrin ändert — und zwar auf beiden Geräten verschieden.
+  const targetMs = snapshot ? blockTargetMs(snapshot.targetMinutes) : blockTargetMs(defaultMinutes)
+  const over = snapshot != null && targetMs != null && countedMs >= targetMs
 
   // Einmal klingeln, wenn der Block voll ist. Danach läuft die Uhr weiter:
   // wer sitzen bleibt, soll die Zeit nicht verlieren, bloß weil der Block
@@ -73,9 +77,9 @@ export function useTimer(
   }, [over])
 
   const start = useCallback(
-    (subjectId: string) => {
+    (subjectId: string | null, targetMinutes: number | null) => {
       rang.current = false
-      write(startSnapshot(subjectId, Date.now()))
+      write(startSnapshot(subjectId, targetMinutes, Date.now()))
     },
     [write],
   )
@@ -97,8 +101,8 @@ export function useTimer(
     snapshot,
     /** Gezählte Lernzeit in Sekunden. */
     workSeconds: Math.floor(countedMs / 1000),
-    /** Länge des Fokusblocks in Sekunden. */
-    targetSeconds: Math.floor(targetMs / 1000),
+    /** Länge des Fokusblocks in Sekunden; null bei der Stoppuhr. */
+    targetSeconds: targetMs == null ? null : Math.floor(targetMs / 1000),
     /** Ob der Block voll ist und die Uhr in die Überzeit läuft. */
     over,
     start,

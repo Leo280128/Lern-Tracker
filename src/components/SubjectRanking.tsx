@@ -4,8 +4,6 @@ import type { SubjectStat } from '../lib/stats'
 
 interface Props {
   stats: SubjectStat[]
-  /** Soll-Marke je Fach einblenden. */
-  showGoal?: boolean
   onSelect?: (subjectId: string) => void
 }
 
@@ -13,8 +11,12 @@ interface Props {
  * Rangliste der Fächer. Sie ist zugleich die Tabellenansicht zum
  * Verteilungs-Balken: jeder Wert steht als Zahl da, nicht nur als Farbe.
  */
-export function SubjectRanking({ stats, showGoal = true, onSelect }: Props) {
-  const max = Math.max(1, ...stats.map((s) => Math.max(s.minutes, showGoal ? s.goalMinutes : 0)))
+export function SubjectRanking({ stats, onSelect }: Props) {
+  // Die Balken stehen zueinander, nicht zu einem Soll: jede Zeile im
+  // Verhältnis zur stärksten. Das Wochenziel je Fach stand hier als
+  // „Soll 3 h · noch 2 h 30 min“ in jeder Zeile und als Kerbe im Balken
+  // — bis auf Weiteres ohne.
+  const max = Math.max(1, ...stats.map((s) => s.minutes))
 
   if (stats.length === 0) {
     return <p className="empty">Keine Fächer angelegt.</p>
@@ -32,7 +34,6 @@ export function SubjectRanking({ stats, showGoal = true, onSelect }: Props) {
       <tbody>
         {stats.map((stat) => {
           const color = seriesColor(stat.subject.color_slot)
-          const reached = stat.goalMinutes > 0 && stat.minutes >= stat.goalMinutes
           return (
             <tr key={stat.subject.id}>
               <th scope="row" style={{ fontWeight: 600, textTransform: 'none', letterSpacing: 0, fontSize: '0.88rem', color: 'var(--ink)', borderBottom: 0, padding: '9px 8px 9px 0' }}>
@@ -63,21 +64,8 @@ export function SubjectRanking({ stats, showGoal = true, onSelect }: Props) {
                     className="meter__fill"
                     style={{ width: `${(stat.minutes / max) * 100}%`, background: color }}
                   />
-                  {showGoal && stat.goalMinutes > 0 ? (
-                    <div
-                      className="meter__goal"
-                      title={`Soll ${formatMinutes(stat.goalMinutes)}`}
-                      style={{ left: `calc(${Math.min(100, (stat.goalMinutes / max) * 100)}% - 1px)` }}
-                    />
-                  ) : null}
                 </div>
-                {showGoal && stat.goalMinutes > 0 ? (
-                  <span className="stat__hint">
-                    Soll {formatMinutes(stat.goalMinutes)} · {reached ? 'erreicht' : `noch ${formatMinutes(stat.goalMinutes - stat.minutes)}`}
-                  </span>
-                ) : (
-                  <span className="stat__hint">{formatPercent(stat.share)} der Gesamtzeit</span>
-                )}
+                <span className="stat__hint">{formatPercent(stat.share)} der Gesamtzeit</span>
               </td>
               <td className="num" style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>
                 {formatMinutes(stat.minutes, '–')}
