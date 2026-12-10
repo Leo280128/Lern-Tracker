@@ -7,6 +7,7 @@ import {
   settle,
   skipSnapshot,
   startSnapshot,
+  workMinutes,
   workMs,
 } from './timer'
 import type { PomodoroConfig, TimerSnapshot } from '../data/types'
@@ -89,5 +90,27 @@ describe('Timer-Phasen', () => {
     expect(skipped.workMs).toBe(9 * MIN)
     expect(skipped.phase).toBe('break')
     expect(skipped.segmentStart).toBe(T0 + 9 * MIN)
+  })
+})
+
+describe('workMinutes', () => {
+  it('zählt nichts, solange kein Timer läuft', () => {
+    expect(workMinutes(null, T0)).toBe(0)
+  })
+
+  it('rundet wie der Eintrag, der daraus wird', () => {
+    const start = startSnapshot('bio', false, T0)
+    // Eine halbe Minute ist schon eine: so landet sie auch im Eintrag.
+    expect(workMinutes(start, T0 + 29_000)).toBe(0)
+    expect(workMinutes(start, T0 + 30_000)).toBe(1)
+    expect(workMinutes(start, T0 + 7 * MIN + 20_000)).toBe(7)
+    expect(workMinutes(start, T0 + 7 * MIN + 40_000)).toBe(8)
+  })
+
+  it('wächst in der Pause nicht weiter', () => {
+    const start = startSnapshot('bio', true, T0)
+    const paused = pauseSnapshot(start, T0 + 12 * MIN)
+    expect(workMinutes(paused, T0 + 12 * MIN)).toBe(12)
+    expect(workMinutes(paused, T0 + 40 * MIN)).toBe(12)
   })
 })

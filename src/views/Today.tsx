@@ -14,7 +14,16 @@ import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes } from '../lib/format'
 import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
-import { dailySeries, goalForDate, goalStreak, projection, sumMinutes, weekGoal } from '../lib/stats'
+import {
+  dailySeries,
+  filterRange,
+  goalForDate,
+  goalStreak,
+  projection,
+  sumMinutes,
+  weekGoal,
+  withRunning,
+} from '../lib/stats'
 import type { Session } from '../data/types'
 
 /** Acht Funken, gleichmäßig im Kreis, mit leicht versetztem Start. */
@@ -77,10 +86,15 @@ export function Today() {
     const weekFrom = startOfWeek(today)
     const weekTo = endOfWeek(today)
 
-    const todaySessions = store.sessions.filter((s) => s.date === today)
-    const todayMinutes = sumMinutes(todaySessions)
+    // Gezählt wird mit dem laufenden Timer, aufgelistet ohne ihn: ein Block,
+    // der noch läuft, ist kein Eintrag, den man anfassen könnte.
+    const counted = withRunning(store.sessions, store.running)
 
-    const weekPoints = dailySeries(store.sessions, weekFrom, weekTo)
+    const todaySessions = store.sessions.filter((s) => s.date === today)
+    const todayCounted = filterRange(counted, today, today)
+    const todayMinutes = sumMinutes(todayCounted)
+
+    const weekPoints = dailySeries(counted, weekFrom, weekTo)
     const weekMinutes = sumMinutes(weekPoints)
     // Das Wochenziel ist die Summe der sieben Tagesziele — nicht die Summe
     // der Fach-Wochenziele. Sonst stünden zwei Wochenziele nebeneinander,
@@ -90,16 +104,19 @@ export function Today() {
 
     // Vorwoche zum Vergleich — dieselben sieben Wochentage davor.
     const prevMinutes = sumMinutes(
-      dailySeries(store.sessions, addDays(weekFrom, -7), addDays(weekTo, -7)),
+      dailySeries(counted, addDays(weekFrom, -7), addDays(weekTo, -7)),
     )
 
-    const streak = goalStreak(store.sessions, (date) => goalForDate(goals, date), today)
+    const streak = goalStreak(counted, (date) => goalForDate(goals, date), today)
     const forecast = projection(weekPoints, weekTarget, today)
-    const trend = dailySeries(store.sessions, addDays(today, -13), today)
+    const trend = dailySeries(counted, addDays(today, -13), today)
 
     return {
+      counted,
       todaySessions,
+      todayCounted,
       todayMinutes,
+      runningMinutes: store.running?.minutes ?? 0,
       weekPoints,
       weekMinutes,
       prevMinutes,
@@ -112,13 +129,13 @@ export function Today() {
       trend,
       trendGoals: trend.map((p) => goalForDate(goals, p.date)),
     }
-  }, [store.sessions, store.settings.daily_goals, today])
+  }, [store.sessions, store.running, store.settings.daily_goals, today])
 
   // Woraus die heutige Zeit besteht. Nach Palettenreihenfolge angeordnet,
   // damit nebeneinanderliegende Flächen unterscheidbar bleiben.
   const todaySegments = useMemo(() => {
     const byId = new Map<string, number>()
-    for (const s of view.todaySessions) {
+    for (const s of view.todayCounted) {
       byId.set(s.subject_id, (byId.get(s.subject_id) ?? 0) + s.minutes)
     }
     const used = store.subjects.filter((s) => (byId.get(s.id) ?? 0) > 0)
@@ -129,14 +146,14 @@ export function Today() {
       color: seriesColor(s.color_slot),
       inkOnFill: inkOnFill(s.color_slot),
     }))
-  }, [view.todaySessions, store.subjects])
+  }, [view.todayCounted, store.subjects])
 
   // Woraus die Woche besteht — die vier stärksten Fächer stehen in der
   // Kennzahlenzeile unter dem Wochendiagramm.
   const weekSubjects = useMemo(() => {
     const keys = new Set(view.weekPoints.map((p) => p.date))
     const byId = new Map<string, number>()
-    for (const s of store.sessions) {
+    for (const s of view.counted) {
       if (!keys.has(s.date)) continue
       byId.set(s.subject_id, (byId.get(s.subject_id) ?? 0) + s.minutes)
     }
@@ -150,7 +167,7 @@ export function Today() {
       .filter((item) => item.minutes > 0)
       .sort((a, b) => b.minutes - a.minutes)
       .slice(0, 4)
-  }, [view.weekPoints, store.sessions, store.subjects])
+  }, [view.weekPoints, view.counted, store.subjects])
 
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
@@ -271,6 +288,11 @@ export function Today() {
                     ? `noch ${formatMinutes(remaining)}`
                     : 'Ziel erreicht'}
               </p>
+              {view.runningMinutes > 0 ? (
+                <p className="stat__hint" style={{ marginTop: 3 }}>
+                  davon {formatMinutes(view.runningMinutes)} aus dem laufenden Timer
+                </p>
+              ) : null}
             </div>
             <span className="spacer" />
             <span className={cheer ? 'goalburst goalburst--on' : 'goalburst'}>

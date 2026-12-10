@@ -11,7 +11,7 @@ import { Stats } from './views/Stats'
 import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
 import { startPointerMagnet } from './lib/pointerMagnet'
-import { goalForDate, goalStreak } from './lib/stats'
+import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
 import type { Session } from './data/types'
 
@@ -138,7 +138,7 @@ export function App() {
   const name = store.settings.display_name.trim()
   const today = todayKey()
   const streak = goalStreak(
-    store.sessions,
+    withRunning(store.sessions, store.running),
     (date) => goalForDate(store.settings.daily_goals, date),
     today,
   )

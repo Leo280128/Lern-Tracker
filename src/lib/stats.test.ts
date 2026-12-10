@@ -13,6 +13,7 @@ import {
   subjectBreakdown,
   sumMinutes,
   weekGoal,
+  withRunning,
 } from './stats'
 import type { Session, Subject } from '../data/types'
 
@@ -403,5 +404,22 @@ describe('Hinweis auf Nacharbeit', () => {
 
   it('schweigt vor dem ersten Eintrag überhaupt', () => {
     expect(goalStreak([], goal, '2026-12-07').makeUpMinutes).toBeNull()
+  })
+})
+
+describe('withRunning', () => {
+  const sessions = [{ subject_id: 'a', date: '2026-12-10', minutes: 30, focus: null }]
+
+  it('gibt dieselbe Liste zurück, wenn nichts läuft', () => {
+    // Identität, nicht nur Gleichheit: die Memos der Ansichten hängen daran.
+    expect(withRunning(sessions, null)).toBe(sessions)
+  })
+
+  it('hängt den laufenden Block an, ohne die Einträge zu verändern', () => {
+    const running = { subject_id: 'b', date: '2026-12-10', minutes: 7, focus: null }
+    const all = withRunning(sessions, running)
+    expect(all).toHaveLength(2)
+    expect(sumMinutes(all)).toBe(37)
+    expect(sessions).toHaveLength(1)
   })
 })

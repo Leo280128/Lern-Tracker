@@ -34,6 +34,7 @@ import {
   records,
   subjectBreakdown,
   sumMinutes,
+  withRunning,
 } from '../lib/stats'
 
 type Mode = 'week' | 'month' | 'year' | 'all'
@@ -115,6 +116,15 @@ export function Stats() {
     [store.sessions, subjectFilter],
   )
 
+  // Der laufende Timer zählt in jeder Summe mit — beim Fachfilter aber nur,
+  // wenn er zu dem gefilterten Fach gehört. Die Rekorde bleiben außen vor:
+  // ein Block, der noch läuft, ist keine längste Sitzung.
+  const running = store.running
+  const runningScoped =
+    running && (subjectFilter === 'all' || running.subject_id === subjectFilter) ? running : null
+  const counted = useMemo(() => withRunning(scoped, runningScoped), [scoped, runningScoped])
+  const countedAll = useMemo(() => withRunning(store.sessions, running), [store.sessions, running])
+
   const data = useMemo(() => {
     const visibleTo = range.to > today ? today : range.to
     const granularity = pickGranularity(range.from, range.to)
@@ -125,7 +135,7 @@ export function Stats() {
     // Monatsbalken wird dagegen bis heute geschnitten, sonst hinge am Jahr ein
     // halbes Jahr Leere.
     const chartTo = granularity === 'day' ? range.to : visibleTo
-    const chartPoints = dailySeries(scoped, range.from, chartTo)
+    const chartPoints = dailySeries(counted, range.from, chartTo)
     const points = chartPoints.filter((p) => p.date <= today)
 
     // Wenige Tage werden mit dem Wochentag beschriftet — "Mo" sagt mehr als "07".
@@ -143,11 +153,11 @@ export function Stats() {
     const active = activeDays(points)
 
     const prev = range.previous
-      ? sumMinutes(dailySeries(scoped, range.previous.from, range.previous.to))
+      ? sumMinutes(dailySeries(counted, range.previous.from, range.previous.to))
       : null
 
     const subjects = subjectBreakdown(
-      store.sessions,
+      countedAll,
       subjectFilter === 'all'
         ? store.allSubjects
         : store.allSubjects.filter((s) => s.id === subjectFilter),
@@ -158,7 +168,7 @@ export function Stats() {
 
     const goals = store.settings.daily_goals
     const goalFor = (date: string) => goalForDate(goals, date)
-    const streak = goalStreak(store.sessions, goalFor, today, { from: range.from, to: visibleTo })
+    const streak = goalStreak(countedAll, goalFor, today, { from: range.from, to: visibleTo })
 
     return {
       points,
@@ -173,7 +183,7 @@ export function Stats() {
       streak,
       records: records(scoped, goalFor, today),
     }
-  }, [scoped, range, store.sessions, store.allSubjects, store.settings.daily_goals, subjectFilter, today])
+  }, [scoped, counted, countedAll, range, store.allSubjects, store.settings.daily_goals, subjectFilter, today])
 
   const segments = useMemo(() => {
     const withTime = data.subjects.filter((s) => s.minutes > 0)
@@ -437,20 +447,20 @@ export function Stats() {
         <div className="grid grid--3 grid--split">
           <StatTile
             label={`Seit ${formatDateShort(earliest)}`}
-            value={formatMinutes(sumMinutes(store.sessions))}
+            value={formatMinutes(sumMinutes(countedAll))}
             hint={`${store.sessions.length} Einträge · ${Math.max(1, diffDays(earliest, today) + 1)} Tage`}
           />
           <StatTile
             label="Dieses Jahr"
             value={formatMinutes(
-              sumMinutes(dailySeries(store.sessions, startOfYear(today), endOfYear(today))),
+              sumMinutes(dailySeries(countedAll, startOfYear(today), endOfYear(today))),
             )}
           />
           <StatTile
             label="Schnitt pro Woche"
             value={formatMinutes(
               Math.round(
-                (sumMinutes(store.sessions) / Math.max(1, diffDays(earliest, today) + 1)) * 7,
+                (sumMinutes(countedAll) / Math.max(1, diffDays(earliest, today) + 1)) * 7,
               ),
             )}
             hint="über den gesamten Zeitraum"

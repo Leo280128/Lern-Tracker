@@ -77,6 +77,18 @@ export function settle(
   return { snapshot: current, rollovers }
 }
 
+/**
+ * Die bisher gesammelten Arbeitsminuten — gerundet wie beim Eintragen.
+ *
+ * Gerundet und nicht abgeschnitten, damit die Zahl im Tagesstand genau die
+ * ist, die beim Speichern in den Eintrag wandert: sonst spränge sie beim
+ * „Eintragen“ um eine Minute.
+ */
+export function workMinutes(snapshot: TimerSnapshot | null, now: number): number {
+  if (!snapshot) return 0
+  return Math.round(workMs(snapshot, now) / 60_000)
+}
+
 export function startSnapshot(subjectId: string, pomodoro: boolean, now: number): TimerSnapshot {
   return {
     subjectId,

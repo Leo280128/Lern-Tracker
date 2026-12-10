@@ -13,6 +13,9 @@ import { newId, nowStamp } from './ids'
 import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
 import { nextFreeSlot } from '../lib/palette'
+import { workMinutes } from '../lib/timer'
+import { todayKey } from '../lib/date'
+import type { SessionLike } from '../lib/stats'
 import type {
   ExportBundle,
   LocalSession,
@@ -21,6 +24,7 @@ import type {
   Session,
   Settings,
   Subject,
+  TimerSnapshot,
 } from './types'
 
 export interface SessionInput {
@@ -56,6 +60,12 @@ export interface StoreApi {
   allSubjects: Subject[]
   subjectById: Map<string, Subject>
   sessions: Session[]
+  /**
+   * Der laufende Timer als vorläufiger Eintrag — er zählt in allen
+   * Auswertungen mit, lange bevor er gespeichert wird. `null`, solange keine
+   * volle Minute zusammengekommen ist oder nichts läuft.
+   */
+  running: SessionLike | null
   settings: Settings
 
   addSession: (input: SessionInput) => Promise<string>
@@ -88,6 +98,31 @@ function replaceRows<T extends { id: string }>(rows: T[], updates: T[]): T[] {
   if (updates.length === 0) return rows
   const byId = new Map(updates.map((row) => [row.id, row]))
   return rows.map((row) => byId.get(row.id) ?? row)
+}
+
+/**
+ * Den laufenden Timer als vorläufigen Eintrag führen.
+ *
+ * Ohne ihn stünde der Tagesstand still, während man lernt, und spränge erst
+ * beim Eintragen. Nachgesehen wird sekündlich, neu gezeichnet nur beim
+ * Minutenwechsel: ein `setState` mit demselben Wert verwirft React.
+ */
+function useRunningBlock(timer: TimerSnapshot | null): SessionLike | null {
+  const [minutes, setMinutes] = useState(() => workMinutes(timer, Date.now()))
+
+  useEffect(() => {
+    setMinutes(workMinutes(timer, Date.now()))
+    // Steht der Timer oder läuft gerade eine Pause, wächst die Arbeitszeit
+    // nicht weiter — der einmal gelesene Stand bleibt richtig.
+    if (!timer?.running || timer.phase !== 'work') return
+    const id = window.setInterval(() => setMinutes(workMinutes(timer, Date.now())), 1000)
+    return () => window.clearInterval(id)
+  }, [timer])
+
+  return useMemo(() => {
+    if (!timer || minutes < 1) return null
+    return { subject_id: timer.subjectId, date: todayKey(), minutes, focus: null }
+  }, [timer, minutes])
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -180,6 +215,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const running = useRunningBlock(state.settings.timer)
+
   const api = useMemo<StoreApi>(() => {
     const visibleSubjects = state.subjects
       .filter((s) => !s.deleted_at)
@@ -201,6 +238,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       allSubjects: visibleSubjects,
       subjectById,
       sessions,
+      running,
       settings: state.settings,
 
       async addSession(input) {
@@ -346,7 +384,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       reload: load,
     }
-  }, [state, commit, load])
+  }, [state, running, commit, load])
 
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>
 }

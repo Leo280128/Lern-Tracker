@@ -17,7 +17,14 @@ import {
 } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
-import { activeDays, dailySeries, goalForDate, goalStreak, sumMinutes } from '../lib/stats'
+import {
+  activeDays,
+  dailySeries,
+  goalForDate,
+  goalStreak,
+  sumMinutes,
+  withRunning,
+} from '../lib/stats'
 import type { Session } from '../data/types'
 
 /**
@@ -48,6 +55,15 @@ export function Calendar() {
     [store.sessions, subjectFilter],
   )
 
+  // Der laufende Timer zählt mit — beim Fachfilter nur, wenn er zu dem
+  // gefilterten Fach gehört. Die Liste des gewählten Tages bleibt davon
+  // unberührt: ein laufender Block ist kein Eintrag.
+  const running = store.running
+  const runningScoped =
+    running && (subjectFilter === 'all' || running.subject_id === subjectFilter) ? running : null
+  const counted = useMemo(() => withRunning(scoped, runningScoped), [scoped, runningScoped])
+  const countedAll = useMemo(() => withRunning(store.sessions, running), [store.sessions, running])
+
   // Der erste Eintrag überhaupt — bewusst über alle Fächer, nicht über die
   // gefilterten. Sonst verschöbe ein Fachfilter die Zeitachse, und zwei
   // Fächer ließen sich nicht mehr vergleichen.
@@ -74,7 +90,7 @@ export function Calendar() {
     }
 
     const trimmed = from > yearStart
-    const points = dailySeries(scoped, from, to)
+    const points = dailySeries(counted, from, to)
 
     const months = Array.from({ length: 12 }, (_, index) => ({
       label: monthShort(index),
@@ -90,13 +106,13 @@ export function Calendar() {
       active: activeDays(points),
       best: months.reduce((a, b) => (b.minutes > a.minutes ? b : a), { label: '–', minutes: 0 }),
       streak: goalStreak(
-        store.sessions,
+        countedAll,
         (date) => goalForDate(store.settings.daily_goals, date),
         today,
         { from, to },
       ),
     }
-  }, [scoped, year, today, firstEntry, store.sessions, store.settings.daily_goals])
+  }, [counted, countedAll, year, today, firstEntry, store.settings.daily_goals])
 
   const daySessions = selected ? store.sessions.filter((s) => s.date === selected) : []
 

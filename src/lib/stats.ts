@@ -95,6 +95,18 @@ export function filterRange<T extends SessionLike>(sessions: T[], from: ISODate,
 }
 
 /** Summiert alles, was Minuten trägt — Sessions wie aggregierte Tagespunkte. */
+/**
+ * Die Einträge plus den laufenden Timer-Block.
+ *
+ * Alles, was einen Stand zeigt — Tagesziel, Wochensumme, Serie, Diagramme —,
+ * rechnet damit; wer einzelne Einträge auflistet oder bearbeitet, nimmt die
+ * gespeicherten. Läuft nichts, kommt die Liste unverändert zurück, damit
+ * Memos nicht grundlos neu rechnen.
+ */
+export function withRunning(sessions: SessionLike[], running: SessionLike | null): SessionLike[] {
+  return running ? [...sessions, running] : sessions
+}
+
 export function sumMinutes(items: { minutes: number }[]): number {
   let total = 0
   for (const item of items) total += item.minutes
