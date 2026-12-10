@@ -77,12 +77,12 @@
   --accent-ink: #11427f;
   --accent-wash: rgba(43, 127, 255, 0.12);
   --accent-ring: rgba(43, 127, 255, 0.34);
-  /* Der Timer darf aus der Reihe tanzen: er ist das einzige Element, das
-     wirklich läuft, und das soll man von der anderen Seite des Zimmers
-     sehen. Alles, was Daten zeigt, bleibt blau. */
-  --timer-from: #e8641f;
-  --timer-to: #f3a062;
-  --timer-glow: rgba(232, 100, 31, 0.6);
+  /* Der Ring bleibt im Akzent — zwei Ringe nebeneinander in zwei Farben
+     waren einer zu viel. Dass er läuft, sagt jetzt der Schein, nicht die
+     Farbe. Warm ist nur noch die Flamme. */
+  --timer-from: var(--accent);
+  --timer-to: var(--accent-2);
+  --timer-glow: rgba(43, 127, 255, 0.6);
 
   --radius-xl: 26px;
   --radius-lg: 20px;
@@ -159,9 +159,9 @@
     --accent-ink: #dbe9ff;
     --accent-wash: rgba(74, 155, 255, 0.14);
     --accent-ring: rgba(74, 155, 255, 0.38);
-    --timer-from: #ff8a4c;
-    --timer-to: #ffc49a;
-    --timer-glow: rgba(255, 138, 76, 0.66);
+    --timer-from: var(--accent);
+    --timer-to: var(--accent-2);
+    --timer-glow: rgba(74, 155, 255, 0.66);
 
     --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
     --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
@@ -230,9 +230,9 @@
   --accent-ink: #dbe9ff;
   --accent-wash: rgba(74, 155, 255, 0.14);
   --accent-ring: rgba(74, 155, 255, 0.38);
-  --timer-from: #ff8a4c;
-  --timer-to: #ffc49a;
-  --timer-glow: rgba(255, 138, 76, 0.66);
+  --timer-from: var(--accent);
+  --timer-to: var(--accent-2);
+  --timer-glow: rgba(74, 155, 255, 0.66);
 
   --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 20px 44px -28px rgba(0, 0, 0, 0.85);
   --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.36), 0 30px 58px -24px rgba(0, 0, 0, 0.95);
