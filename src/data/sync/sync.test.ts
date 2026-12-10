@@ -102,6 +102,27 @@ function session(overrides: Partial<LocalSession> = {}): LocalSession {
   }
 }
 
+/** Eine Eintragszeile, wie der Server sie liefert. */
+function remoteSession(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'ses-1',
+    user_id: 'user-1',
+    subject_id: 'sub-1',
+    date: '2026-12-09',
+    minutes: 90,
+    topic: '',
+    note: '',
+    focus: null,
+    source: 'manual',
+    started_at: null,
+    ended_at: null,
+    created_at: STAMP,
+    updated_at: STAMP,
+    deleted_at: null,
+    ...overrides,
+  }
+}
+
 let openDb: typeof import('../db') | null = null
 
 /**
@@ -313,12 +334,34 @@ describe('Pull', () => {
     state.selects = []
     await sync.syncNow()
 
-    // Der Merker steht jetzt auf dem jüngsten gesehenen Zeitstempel …
+    // Gefragt wird ab dem jüngsten gesehenen Zeitstempel, zehn Minuten
+    // zurückgesetzt: so fällt keine Zeile durchs Raster, die hinterherkommt.
     expect(state.selects.find((call) => call.table === 'subjects')?.since).toBe(
-      '2026-12-07T12:00:00.000Z',
+      '2026-12-07T11:50:00.000Z',
     )
-    // … und dieselbe Zeile kommt kein zweites Mal.
+    // Dieselbe Zeile wird trotzdem nicht doppelt angelegt.
     expect((await db.readAll()).subjects).toHaveLength(2)
+  })
+
+  it('holt eine Zeile nach, die zwischen zwei Abfragen hinten eingereiht wurde', async () => {
+    const { db, sync } = await freshModules()
+
+    // Erster Abgleich: dieses Gerät sieht einen Eintrag von 12:00:06 und
+    // merkt sich diesen Zeitstempel als Stand.
+    state.remote['sessions'] = [remoteSession({ id: 'ses-ipad', updated_at: '2026-12-09T12:00:06+00:00' })]
+    await sync.syncNow()
+    expect((await db.readAll()).sessions.map((s) => s.id)).toEqual(['ses-ipad'])
+
+    // Das andere Gerät hatte kurz davor geschrieben — mit seiner eigenen Uhr
+    // und damit mit einem älteren Zeitstempel. Auf dem Server wird die Zeile
+    // erst jetzt sichtbar. Ein Merker, der strikt nach vorn fragt, läuft an
+    // ihr für immer vorbei.
+    state.remote['sessions'].push(
+      remoteSession({ id: 'ses-imac', minutes: 210, updated_at: '2026-12-09T12:00:05+00:00' }),
+    )
+    await sync.syncNow()
+
+    expect((await db.readAll()).sessions.map((s) => s.id).sort()).toEqual(['ses-imac', 'ses-ipad'])
   })
 
   it('füllt fehlende Felder einer alten Einstellungs-Zeile auf', async () => {

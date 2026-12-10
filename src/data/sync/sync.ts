@@ -20,6 +20,38 @@ const VISIBLE_SYNC_MS = 20_000
 const HIDDEN_SYNC_MS = 120_000
 const PULL_KEY = (table: SyncTable) => `pull:${table}`
 
+/**
+ * Wie weit hinter den eigenen Stand jede Abfrage zurückgreift.
+ *
+ * Der Zeitstempel einer Zeile kommt von der Uhr des Geräts, das sie
+ * geschrieben hat, und wird gesetzt, bevor sie auf dem Server landet. Zwei
+ * Geräte schreiben damit nicht in derselben Reihenfolge, in der ihre Zeilen
+ * sichtbar werden: eine Zeile mit 12:00:05 kann nach einer mit 12:00:06
+ * ankommen. Wer dann nur noch „alles nach 12:00:06“ holt, läuft an ihr für
+ * immer vorbei — genau so verschwindet ein Eintrag, der auf dem einen Gerät
+ * steht und auf dem anderen nie auftaucht. Deshalb überlappt jede Abfrage.
+ * Doppelt geholte Zeilen kosten nichts: gleich alte werden nicht geschrieben.
+ */
+const PULL_OVERLAP_MS = 10 * 60_000
+
+/**
+ * Tabellen, die seit dem Start noch keinen vollständigen Abgleich hatten.
+ *
+ * Einmal pro Start wird alles geholt statt nur das Neue. Das ist bei diesem
+ * Datenbestand eine Abfrage von wenigen Kilobyte und holt alles zurück, was
+ * ein Gerät je übersprungen hat — auch das, was vor der Überlappung durchs
+ * Raster gefallen ist.
+ */
+const needFullPull = new Set<SyncTable>(TABLES)
+
+/** Startpunkt der nächsten Abfrage: der eigene Stand, ein Stück zurückgesetzt. */
+function pullFrom(table: SyncTable, marker: string): string {
+  if (needFullPull.has(table)) return EPOCH
+  const parsed = Date.parse(marker)
+  if (Number.isNaN(parsed)) return EPOCH
+  return new Date(parsed - PULL_OVERLAP_MS).toISOString()
+}
+
 export type SyncPhase = 'idle' | 'running' | 'offline' | 'error' | 'unconfigured' | 'signed-out'
 
 export interface SyncStatus {
@@ -133,16 +165,17 @@ async function run(): Promise<void> {
     }
 
     for (const table of TABLES) {
-      const since = (await getMeta<string>(PULL_KEY(table))) ?? EPOCH
+      const marker = (await getMeta<string>(PULL_KEY(table))) ?? EPOCH
       const { data, error } = await client
         .from(table)
         .select('*')
-        .gt('updated_at', since)
+        .gt('updated_at', pullFrom(table, marker))
         .order('updated_at', { ascending: true })
       if (error) {
         failures.push(`${table}: ${error.message}`)
         continue
       }
+      needFullPull.delete(table)
 
       const remote = (data ?? [])
         .map(({ user_id: _userId, ...rest }) => normalizeTimestamps(rest))
@@ -166,7 +199,9 @@ async function run(): Promise<void> {
         await putRows(table, prepared as unknown as AnyLocalRow[])
         changed = true
       }
-      await setMeta(PULL_KEY(table), latestStamp(remote, since))
+      // Der eigene Stand ist der Rückfallwert, nicht der überlappte
+      // Startpunkt — sonst liefe der Merker bei jeder Abfrage zurück.
+      await setMeta(PULL_KEY(table), latestStamp(remote, marker))
     }
 
     if (changed) emitRemoteChange()
@@ -217,7 +252,10 @@ function describeFailures(failures: string[]): string {
 
 /** Nach einem Login einmal alles neu holen. */
 export async function resetPullMarkers(): Promise<void> {
-  for (const table of TABLES) await setMeta(PULL_KEY(table), EPOCH)
+  for (const table of TABLES) {
+    needFullPull.add(table)
+    await setMeta(PULL_KEY(table), EPOCH)
+  }
 }
 
 let started = false

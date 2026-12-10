@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { putRows, readAll, wipeData } from './db'
-import { planDedupe } from './dedupe'
+import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
@@ -127,14 +127,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // Gleichnamige Fächer zusammenführen. Aus der Zeit mit zufälligen
-        // Start-IDs können Paare in der Datenbank liegen; eines bleibt, die
-        // Einträge des anderen ziehen um. Die Änderung ist als zu
-        // synchronisieren markiert und räumt damit auch das zweite Gerät auf.
+        // Fächerliste in Ordnung bringen: gleichnamige Fächer zusammenführen
+        // und Einträge, deren Fach dabei weggefallen ist, umhängen. Die
+        // Änderungen sind als zu synchronisieren markiert und räumen damit
+        // auch auf dem zweiten Gerät auf.
         let subjects = data.subjects
         let sessions = data.sessions
-        const plan = planDedupe(subjects, sessions, nowStamp())
-        if (plan.subjects.length > 0) {
+        const plan = planRepair(subjects, sessions, nowStamp())
+        if (plan.subjects.length > 0 || plan.sessions.length > 0) {
           await putRows('subjects', plan.subjects)
           await putRows('sessions', plan.sessions)
           subjects = replaceRows(subjects, plan.subjects)

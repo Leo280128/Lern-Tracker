@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planDedupe } from './dedupe'
+import { planRepair } from './repair'
 import { seedSubjects } from './seed'
 import type { LocalSession, LocalSubject } from './types'
 
@@ -42,9 +42,9 @@ function session(overrides: Partial<LocalSession> = {}): LocalSession {
   }
 }
 
-describe('planDedupe', () => {
+describe('planRepair', () => {
   it('lässt eine saubere Liste in Ruhe', () => {
-    const plan = planDedupe(
+    const plan = planRepair(
       [subject({ id: 'a', name: 'Mathe' }), subject({ id: 'b', name: 'Bio' })],
       [session()],
       NOW,
@@ -57,7 +57,7 @@ describe('planDedupe', () => {
     const seeded = seedSubjects().find((s) => s.name === 'Mathe')!
     const stray = subject({ id: 'zufall-1', name: 'Mathe', created_at: STAMP })
 
-    const plan = planDedupe([stray, seeded], [], NOW)
+    const plan = planRepair([stray, seeded], [], NOW)
 
     expect(plan.subjects.map((s) => s.id)).toEqual(['zufall-1'])
     expect(plan.subjects[0]!.deleted_at).toBe(NOW)
@@ -73,7 +73,7 @@ describe('planDedupe', () => {
       session({ id: 's3', subject_id: 'zufall-1', deleted_at: STAMP }),
     ]
 
-    const plan = planDedupe([seeded, stray], sessions, NOW)
+    const plan = planRepair([seeded, stray], sessions, NOW)
 
     // Nur der noch sichtbare Eintrag zieht um; der gelöschte bleibt liegen.
     expect(plan.sessions.map((s) => s.id)).toEqual(['s1'])
@@ -88,8 +88,8 @@ describe('planDedupe', () => {
 
     // Dieselben Zeilen, andere Reihenfolge: dasselbe Ergebnis. Sonst behielte
     // das iPad ein anderes Fach als der iMac.
-    const first = planDedupe([a, b], [], NOW).subjects.map((s) => s.id)
-    const second = planDedupe([b, a], [], NOW).subjects.map((s) => s.id)
+    const first = planRepair([a, b], [], NOW).subjects.map((s) => s.id)
+    const second = planRepair([b, a], [], NOW).subjects.map((s) => s.id)
     expect(first).toEqual(second)
     // Das älter angelegte Fach bleibt.
     expect(first).toEqual(['aaa'])
@@ -101,15 +101,55 @@ describe('planDedupe', () => {
       subject({ id: 'b', name: 'Erdkunde', created_at: '2026-11-03T00:00:00.000Z' }),
       subject({ id: 'c', name: 'ERDKUNDE', created_at: '2026-11-05T00:00:00.000Z' }),
     ]
-    expect(planDedupe(rows, [], NOW).subjects.map((s) => s.id)).toEqual(['b', 'c'])
+    expect(planRepair(rows, [], NOW).subjects.map((s) => s.id)).toEqual(['b', 'c'])
   })
 
-  it('rührt archivierte und gelöschte Fächer nicht an', () => {
+  it('löscht weder archivierte noch bereits gelöschte Fächer', () => {
     const rows = [
       subject({ id: 'a', name: 'Bio' }),
       subject({ id: 'b', name: 'Bio', archived: true }),
       subject({ id: 'c', name: 'Bio', deleted_at: STAMP }),
     ]
-    expect(planDedupe(rows, [], NOW).subjects).toHaveLength(0)
+    expect(planRepair(rows, [], NOW).subjects).toHaveLength(0)
+  })
+
+  describe('verwaiste Einträge', () => {
+    it('hängt einen Eintrag am gelöschten Fach an das gleichnamige lebende um', () => {
+      // Genau der Fall, der eine gestern eingetragene Zeit verschwinden
+      // lässt: das andere Gerät hat die Dublette aufgelöst, der Eintrag kam
+      // erst danach an und zeigt noch auf das gelöschte Fach.
+      const rows = [
+        subject({ id: 'bio-bleibt', name: 'Bio' }),
+        subject({ id: 'bio-weg', name: 'Bio', deleted_at: STAMP }),
+      ]
+      const sessions = [session({ id: 's1', subject_id: 'bio-weg', minutes: 210 })]
+
+      const plan = planRepair(rows, sessions, NOW)
+
+      expect(plan.subjects).toHaveLength(0)
+      expect(plan.sessions).toHaveLength(1)
+      expect(plan.sessions[0]!.subject_id).toBe('bio-bleibt')
+      expect(plan.sessions[0]!.minutes).toBe(210)
+      expect(plan.sessions[0]!.dirty).toBe(1)
+    })
+
+    it('nimmt ein archiviertes Fach nur, wenn es kein offenes gibt', () => {
+      const rows = [
+        subject({ id: 'alt', name: 'Latein', archived: true }),
+        subject({ id: 'weg', name: 'Latein', deleted_at: STAMP }),
+      ]
+      const plan = planRepair(rows, [session({ subject_id: 'weg' })], NOW)
+      expect(plan.sessions[0]!.subject_id).toBe('alt')
+    })
+
+    it('lässt einen Eintrag liegen, wenn es das Fach gar nicht mehr gibt', () => {
+      // Ein selbst gelöschtes Fach ohne Nachfolger: hier gibt es nichts zu
+      // raten, der Eintrag bleibt, wo er ist.
+      const rows = [subject({ id: 'weg', name: 'Chemie', deleted_at: STAMP })]
+      expect(planRepair(rows, [session({ subject_id: 'weg' })], NOW)).toEqual({
+        subjects: [],
+        sessions: [],
+      })
+    })
   })
 })
