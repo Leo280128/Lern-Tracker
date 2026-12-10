@@ -2,11 +2,16 @@
  *  wird ein wenig größer und neigt sich dorthin, wo der Zeiger steht —
  *  es geht also mit, statt stur liegen zu bleiben.
  *
- *  Mit dem Finger gibt es keinen Zeiger, den man verfolgen könnte. Darum
- *  läuft das nur, solange wirklich eine Maus oder ein Trackpad hängt. Am
- *  iPad entscheidet sich das mitten im Betrieb: Magic Keyboard dran, und
- *  `pointer: fine` wird wahr. Die Abfrage wird deshalb bei jeder Bewegung
- *  neu gelesen, nicht einmal beim Start. */
+ *  Mit dem Finger gibt es keinen Zeiger, den man verfolgen könnte. Welches
+ *  Gerät gerade zeigt, steht am Ereignis selbst: `pointerType`. Danach
+ *  richtet sich der Effekt, und nach nichts sonst.
+ *
+ *  Vorher stand hier zusätzlich `(hover: hover) and (pointer: fine)`, und
+ *  genau daran lag es, dass am iPad nichts passierte: diese Abfragen
+ *  beschreiben das *erste* Eingabegerät, und das bleibt dort der Finger,
+ *  auch wenn ein Magic Keyboard mit Trackpad hängt. Die Frage „gibt es
+ *  einen Zeiger?“ war ohnehin die falsche — richtig ist „hat sich gerade
+ *  einer bewegt?“, und die beantwortet jedes Ereignis von selbst. */
 
 /** Alles, was sich angefahren anfühlen soll. Verschachtelt gewinnt das
  *  innerste Element: wer auf einen Wochentag in der Karte zeigt, bewegt
@@ -16,7 +21,6 @@ const TARGETS = [
   '.btn',
   '.chip',
   '.nav__item',
-  '.rail__btn',
   '.side__item',
   '.segmented__btn',
   '.skyline__day',
@@ -32,7 +36,6 @@ function clear(element: HTMLElement): void {
 }
 
 export function startPointerMagnet(): () => void {
-  const fine = window.matchMedia('(hover: hover) and (pointer: fine)')
   const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   let current: HTMLElement | null = null
@@ -66,7 +69,7 @@ export function startPointerMagnet(): () => void {
   }
 
   const move = (event: PointerEvent) => {
-    if (event.pointerType === 'touch' || !fine.matches || still.matches) {
+    if (event.pointerType === 'touch' || still.matches) {
       if (current) drop()
       return
     }

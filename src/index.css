@@ -2195,7 +2195,10 @@ textarea {
     border-color var(--t-quick) ease;
 }
 
-@media (hover: hover) and (pointer: fine) {
+/* `any-hover` statt `hover`: Letzteres beschreibt das *erste* Eingabegerät,
+   und das bleibt am iPad der Finger, auch wenn ein Magic Keyboard hängt.
+   Mit `hover` blieb der Zeigereffekt dort stumm. */
+@media (any-hover: hover) and (any-pointer: fine) {
   .card:hover {
     border-color: var(--border-strong);
     box-shadow:
@@ -2236,22 +2239,24 @@ textarea {
   --swell: 1.07;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .is-pointed {
-    /* Hinlaufen schnell, damit es am Zeiger klebt. Zurück federt es in
-       der längeren Dauer der Grundregel, weil die Klasse dann weg ist. */
-    transition-duration: var(--t-press);
-    transform:
-      perspective(560px)
-      translate3d(
-        calc(var(--mx, 0) * var(--pull, 3px)),
-        calc(var(--my, 0) * var(--pull, 3px) + var(--rise, 0px)),
-        0
-      )
-      rotateY(calc(var(--mx, 0) * var(--tilt, 3deg)))
-      rotateX(calc(var(--my, 0) * var(--tilt, 3deg) * -1))
-      scale(var(--swell, 1.04));
-  }
+/* Ohne Media Query: die Klasse setzt pointerMagnet.ts, und der tut das
+   nur, wenn sich wirklich ein Zeiger bewegt hat. Das ist die genauere
+   Bedingung — sie fragt nicht, welche Geräte es geben *könnte*, sondern
+   welches gerade etwas getan hat. */
+.is-pointed {
+  /* Hinlaufen schnell, damit es am Zeiger klebt. Zurück federt es in
+     der längeren Dauer der Grundregel, weil die Klasse dann weg ist. */
+  transition-duration: var(--t-press);
+  transform:
+    perspective(560px)
+    translate3d(
+      calc(var(--mx, 0) * var(--pull, 3px)),
+      calc(var(--my, 0) * var(--pull, 3px) + var(--rise, 0px)),
+      0
+    )
+    rotateY(calc(var(--mx, 0) * var(--tilt, 3deg)))
+    rotateX(calc(var(--my, 0) * var(--tilt, 3deg) * -1))
+    scale(var(--swell, 1.04));
 }
 
 /* ----- Druck --------------------------------------------------------
@@ -2305,7 +2310,7 @@ textarea {
   transition: filter var(--t-quick) ease;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) and (any-pointer: fine) {
   .skyline__day:hover .skyline__block,
   .goalweek__day:hover .goalweek__fill {
     filter: brightness(1.14) saturate(1.05);
