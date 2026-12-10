@@ -123,6 +123,24 @@ function remoteSession(overrides: Record<string, unknown> = {}): Record<string, 
   }
 }
 
+/** Eine Einstellungszeile, wie der Server sie liefert. */
+function remoteSettings(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    user_id: 'user-1',
+    id: 'singleton',
+    display_name: 'Leopold',
+    daily_goals: [90, 90, 90, 90, 90, 90, 90],
+    timer: null,
+    pomodoro_work: 25,
+    pomodoro_break: 5,
+    pomodoro_long_break: 15,
+    pomodoro_cycle: 4,
+    theme: 'system',
+    updated_at: STAMP,
+    ...overrides,
+  }
+}
+
 let openDb: typeof import('../db') | null = null
 
 /**
@@ -178,7 +196,7 @@ describe('Push', () => {
     await db.putRows('subjects', [subject()])
     await db.putRows('sessions', [session()])
     const { defaultSettings } = await import('../seed')
-    await db.putRows('settings', [defaultSettings()])
+    await db.putRows('settings', [{ ...defaultSettings(), updated_at: STAMP, dirty: 1 }])
 
     await sync.syncNow()
 
@@ -451,7 +469,8 @@ describe('Teilausfall', () => {
     await db.putRows('subjects', [subject()])
     await db.putRows('sessions', [session()])
     const { defaultSettings } = await import('../seed')
-    await db.putRows('settings', [defaultSettings()])
+    // Selbst eingestellt, also hochzuladen — die reine Erstbelegung wäre es nicht.
+    await db.putRows('settings', [{ ...defaultSettings(), updated_at: STAMP, dirty: 1 }])
 
     // So verhält sich Postgres, wenn eine Spalte fehlt.
     state.upsertError = (table) =>
@@ -470,5 +489,47 @@ describe('Teilausfall', () => {
     expect(status.message).toContain('daily_goals')
     // Bei einer fehlenden Spalte steht in der Meldung, was zu tun ist.
     expect(status.message).toContain('schema.sql')
+  })
+})
+
+describe('Erstbelegung eines leeren Geräts', () => {
+  /**
+   * Der Fall, der Leopold mehrfach die Wochentagsziele gekostet hat: nach
+   * einer Neuinstallation ist die lokale Datenbank leer, die App legt ihre
+   * Startwerte an — und schob sie früher als jüngste Fassung auf den Server,
+   * wo sie die echten Ziele überschrieben.
+   */
+  it('lädt die Startwerte nicht hoch und übernimmt den Stand vom Server', async () => {
+    const { db, sync } = await freshModules()
+    const { defaultSettings, seedSubjects } = await import('../seed')
+    await db.putRows('settings', [defaultSettings()])
+    await db.putRows('subjects', seedSubjects())
+
+    const goals = [240, 240, 240, 300, 120, 420, 180]
+    state.remote['settings'] = [remoteSettings({ daily_goals: goals })]
+
+    await sync.syncNow()
+
+    // Nichts von der Erstbelegung geht nach oben.
+    expect(state.upserts.map((call) => call.table)).toEqual([])
+
+    // Und der echte Stand kommt herunter.
+    const stored = await db.readAll()
+    expect(stored.settings?.daily_goals).toEqual(goals)
+    expect(stored.settings?.display_name).toBe('Leopold')
+  })
+
+  it('behält eine selbst gesetzte Einstellung gegen eine ältere Serverzeile', async () => {
+    const { db, sync } = await freshModules()
+    const { defaultSettings } = await import('../seed')
+    const mine = [240, 240, 240, 300, 120, 420, 180]
+    await db.putRows('settings', [
+      { ...defaultSettings(), daily_goals: mine, updated_at: '2026-12-10T09:00:00.000Z', dirty: 1 },
+    ])
+    state.remote['settings'] = [remoteSettings({ updated_at: '2026-12-09T09:00:00.000Z' })]
+
+    await sync.syncNow()
+
+    expect((await db.readAll()).settings?.daily_goals).toEqual(mine)
   })
 })

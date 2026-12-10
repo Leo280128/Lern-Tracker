@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { clearDirty, getDirty, getMeta, putRows, readAll, setMeta, type AnyLocalRow } from '../db'
 import { normalizeSettings } from '../seed'
-import { nowStamp } from '../ids'
+import { EPOCH, nowStamp } from '../ids'
 import { emitRemoteChange, onLocalChange } from '../bus'
 import type { LocalSettings, SyncTable } from '../types'
 import { getClient } from './supabase'
@@ -14,7 +14,7 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   sessions: 'id',
   settings: 'user_id',
 }
-const EPOCH = '1970-01-01T00:00:00.000Z'
+
 /** Abgleich-Takt, je nachdem ob das Fenster vorn ist. */
 const VISIBLE_SYNC_MS = 20_000
 const HIDDEN_SYNC_MS = 120_000

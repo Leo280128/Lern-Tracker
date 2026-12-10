@@ -1,5 +1,5 @@
 import type { LocalSession, LocalSettings, LocalSubject, Settings, TimerSnapshot } from './types'
-import { nowStamp } from './ids'
+import { EPOCH } from './ids'
 
 /**
  * Vorbelegung beim allerersten Start — in den Einstellungen frei änderbar.
@@ -24,8 +24,14 @@ export const DEFAULT_DAILY_GOAL = 90
 export const DAYS_PER_WEEK = 7
 export const DEFAULT_WEEKLY_GOAL = 180
 
+/**
+ * Die Erstbelegung ist keine Eingabe des Nutzers, sondern ein Platzhalter.
+ * Deshalb trägt sie den Zeitstempel EPOCH und gilt nicht als geändert:
+ * Sie wird nie hochgeladen und verliert beim Abgleich gegen jede Zeile,
+ * die wirklich jemand gesetzt hat. Vorher überschrieb ein Gerät mit leerer
+ * Datenbank — nach einer Neuinstallation etwa — damit den echten Stand.
+ */
 export function seedSubjects(): LocalSubject[] {
-  const now = nowStamp()
   return START_SUBJECTS.map((s, index) => ({
     id: s.id,
     name: s.name,
@@ -33,13 +39,14 @@ export function seedSubjects(): LocalSubject[] {
     weekly_goal_minutes: DEFAULT_WEEKLY_GOAL,
     sort_order: index,
     archived: false,
-    created_at: now,
-    updated_at: now,
+    created_at: EPOCH,
+    updated_at: EPOCH,
     deleted_at: null,
-    dirty: 1,
+    dirty: 0,
   }))
 }
 
+/** Siehe `seedSubjects`: Platzhalter, kein eingestellter Wert. */
 export function defaultSettings(): LocalSettings {
   return {
     id: 'singleton',
@@ -51,8 +58,8 @@ export function defaultSettings(): LocalSettings {
     pomodoro_long_break: 15,
     pomodoro_cycle: 4,
     theme: 'system',
-    updated_at: nowStamp(),
-    dirty: 1,
+    updated_at: EPOCH,
+    dirty: 0,
   }
 }
 
