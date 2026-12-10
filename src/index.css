@@ -1388,34 +1388,115 @@ textarea {
   }
 }
 
-/* Tagesziele: je Wochentag ein Feld, nebeneinander solange Platz ist. */
-.goal-grid {
+/* ===== Tagesziele als Wochenprofil ==================================
+   Sieben Säulen statt sieben Zahlenfeldern. Die Höhe zeigt auf einen
+   Blick, wie die Woche verteilt ist — welcher Tag der schwere ist und
+   welcher der leichte. Angetippt wird ein Tag, gestellt wird er mit
+   demselben Drehrad wie jede andere Dauer in der App.
+   =================================================================== */
+.goalweek {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
 }
 
-/* Eigener Rahmen je Zeile: nebeneinander gesetzt läsen sich Name und Feld
-   sonst über die Spaltengrenze hinweg falsch zusammen. */
-.goal-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 5px 5px 12px;
-  border-radius: 12px;
-  background: var(--track);
+.goalweek__day {
+  display: grid;
+  grid-template-rows: 16px 1fr auto;
+  justify-items: center;
+  align-items: end;
+  gap: 6px;
+  padding: 6px 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
 
-.goal-row__day {
-  flex: 1;
-  min-width: 0;
+.goalweek__day:hover {
+  background: var(--surface-2);
+}
+
+.goalweek__day--on {
+  border-color: var(--accent-ring);
+  background: var(--accent-wash);
+}
+
+.goalweek__value {
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
 
-.goal-row .input {
-  width: 92px;
-  flex: none;
-  text-align: right;
+.goalweek__track {
+  position: relative;
+  width: 100%;
+  max-width: 46px;
+  height: 110px;
+  border-radius: var(--radius-sm);
+  background: var(--track);
+}
+
+/* Ein Mindeststück Höhe, damit auch 10 min noch als Säule lesbar sind
+   und nicht als Haarlinie am Boden verschwinden. */
+.goalweek__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 5px;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: height 0.2s ease;
+}
+
+.goalweek__name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.goalweek__day--today .goalweek__name {
+  color: var(--accent);
+}
+
+.goalweek__day--on .goalweek__value,
+.goalweek__day--on .goalweek__name {
+  color: var(--ink);
+}
+
+/* Unter den Säulen der ausgewählte Tag: Name links, Drehrad darunter. */
+.goalweek__editor {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.goalweek__pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goalweek__picked {
+  font-weight: 650;
+}
+
+@media (max-width: 430px) {
+  .goalweek {
+    gap: 2px;
+  }
+  .goalweek__track {
+    max-width: 32px;
+    height: 92px;
+  }
+  .goalweek__day {
+    padding: 6px 0 8px;
+  }
 }
 
 .chart__goal {

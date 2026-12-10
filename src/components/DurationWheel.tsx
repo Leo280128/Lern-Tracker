@@ -150,19 +150,24 @@ function Wheel({ label, unit, values, value, onChange }: WheelProps) {
   )
 }
 
-const HOURS = [0, 1, 2, 3, 4, 5, 6]
 const MINUTES = Array.from({ length: 60 }, (_, index) => index)
 
 type Props = {
   /** Gesamtdauer in Minuten. */
   minutes: number
   onChange: (minutes: number) => void
+  /** Kleinste erlaubte Dauer. Eine Session von null Minuten ist keine,
+   *  ein Tagesziel von null Minuten dagegen schon: ein freier Tag. */
+  min?: number
+  /** Größte wählbare Stundenzahl — die Länge des linken Rads. */
+  maxHours?: number
 }
 
-/** Stunden und Minuten als zwei Räder, wie der Timer auf dem iPhone.
- *  Null geht nicht — eine Dauer von 0 min wäre kein Timer. */
-export function DurationWheel({ minutes, onChange }: Props) {
-  const total = Math.max(1, Math.min(6 * 60 + 59, Math.round(minutes)))
+/** Stunden und Minuten als zwei Räder, wie der Timer auf dem iPhone. */
+export function DurationWheel({ minutes, onChange, min = 1, maxHours = 6 }: Props) {
+  const hourValues = Array.from({ length: maxHours + 1 }, (_, index) => index)
+  const ceiling = maxHours * 60 + 59
+  const total = Math.max(min, Math.min(ceiling, Math.round(minutes)))
   const hours = Math.floor(total / 60)
   const mins = total % 60
 
@@ -178,7 +183,7 @@ export function DurationWheel({ minutes, onChange }: Props) {
     const current = latest.current
     const next =
       part === 'hours' ? value * 60 + (current % 60) : Math.floor(current / 60) * 60 + value
-    latest.current = Math.max(1, next)
+    latest.current = Math.max(min, Math.min(ceiling, next))
     onChange(latest.current)
   }
 
@@ -194,7 +199,7 @@ export function DurationWheel({ minutes, onChange }: Props) {
         <Wheel
           label="Stunden"
           unit="Stunden"
-          values={HOURS}
+          values={hourValues}
           value={hours}
           onChange={(next) => write('hours', next)}
         />

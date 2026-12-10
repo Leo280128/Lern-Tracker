@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
-import { formatMinutes, parseDuration } from '../lib/format'
-import { todayKey } from '../lib/date'
+import { DurationWheel } from '../components/DurationWheel'
+import { formatMinutes, formatClock } from '../lib/format'
+import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
@@ -48,6 +49,14 @@ function toCsv(bundle: ExportBundle): string {
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 
+/** Knapp genug für eine 46 px breite Säule: "4 h", "1:30", "45 min". */
+function shortGoal(minutes: number): string {
+  if (minutes <= 0) return 'frei'
+  if (minutes < 60) return `${minutes} min`
+  if (minutes % 60 === 0) return `${minutes / 60} h`
+  return formatClock(minutes)
+}
+
 export function Settings() {
   const store = useStore()
   const fileInput = useRef<HTMLInputElement | null>(null)
@@ -55,41 +64,34 @@ export function Settings() {
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
 
   const goals = store.settings.daily_goals
-  const [drafts, setDrafts] = useState(() => goals.map(String))
-
-  // Kommt vom anderen Gerät eine Änderung herein, sollen die Felder sie zeigen
-  // und nicht den alten Tippstand festhalten.
-  const stored = goals.join(',')
-  useEffect(() => {
-    setDrafts(stored.split(',').map((value) => String(Number(value))))
-  }, [stored])
+  const todayIndex = weekdayIndex(todayKey())
+  // Gedreht wird immer an genau einem Tag. Beim Öffnen ist das der heutige —
+  // der Tag, dessen Ziel man am ehesten nachjustieren will.
+  const [day, setDay] = useState(todayIndex)
 
   const writeGoals = (next: number[], message: string) => {
     void store.updateSettings({ daily_goals: next })
-    setDrafts(next.map(String))
     setStatus(message)
   }
 
-  const saveGoal = (index: number) => {
-    const parsed = parseDuration(drafts[index] ?? '')
-    if (parsed == null) {
-      setDrafts(goals.map(String))
-      return
-    }
-    if (parsed === goals[index]) return
+  const setGoal = (index: number, value: number) => {
+    if (value === goals[index]) return
     writeGoals(
-      goals.map((value, i) => (i === index ? parsed : value)),
-      `${WEEKDAYS[index]} gespeichert.`,
+      goals.map((current, i) => (i === index ? value : current)),
+      `${WEEKDAYS[index]}: ${formatMinutes(value, 'frei')}.`,
     )
   }
 
   const applyToAll = () => {
-    const parsed = parseDuration(drafts[0] ?? '')
-    if (parsed == null) return
-    writeGoals(goals.map(() => parsed), 'Für alle Wochentage übernommen.')
+    const value = goals[day] ?? 0
+    if (goals.every((current) => current === value)) return
+    writeGoals(goals.map(() => value), `${WEEKDAYS[day]} für alle Tage übernommen.`)
   }
 
   const weekTotal = goals.reduce((sum, value) => sum + value, 0)
+  // Maßstab aller Säulen: der höchste Tag. Ein Minimum von 1 hält die
+  // Rechnung heil, wenn (noch) kein Ziel gesetzt ist.
+  const peak = Math.max(1, ...goals)
 
   const setPomodoro = (key: 'pomodoro_work' | 'pomodoro_break' | 'pomodoro_long_break' | 'pomodoro_cycle', value: string) => {
     const parsed = Number(value)
@@ -125,29 +127,50 @@ export function Settings() {
               <span className="card__title">Tagesziele</span>
             <span className="stat__hint num">{formatMinutes(weekTotal)} pro Woche</span>
           </div>
-          <div className="goal-grid">
-            {WEEKDAYS.map((day, index) => (
-              <label className="goal-row" key={day}>
-                <span className="goal-row__day">{day}</span>
-                <input
-                  className="input num"
-                  inputMode="decimal"
-                  value={drafts[index] ?? ''}
-                  onChange={(event) =>
-                    setDrafts((prev) => prev.map((v, i) => (i === index ? event.target.value : v)))
-                  }
-                  onBlur={() => saveGoal(index)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur()
-                  }}
-                />
-              </label>
-            ))}
+          <div className="goalweek">
+            {WEEKDAYS.map((name, index) => {
+              const value = goals[index] ?? 0
+              const classes = [
+                'goalweek__day',
+                index === day ? 'goalweek__day--on' : '',
+                index === todayIndex ? 'goalweek__day--today' : '',
+              ]
+              return (
+                <button
+                  type="button"
+                  key={name}
+                  className={classes.filter(Boolean).join(' ')}
+                  aria-pressed={index === day}
+                  aria-label={`${name}: ${formatMinutes(value, 'kein Ziel')}`}
+                  onClick={() => setDay(index)}
+                >
+                  <span className="goalweek__value">{shortGoal(value)}</span>
+                  <span className="goalweek__track">
+                    {value > 0 && (
+                      <span
+                        className="goalweek__fill"
+                        style={{ height: `${Math.round((value / peak) * 100)}%` }}
+                      />
+                    )}
+                  </span>
+                  <span className="goalweek__name">{name.slice(0, 2)}</span>
+                </button>
+              )
+            })}
           </div>
-          <div className="row row--wrap" style={{ marginTop: 12 }}>
-            <button type="button" className="btn btn--sm" onClick={applyToAll}>
-              Montagswert für alle Tage
-            </button>
+          <div className="goalweek__editor">
+            <div className="goalweek__pick">
+              <span className="goalweek__picked">{WEEKDAYS[day]}</span>
+              <button type="button" className="btn btn--sm" onClick={applyToAll}>
+                Für alle Tage
+              </button>
+            </div>
+            <DurationWheel
+              minutes={goals[day] ?? 0}
+              onChange={(value) => setGoal(day, value)}
+              min={0}
+              maxHours={12}
+            />
           </div>
         </div>
 
