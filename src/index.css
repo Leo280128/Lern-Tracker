@@ -1455,8 +1455,11 @@ textarea {
   opacity: 1;
 }
 
-/* Liegt nur obendrauf und fängt nichts ab. */
-.flame__sheen {
+/* Die aufsteigenden Lichtballen. Die Weichzeichnung ist fest — bewegt
+   werden nur Ort und Deckkraft der Ballen darunter, also nichts, wofür
+   der Browser pro Bild einen Filter neu rechnen müsste. */
+.flame__heat {
+  filter: blur(4px);
   pointer-events: none;
 }
 

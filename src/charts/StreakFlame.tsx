@@ -14,11 +14,12 @@ interface Props {
  * kennt — zusammen mit dem Timer-Ring. Beides sind die Dinge, die gerade
  * laufen; alles, was bloß Daten zeigt, bleibt kühl.
  *
- * Die Form steht still. Was sich bewegt, ist das Licht darin: ein heller
- * Streifen wandert schräg durch die Glut, von unten links nach oben
- * rechts, und kehrt nahtlos zurück — der Verlauf wiederholt sich, und
- * verschoben wird er um genau eine Periode. Dazu atmet der Schein
- * dahinter.
+ * Die Form steht still. Was sich bewegt, ist die Glut darin: weiche
+ * Lichtballen steigen durch die Flamme auf, werden dabei heller und
+ * verlöschen oben wieder, und darunter verschiebt sich der Grundverlauf
+ * langsam. Ein gerader Streifen, der stur durchwandert, sähe nach
+ * poliertem Blech aus; was wabern soll, braucht mehrere Bewegungen mit
+ * verschiedenen Dauern, die sich überlagern und nie gleich aussehen.
  */
 
 /* Die Silhouette folgt der klassischen Signet-Flamme: eine Spitze, die
@@ -32,13 +33,41 @@ const OUTER =
 const INNER =
   'M49 62 C 54 76 63 83 63 96 C 63 108 57 114 50 114 C 43 114 37 108 37 96 C 37 87 41 83 44 74 C 46 83 48 72 49 62 Z'
 
-/* Anfang und Ende einer Periode des Schimmerns, in Koordinaten des
-   viewBox. Der Verlauf wiederholt sich (spreadMethod="repeat");
-   verschiebt man ihn um genau die Strecke zwischen beiden Punkten,
-   sieht niemand, wo die Schleife endet. */
-const SHEEN_FROM = { x: 0, y: 124 }
-const SHEEN_TO = { x: 56, y: 40 }
-const STEP = `${SHEEN_TO.x - SHEEN_FROM.x} ${SHEEN_TO.y - SHEEN_FROM.y}`
+/** Ein aufsteigender Lichtballen.
+ *
+ *  `cx`/`cy` sind Werteketten, keine Gerade von unten nach oben: der
+ *  Ballen schlängelt sich seitlich, während er steigt — daher das
+ *  Wabern. Die Deckkraft geht dabei von null auf `peak` und zurück auf
+ *  null, so braucht er keinen Rückweg, der zu sehen wäre. `begin` ist
+ *  negativ, damit die Ballen schon mitten in ihrer Bewegung stehen,
+ *  wenn die Seite aufgeht, statt alle gemeinsam unten zu starten. */
+interface Blob {
+  rx: number
+  ry: number
+  cx: string
+  cy: string
+  peak: number
+  dur: string
+  begin: string
+  cool?: boolean
+}
+
+const BLOBS: Blob[] = [
+  { rx: 17, ry: 25, cx: '42;51;39;54;58', cy: '112;90;68;44;22', peak: 1, dur: '4.3s', begin: '0s' },
+  { rx: 13, ry: 19, cx: '58;49;59;45;44', cy: '116;94;71;48;28', peak: 0.9, dur: '5.9s', begin: '-2.5s' },
+  { rx: 10, ry: 15, cx: '48;55;45;53;53', cy: '110;90;70;50;34', peak: 0.85, dur: '3.4s', begin: '-1.2s' },
+  // Der dunkle läuft mit: ohne ihn würde es nur heller, nicht unruhig.
+  {
+    rx: 20,
+    ry: 27,
+    cx: '52;43;55;41;38',
+    cy: '118;96;74;52;32',
+    peak: 0.75,
+    dur: '7.1s',
+    begin: '-3.3s',
+    cool: true,
+  },
+]
 
 export function StreakFlame({ days, size = 92 }: Props) {
   const id = useId().replace(/:/g, '')
@@ -75,10 +104,9 @@ export function StreakFlame({ days, size = 92 }: Props) {
       aria-label={`${days} Tage Serie`}
     >
       <defs>
-        {/* Der Verlauf selbst wandert: die Grenze zwischen Orange und
-            Rot schiebt sich langsam hoch und wieder herunter. Gelb bleibt
-            unten, Rot oben — die Flamme behält ihr Gesicht, nur die Glut
-            steht nicht still. */}
+        {/* Der Grundverlauf wandert langsam: die Grenze zwischen Orange
+            und Rot schiebt sich hoch und wieder herunter. Gelb bleibt
+            unten, Rot oben — die Flamme behält ihr Gesicht. */}
         <linearGradient id={`flame-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
           <stop offset="0" stopColor="#FFC524" />
           <stop offset="0.46" stopColor="#FB8A18">
@@ -99,9 +127,9 @@ export function StreakFlame({ days, size = 92 }: Props) {
             Flamme eine Nummer kleiner. */}
         <linearGradient id={`core-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
           <stop offset="0" stopColor="#FFD64C">
-            {/* Eigene Dauer, teilerfremd zu den anderen: sonst fielen
-                alle drei Bewegungen regelmäßig zusammen und man sähe
-                den Takt. */}
+            {/* Eigene Dauer, zu den anderen teilerfremd: sonst fielen
+                die Bewegungen regelmäßig zusammen und man sähe den
+                Takt. */}
             <animate
               attributeName="offset"
               values="0;0.34;0"
@@ -114,34 +142,26 @@ export function StreakFlame({ days, size = 92 }: Props) {
           </stop>
           <stop offset="1" stopColor="#FB7B16" />
         </linearGradient>
-        {/* Das Schimmern: ein schmaler heller Streifen auf sonst
-            durchsichtigem Grund, schräg zur Flammenachse. Er steht in
-            Koordinaten des viewBox statt in Anteilen der Form — nur so
-            ist es über Körper und innerer Zunge derselbe Streifen und
-            nicht zweimal derselbe Effekt in zwei Maßstäben. */}
-        <linearGradient
-          id={`sheen-${id}`}
-          gradientUnits="userSpaceOnUse"
-          x1={SHEEN_FROM.x}
-          y1={SHEEN_FROM.y}
-          x2={SHEEN_TO.x}
-          y2={SHEEN_TO.y}
-          spreadMethod="repeat"
-        >
-          <stop offset="0" stopColor="#FFEBA2" stopOpacity="0" />
-          <stop offset="0.3" stopColor="#FFEBA2" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#FFEBA2" stopOpacity="0.62" />
-          <stop offset="0.7" stopColor="#FFEBA2" stopOpacity="0" />
-          <stop offset="1" stopColor="#FFEBA2" stopOpacity="0" />
-          <animateTransform
-            attributeName="gradientTransform"
-            type="translate"
-            from="0 0"
-            to={STEP}
-            dur="3.1s"
-            repeatCount="indefinite"
-          />
-        </linearGradient>
+
+        <radialGradient id={`hot-${id}`}>
+          <stop offset="0" stopColor="#FFFBEA" stopOpacity="1" />
+          <stop offset="0.45" stopColor="#FFC83C" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#FFC83C" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`cool-${id}`}>
+          <stop offset="0" stopColor="#C4360D" stopOpacity="0.8" />
+          <stop offset="0.5" stopColor="#C4360D" stopOpacity="0.4" />
+          <stop offset="1" stopColor="#C4360D" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Die Ballen dürfen nur innerhalb der Flamme zu sehen sein. Der
+            Browser rechnet erst die Weichzeichnung und schneidet dann ab,
+            deshalb bleibt die Kontur scharf, obwohl drinnen alles
+            verschwimmt. */}
+        <clipPath id={`clip-${id}`}>
+          <path d={OUTER} />
+          <path d={INNER} />
+        </clipPath>
       </defs>
 
       {/* Der Schein: dieselbe Kontur, weichgezeichnet, dahinter. Die
@@ -151,10 +171,44 @@ export function StreakFlame({ days, size = 92 }: Props) {
       <path className="flame__body" d={OUTER} fill={`url(#flame-${id})`} />
       <path className="flame__core" d={INNER} fill={`url(#core-${id})`} />
 
-      {/* Zwei Pfade, ein Verlauf: deshalb läuft der Streifen über Körper
-          und Zunge als ein Stück hinweg. */}
-      <path className="flame__sheen" d={OUTER} fill={`url(#sheen-${id})`} />
-      <path className="flame__sheen" d={INNER} fill={`url(#sheen-${id})`} />
+      <g className="flame__heat" clipPath={`url(#clip-${id})`}>
+        {BLOBS.map((blob, i) => (
+          <ellipse
+            key={i}
+            cx={blob.cx.split(';')[0]}
+            cy={blob.cy.split(';')[0]}
+            rx={blob.rx}
+            ry={blob.ry}
+            opacity="0"
+            fill={`url(#${blob.cool ? 'cool' : 'hot'}-${id})`}
+          >
+            <animate
+              attributeName="cx"
+              values={blob.cx}
+              dur={blob.dur}
+              begin={blob.begin}
+              repeatCount="indefinite"
+            />
+            <animate
+              attributeName="cy"
+              values={blob.cy}
+              dur={blob.dur}
+              begin={blob.begin}
+              repeatCount="indefinite"
+            />
+            <animate
+              attributeName="opacity"
+              values={`0;${blob.peak};0`}
+              keyTimes="0;0.35;1"
+              calcMode="spline"
+              keySplines="0.3 0 0.5 1;0.5 0 0.7 1"
+              dur={blob.dur}
+              begin={blob.begin}
+              repeatCount="indefinite"
+            />
+          </ellipse>
+        ))}
+      </g>
 
       <text className="flame__count flame__count--on num" x="50" y="99">
         {days}
