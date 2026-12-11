@@ -22,16 +22,19 @@ interface Props {
  * verschiedenen Dauern, die sich überlagern und nie gleich aussehen.
  */
 
-/* Die Silhouette folgt der klassischen Signet-Flamme: eine Spitze, die
-   nach rechts kippt, links eine kleinere Zunge daneben, und unten kein
-   voller Bauch, sondern ein Hohlraum — die Flamme steht auf zwei
-   dünnen Sicheln, und in der Lücke dazwischen brennt die innere Zunge.
-   Erst der Hohlraum macht aus dem Tropfen eine Flamme. */
-const OUTER =
-  'M56 5 C 69 26 86 46 86 71 C 86 97 78 111 65 117 C 74 102 76 78 61 60 C 53 51 45 53 39 62 C 24 80 26 102 35 117 C 22 111 14 97 14 71 C 14 50 23 42 30 33 C 33 45 40 49 44 41 C 49 30 54 17 56 5 Z'
-
-const INNER =
-  'M49 62 C 54 76 63 83 63 96 C 63 108 57 114 50 114 C 43 114 37 108 37 96 C 37 87 41 83 44 74 C 46 83 48 72 49 62 Z'
+/* Die Silhouette ist aus der Vorlage abgemessen, nicht nachempfunden:
+   Zeile für Zeile wurde ermittelt, wo dort Farbe liegt und wo nicht,
+   und daraus sind die Stützpunkte dieser Kurve geworden. Daher die
+   krummen Zahlen.
+ *
+   Ein Zug, kein zweiter Pfad: die Spitze, die rechte Flanke hinunter
+   bis zur Fußspitze, von dort innen wieder hinauf bis unter die Decke
+   des Hohlraums, als Zapfen wieder herunter und über die linke Sichel
+   zurück nach oben. Der Hohlraum ist oben nur ein Spalt und öffnet
+   sich nach unten — das unterscheidet diese Flamme von einem Tropfen
+   mit Loch. */
+const FLAME =
+  'M46 4 C 54 11 69 22 76 36 C 82 44 89 56 89 70 C 89 88 81 102 65 111 C 72 107 76 86 65 70 C 61 65 56 58 51 54 C 48 55 46 62 46 71 C 46 79 44 83 39 88 C 38 82 37 77 36 72 C 33 77 28 86 27 95 C 28 103 31 108 35 111 C 27 107 13 93 11 79 C 11 70 14 56 21 47 C 29 38 42 22 46 4 Z'
 
 /** Ein aufsteigender Lichtballen.
  *
@@ -52,16 +55,35 @@ interface Blob {
   cool?: boolean
 }
 
+/* Die Wege führen durch die Sicheln und den Kopf, nicht durch die
+   Mitte: dort ist der Hohlraum, und was dort stiege, schnitte der
+   Ausschnitt ohnehin weg. */
 const BLOBS: Blob[] = [
-  { rx: 17, ry: 25, cx: '42;51;39;54;58', cy: '112;90;68;44;22', peak: 1, dur: '4.3s', begin: '0s' },
-  { rx: 13, ry: 19, cx: '58;49;59;45;44', cy: '116;94;71;48;28', peak: 0.9, dur: '5.9s', begin: '-2.5s' },
-  { rx: 10, ry: 15, cx: '48;55;45;53;53', cy: '110;90;70;50;34', peak: 0.85, dur: '3.4s', begin: '-1.2s' },
+  { rx: 16, ry: 24, cx: '30;23;20;27;41', cy: '110;92;70;44;16', peak: 1, dur: '4.3s', begin: '0s' },
+  {
+    rx: 14,
+    ry: 22,
+    cx: '68;75;78;66;50',
+    cy: '112;96;74;46;14',
+    peak: 0.9,
+    dur: '5.9s',
+    begin: '-2.5s',
+  },
+  {
+    rx: 11,
+    ry: 16,
+    cx: '45;53;46;55;50',
+    cy: '104;84;60;36;10',
+    peak: 0.85,
+    dur: '3.4s',
+    begin: '-1.2s',
+  },
   // Der dunkle läuft mit: ohne ihn würde es nur heller, nicht unruhig.
   {
     rx: 20,
-    ry: 27,
-    cx: '52;43;55;41;38',
-    cy: '118;96;74;52;32',
+    ry: 28,
+    cx: '52;41;58;44;46',
+    cy: '114;94;72;48;22',
     peak: 0.75,
     dur: '7.1s',
     begin: '-3.3s',
@@ -83,11 +105,9 @@ export function StreakFlame({ days, size = 92 }: Props) {
         role="img"
         aria-label="Keine laufende Serie"
       >
-        {/* Ausgegangen: nur die Kontur. Die innere Zunge gehört dazu,
-            sonst bliebe ein leerer Ring übrig statt einer Flamme. */}
-        <path className="flame__out" d={OUTER} />
-        <path className="flame__out" d={INNER} />
-        <text className="flame__count num" x="50" y="99">
+        {/* Ausgegangen: nur die Kontur. */}
+        <path className="flame__out" d={FLAME} />
+        <text className="flame__count num" x="50" y="105">
           {days}
         </text>
       </svg>
@@ -104,15 +124,16 @@ export function StreakFlame({ days, size = 92 }: Props) {
       aria-label={`${days} Tage Serie`}
     >
       <defs>
-        {/* Der Grundverlauf wandert langsam: die Grenze zwischen Orange
-            und Rot schiebt sich hoch und wieder herunter. Gelb bleibt
-            unten, Rot oben — die Flamme behält ihr Gesicht. */}
-        <linearGradient id={`flame-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
-          <stop offset="0" stopColor="#FFC524" />
-          <stop offset="0.46" stopColor="#FB8A18">
+        {/* Senkrecht, Gelb oben, Rot unten — wie in der Vorlage, die
+            Werte sind aus ihr ausgelesen. Die Grenze dazwischen
+            verschiebt sich langsam hoch und wieder herunter, damit der
+            Verlauf nicht festgenagelt wirkt. */}
+        <linearGradient id={`flame-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FEC601" />
+          <stop offset="0.5" stopColor="#FF8201">
             <animate
               attributeName="offset"
-              values="0.28;0.64;0.28"
+              values="0.34;0.66;0.34"
               keyTimes="0;0.5;1"
               calcMode="spline"
               keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
@@ -120,27 +141,7 @@ export function StreakFlame({ days, size = 92 }: Props) {
               repeatCount="indefinite"
             />
           </stop>
-          <stop offset="1" stopColor="#F04A1B" />
-        </linearGradient>
-        {/* Die innere Zunge trägt denselben Verlauf, nur eine Spur heller
-            — in der Vorlage ist sie kein weißer Kern, sondern dieselbe
-            Flamme eine Nummer kleiner. */}
-        <linearGradient id={`core-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
-          <stop offset="0" stopColor="#FFD64C">
-            {/* Eigene Dauer, zu den anderen teilerfremd: sonst fielen
-                die Bewegungen regelmäßig zusammen und man sähe den
-                Takt. */}
-            <animate
-              attributeName="offset"
-              values="0;0.34;0"
-              keyTimes="0;0.5;1"
-              calcMode="spline"
-              keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-          </stop>
-          <stop offset="1" stopColor="#FB7B16" />
+          <stop offset="1" stopColor="#FA3D02" />
         </linearGradient>
 
         <radialGradient id={`hot-${id}`}>
@@ -159,17 +160,15 @@ export function StreakFlame({ days, size = 92 }: Props) {
             deshalb bleibt die Kontur scharf, obwohl drinnen alles
             verschwimmt. */}
         <clipPath id={`clip-${id}`}>
-          <path d={OUTER} />
-          <path d={INNER} />
+          <path d={FLAME} />
         </clipPath>
       </defs>
 
       {/* Der Schein: dieselbe Kontur, weichgezeichnet, dahinter. Die
           Unschärfe wird einmal gerechnet, bewegt wird die Deckkraft. */}
-      <path className="flame__glow" d={OUTER} fill={`url(#flame-${id})`} />
+      <path className="flame__glow" d={FLAME} fill={`url(#flame-${id})`} />
 
-      <path className="flame__body" d={OUTER} fill={`url(#flame-${id})`} />
-      <path className="flame__core" d={INNER} fill={`url(#core-${id})`} />
+      <path className="flame__body" d={FLAME} fill={`url(#flame-${id})`} />
 
       <g className="flame__heat" clipPath={`url(#clip-${id})`}>
         {BLOBS.map((blob, i) => (
@@ -210,7 +209,10 @@ export function StreakFlame({ days, size = 92 }: Props) {
         ))}
       </g>
 
-      <text className="flame__count flame__count--on num" x="50" y="99">
+      {/* Die Zahl sitzt in der Öffnung der Flamme, also auf dem
+          Kartengrund und nicht mehr auf der Glut — deshalb trägt sie die
+          normale Textfarbe statt des Dunkelbraun von vorher. */}
+      <text className="flame__count flame__count--on num" x="50" y="105">
         {days}
       </text>
     </svg>

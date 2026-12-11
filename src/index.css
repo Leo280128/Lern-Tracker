@@ -1449,12 +1449,6 @@ textarea {
   }
 }
 
-/* Die innere Zunge steht jetzt frei im Hohlraum statt auf dem Körper
-   zu liegen; halb durchsichtig würde sie dort verblassen. */
-.flame__core {
-  opacity: 1;
-}
-
 /* Die aufsteigenden Lichtballen. Die Weichzeichnung ist fest — bewegt
    werden nur Ort und Deckkraft der Ballen darunter, also nichts, wofür
    der Browser pro Bild einen Filter neu rechnen müsste. */
@@ -1464,16 +1458,19 @@ textarea {
 }
 
 .flame__count {
-  /* Die Zahl sitzt auf der inneren Zunge, und die ist schmaler als der
-     frühere volle Bauch — zweistellig passte 30px nicht mehr. */
-  font-size: 23px;
+  /* Die Zahl sitzt in der Öffnung der Flamme. Zweistellig misst sie
+     dort knapp 30 Einheiten, der Hohlraum ist auf dieser Höhe 40
+     breit — mehr geht nicht. */
+  font-size: 27px;
   font-weight: 700;
   text-anchor: middle;
   fill: var(--ink-muted);
 }
 
+/* Kein Dunkelbraun mehr: unter der Zahl liegt jetzt der Kartengrund,
+   nicht die Glut. Also die Schriftfarbe der Karte, hell wie dunkel. */
 .flame__count--on {
-  fill: #3a2200;
+  fill: var(--ink);
 }
 
 /* Wer auf Bewegung verzichten will, bekommt eine ruhige Flamme — kein
