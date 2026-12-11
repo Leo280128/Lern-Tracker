@@ -1455,6 +1455,11 @@ textarea {
   opacity: 1;
 }
 
+/* Liegt nur obendrauf und fängt nichts ab. */
+.flame__sheen {
+  pointer-events: none;
+}
+
 .flame__count {
   /* Die Zahl sitzt auf der inneren Zunge, und die ist schmaler als der
      frühere volle Bauch — zweistellig passte 30px nicht mehr. */
@@ -1471,7 +1476,11 @@ textarea {
 /* Wer auf Bewegung verzichten will, bekommt eine ruhige Flamme — kein
    Dauerflackern am Bildschirmrand. */
 @media (prefers-reduced-motion: reduce) {
-  .flame animate {
+  /* `animate` gibt es nicht mehr, `animateTransform` schon: das
+     Schimmern bleibt stehen, der Streifen friert ein, wo er gerade
+     steht. */
+  .flame animate,
+  .flame animateTransform {
     display: none;
   }
 
