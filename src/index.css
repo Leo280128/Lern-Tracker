@@ -77,10 +77,10 @@
   --accent-ink: #11427f;
   --accent-wash: rgba(43, 127, 255, 0.12);
   /* Die Marke der aktiven Seite in der Seitenleiste: eine gefüllte
-     Pille, die zum neuen Punkt gleitet. Hell fast schwarz, dunkel fast
-     weiß — in beiden Fällen die Umkehr der Leiste, damit sie sich aus
-     ihr heraushebt statt sich einzufügen. */
-  --pill: #1d1d1f;
+     Pille, die zum neuen Punkt gleitet. Sie liegt im Akzentblau, aber
+     dunkler als der Akzent selbst — hell genug zum Blau, dunkel genug,
+     dass weiße Schrift darauf lesbar bleibt (Kontrast 5,2:1). */
+  --pill: #1a66e0;
   --pill-ink: #ffffff;
   --accent-ring: rgba(43, 127, 255, 0.34);
   /* Der Ring bleibt im Akzent — zwei Ringe nebeneinander in zwei Farben
@@ -164,8 +164,8 @@
     --accent-2: #7fbcff;
     --accent-ink: #dbe9ff;
     --accent-wash: rgba(74, 155, 255, 0.14);
-    --pill: #eef2f8;
-    --pill-ink: #11161f;
+    --pill: #8fc3ff;
+    --pill-ink: #0b1a33;
     --accent-ring: rgba(74, 155, 255, 0.38);
     --timer-from: var(--accent);
     --timer-to: var(--accent-2);
@@ -237,8 +237,8 @@
   --accent-2: #7fbcff;
   --accent-ink: #dbe9ff;
   --accent-wash: rgba(74, 155, 255, 0.14);
-  --pill: #eef2f8;
-  --pill-ink: #11161f;
+  --pill: #8fc3ff;
+  --pill-ink: #0b1a33;
   --accent-ring: rgba(74, 155, 255, 0.38);
   --timer-from: var(--accent);
   --timer-to: var(--accent-2);
@@ -754,7 +754,7 @@ textarea {
   cursor: pointer;
 }
 
-/* Aktiv ist eine dunkle Pille. Die Fläche selbst liegt als eigenes
+/* Aktiv ist eine blaue Pille. Die Fläche selbst liegt als eigenes
    Element darunter (.side__pill) und gleitet beim Seitenwechsel von der
    alten Stelle zur neuen — ein Hintergrund je Punkt könnte das nicht,
    er kann nur ein- und ausblenden. */
