@@ -41,17 +41,8 @@ export function SessionList({
           >
             <button
               type="button"
-              className="btn btn--ghost"
+              className="btn btn--ghost srow"
               onClick={() => onEdit(session)}
-              style={{
-                width: '100%',
-                justifyContent: 'flex-start',
-                borderRadius: 0,
-                padding: '10px 4px',
-                textAlign: 'left',
-                fontWeight: 400,
-                color: 'var(--ink)',
-              }}
             >
               <span
                 className="swatch"

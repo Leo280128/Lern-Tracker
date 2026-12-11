@@ -990,6 +990,21 @@ textarea {
   color: var(--ink);
 }
 
+/* ----- Eine Zeile der Eintragsliste --------------------------------
+   Was der Zeigereffekt mit ihr tun darf, steht weiter unten bei der
+   Bewegung — hier nur, wie sie aussieht. */
+.srow {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  /* Die graue Fläche beim Überfahren war ein Rechteck mit scharfen
+     Ecken — als einziges in der App. */
+  border-radius: var(--radius);
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+}
+
 .btn--danger {
   color: var(--critical);
   border-color: color-mix(in srgb, var(--critical) 36%, transparent);
@@ -2241,6 +2256,18 @@ textarea {
   --pull: 2.5px;
   --tilt: 5deg;
   --swell: 1.055;
+}
+
+/* Die Listenzeile ist so breit wie die Karte. Bei dieser Breite schöbe
+   das Maß 1,055 aus der Zeile darüber ihre rechte Kante über den
+   Kartenrand hinaus — und die Karte schneidet ab, die Minuten rechts
+   verschwanden. Sie rückt deshalb nur mit, ohne zu wachsen und ohne
+   sich zu drehen. Muss nach `.btn` stehen: gleiche Spezifität, es
+   entscheidet die Reihenfolge. */
+.srow {
+  --pull: 2px;
+  --tilt: 0deg;
+  --swell: 1;
 }
 
 .skyline__day,
