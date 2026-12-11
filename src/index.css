@@ -2051,12 +2051,18 @@ textarea {
   --t-quick: 0.22s;
   --t-move: 0.34s;
   --t-grow: 0.55s;
+  /* Der Seitenaufbau darf länger dauern als eine Bedienung: er ist das
+     einzige, was man beim Laden sieht, und soll auch gesehen werden. */
+  --t-enter: 0.58s;
 }
 
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(44px) scale(0.965);
+  }
+  60% {
+    opacity: 1;
   }
   to {
     opacity: 1;
@@ -2162,29 +2168,30 @@ textarea {
    könnte die Karte nicht mehr anheben. */
 .view > .page-head,
 .view .card {
-  animation: rise-in var(--t-move) var(--ease-out) backwards;
+  animation: rise-in var(--t-enter) var(--ease-out) backwards;
 }
 
 /* Der Versatz ist gedeckelt: eine Ansicht mit zehn Karten soll nicht
-   zehnmal so lange brauchen wie eine mit zwei. */
+   zehnmal so lange brauchen wie eine mit zwei. Nach dem fünften Block
+   kommen alle weiteren gemeinsam. */
 .view .card:nth-child(2) {
-  animation-delay: 55ms;
+  animation-delay: 90ms;
 }
 
 .view .card:nth-child(3) {
-  animation-delay: 110ms;
+  animation-delay: 180ms;
 }
 
 .view .card:nth-child(4) {
-  animation-delay: 165ms;
+  animation-delay: 270ms;
 }
 
 .view .card:nth-child(5) {
-  animation-delay: 220ms;
+  animation-delay: 360ms;
 }
 
 .view .card:nth-child(n + 6) {
-  animation-delay: 270ms;
+  animation-delay: 430ms;
 }
 
 /* ----- Blöcke heben sich unter dem Zeiger --------------------------- */
