@@ -1434,12 +1434,16 @@ textarea {
   }
 }
 
+/* Die innere Zunge steht jetzt frei im Hohlraum statt auf dem Körper
+   zu liegen; halb durchsichtig würde sie dort verblassen. */
 .flame__core {
-  opacity: 0.88;
+  opacity: 1;
 }
 
 .flame__count {
-  font-size: 30px;
+  /* Die Zahl sitzt auf der inneren Zunge, und die ist schmaler als der
+     frühere volle Bauch — zweistellig passte 30px nicht mehr. */
+  font-size: 23px;
   font-weight: 700;
   text-anchor: middle;
   fill: var(--ink-muted);

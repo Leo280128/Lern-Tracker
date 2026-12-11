@@ -19,16 +19,24 @@ interface Props {
  * dritten — durch die ungleichen Perioden wiederholt sich das Flackern
  * nicht sichtbar.
  */
+/* Die Silhouette folgt der klassischen Signet-Flamme: eine Spitze, die
+   nach rechts kippt, links eine kleinere Zunge daneben, und unten kein
+   voller Bauch, sondern ein Hohlraum — die Flamme steht auf zwei
+   dünnen Sicheln, und in der Lücke dazwischen brennt die innere Zunge.
+   Erst der Hohlraum macht aus dem Tropfen eine Flamme.
+
+   Alle drei Fassungen haben dieselbe Zahl und Art von Segmenten; sonst
+   könnte der Browser nicht zwischen ihnen überblenden. */
 const OUTER = [
-  'M50 6 C 58 30 78 40 78 66 C 78 92 66 112 50 112 C 34 112 22 92 22 66 C 22 46 32 40 38 24 C 42 40 46 44 50 34 Z',
-  'M50 11 C 62 32 80 42 80 68 C 80 94 66 112 50 112 C 34 112 20 94 20 68 C 20 48 30 38 36 20 C 44 38 44 46 50 30 Z',
-  'M50 3 C 56 28 76 38 76 63 C 76 90 66 112 50 112 C 34 112 24 90 24 63 C 24 44 34 42 41 27 C 40 42 48 46 50 37 Z',
+  'M56 5 C 69 26 86 46 86 71 C 86 97 78 111 65 117 C 74 102 76 78 61 60 C 53 51 45 53 39 62 C 24 80 26 102 35 117 C 22 111 14 97 14 71 C 14 50 23 42 30 33 C 33 45 40 49 44 41 C 49 30 54 17 56 5 Z',
+  'M58 3 C 71 24 88 45 88 71 C 88 98 79 112 66 118 C 76 102 78 76 62 58 C 54 49 45 51 38 61 C 23 79 25 103 34 118 C 21 112 12 98 12 71 C 12 49 22 40 29 29 C 32 44 39 48 43 40 C 49 27 56 15 58 3 Z',
+  'M54 8 C 67 29 84 48 84 71 C 84 96 77 110 64 116 C 72 102 74 80 60 63 C 52 54 46 56 40 64 C 26 81 28 101 36 116 C 24 110 16 96 16 71 C 16 52 24 45 31 37 C 34 48 41 52 45 44 C 50 33 53 19 54 8 Z',
 ]
 
 const INNER = [
-  'M50 52 C 56 65 65 72 65 85 C 65 99 58 107 50 107 C 42 107 35 99 35 85 C 35 75 41 70 44 59 C 46 70 48 73 50 63 Z',
-  'M50 58 C 58 68 67 74 67 86 C 67 100 58 107 50 107 C 42 107 33 100 33 86 C 33 76 40 72 43 63 C 47 73 48 75 50 67 Z',
-  'M50 48 C 55 63 63 70 63 84 C 63 98 58 107 50 107 C 42 107 37 98 37 84 C 37 74 42 68 45 56 C 46 68 49 72 50 60 Z',
+  'M49 62 C 54 76 63 83 63 96 C 63 108 57 114 50 114 C 43 114 37 108 37 96 C 37 87 41 83 44 74 C 46 83 48 72 49 62 Z',
+  'M50 67 C 56 79 65 85 65 97 C 65 109 57 114 50 114 C 43 114 35 109 35 97 C 35 88 40 85 43 77 C 46 86 48 76 50 67 Z',
+  'M49 58 C 53 74 61 81 61 95 C 61 107 57 114 50 114 C 43 114 39 107 39 95 C 39 85 42 79 45 70 C 46 80 48 69 49 58 Z',
 ]
 
 const seq = (paths: string[]) => `${paths.join(';')};${paths[0]}`
@@ -47,8 +55,11 @@ export function StreakFlame({ days, size = 92 }: Props) {
         role="img"
         aria-label="Keine laufende Serie"
       >
+        {/* Ausgegangen: nur die Kontur. Die innere Zunge gehört dazu,
+            sonst bliebe ein leerer Ring übrig statt einer Flamme. */}
         <path className="flame__out" d={OUTER[0]} />
-        <text className="flame__count num" x="50" y="97">
+        <path className="flame__out" d={INNER[0]} />
+        <text className="flame__count num" x="50" y="99">
           {days}
         </text>
       </svg>
@@ -65,14 +76,17 @@ export function StreakFlame({ days, size = 92 }: Props) {
       aria-label={`${days} Tage Serie`}
     >
       <defs>
-        <linearGradient id={`flame-${id}`} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" stopColor="#FFC94A" />
-          <stop offset="0.45" stopColor="#FFA81C" />
-          <stop offset="1" stopColor="#F2701A" />
+        <linearGradient id={`flame-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
+          <stop offset="0" stopColor="#FFC524" />
+          <stop offset="0.48" stopColor="#FB8A18" />
+          <stop offset="1" stopColor="#F04A1B" />
         </linearGradient>
-        <linearGradient id={`core-${id}`} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" stopColor="#FFF6D2" />
-          <stop offset="1" stopColor="#FFD24A" />
+        {/* Die innere Zunge trägt denselben Verlauf, nur eine Spur heller
+            — in der Vorlage ist sie kein weißer Kern, sondern dieselbe
+            Flamme eine Nummer kleiner. */}
+        <linearGradient id={`core-${id}`} x1="0.1" y1="1" x2="0.9" y2="0">
+          <stop offset="0" stopColor="#FFD64C" />
+          <stop offset="1" stopColor="#FB7B16" />
         </linearGradient>
       </defs>
 
@@ -90,7 +104,7 @@ export function StreakFlame({ days, size = 92 }: Props) {
         <animate attributeName="d" dur="1.1s" repeatCount="indefinite" values={seq(INNER)} />
       </path>
 
-      <text className="flame__count flame__count--on num" x="50" y="97">
+      <text className="flame__count flame__count--on num" x="50" y="99">
         {days}
       </text>
     </svg>
