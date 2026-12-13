@@ -7,21 +7,25 @@
 :root {
   color-scheme: light;
 
-  --plane: #eceef3;
-  /* Die dunkle Icon-Schiene ist in beiden Themes dunkel. */
-  --plane-2: #f3f5f9;
-  /* Kein Umgebungslicht mehr: ruhige Fläche, die Farbe steckt in den Kacheln. */
-  --glow-a: transparent;
-  --glow-b: transparent;
+  /* Der Untergrund trägt wieder Farbe, denn Glas lebt davon, dass etwas
+     durchscheint. Auf einer toten Fläche ist Glas nur Grau. */
+  --plane: #c3d0ea;
+  --plane-2: #e8edfa;
+  --glow-a: rgba(43, 127, 255, 0.34);
+  --glow-b: rgba(146, 108, 236, 0.28);
 
-  --surface: #ffffff;
+  /* Milchglas: durchlässig, nicht weiß. --surface-solid bleibt deckend —
+     für alles, worin Text ruhig stehen muss (Dialog, Trefferliste). */
+  --surface: rgba(255, 255, 255, 0.45);
   --surface-solid: #ffffff;
-  --surface-2: #f3f5f9;
-  --surface-3: #ffffff;
+  --surface-2: rgba(255, 255, 255, 0.82);
+  --surface-3: rgba(255, 255, 255, 0.92);
 
   --ink: #0d1424;
   --ink-2: #51607b;
-  --ink-muted: #76829a;
+  /* Eine Spur dunkler als früher: die Karte ist jetzt Glas und damit
+     nicht mehr reinweiß, der kleine Text braucht den Kontrast zurück. */
+  --ink-muted: #646f88;
   --ink-on-fill: #ffffff;
 
   --grid: rgba(16, 24, 40, 0.07);
@@ -31,10 +35,15 @@
   --border: rgba(16, 24, 40, 0.07);
   --border-strong: rgba(16, 24, 40, 0.14);
 
-  /* Flach: keine Lichtkante, kein Reflex, keine Milchglasscheibe. */
-  --edge: transparent;
-  --specular: transparent;
-  --blur: none;
+  /* Glas: heller Rand, Lichtkante oben links, Schattenkante unten rechts,
+     ein Reflex aus der Ecke — und der Weichzeichner, der den Untergrund
+     hinter der Scheibe mahlt. */
+  --rim: rgba(255, 255, 255, 0.78);
+  --edge: rgba(255, 255, 255, 0.92);
+  --edge-shade: rgba(16, 24, 40, 0.06);
+  --gloss: rgba(255, 255, 255, 0.5);
+  --specular: rgba(255, 255, 255, 0.5);
+  --blur: blur(20px) saturate(1.7);
 
   --series-1: #375b95;
   --series-2: #091b38;
@@ -95,8 +104,10 @@
   --radius: 15px;
   --radius-sm: 11px;
 
-  --shadow: 0 1px 2px rgba(13, 20, 36, 0.03), 0 20px 44px -30px rgba(13, 20, 36, 0.26);
-  --shadow-lift: 0 2px 6px rgba(13, 20, 36, 0.05), 0 30px 58px -26px rgba(13, 20, 36, 0.34);
+  /* Eine Scheibe schwebt: ein harter Millimeter Kontakt, dann ein weiter,
+     weicher Schlagschatten. */
+  --shadow: 0 1px 3px rgba(13, 20, 36, 0.06), 0 24px 60px -28px rgba(13, 20, 36, 0.36);
+  --shadow-lift: 0 2px 6px rgba(13, 20, 36, 0.08), 0 36px 76px -24px rgba(13, 20, 36, 0.44);
 
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 44px;
@@ -106,19 +117,19 @@
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
 
-    --plane: #0a0d14;
-    --plane-2: #0f131c;
-    --glow-a: transparent;
-    --glow-b: transparent;
+    --plane: #05070d;
+    --plane-2: #141c33;
+    --glow-a: rgba(43, 127, 255, 0.4);
+    --glow-b: rgba(146, 108, 236, 0.3);
 
-    --surface: #161b25;
+    --surface: rgba(44, 55, 78, 0.5);
     --surface-solid: #161b25;
-    --surface-2: #1d232f;
-    --surface-3: #1d232f;
+    --surface-2: rgba(120, 140, 180, 0.16);
+    --surface-3: rgba(130, 150, 190, 0.22);
 
     --ink: #f1f4fb;
     --ink-2: #aab4ca;
-    --ink-muted: #7e8aa3;
+    --ink-muted: #8793ad;
 
     --grid: rgba(255, 255, 255, 0.06);
     --axis: rgba(255, 255, 255, 0.14);
@@ -126,8 +137,11 @@
     --border: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.16);
 
-    --edge: transparent;
-    --specular: transparent;
+    --rim: rgba(255, 255, 255, 0.13);
+    --edge: rgba(255, 255, 255, 0.16);
+    --edge-shade: rgba(0, 0, 0, 0.32);
+    --gloss: rgba(190, 220, 255, 0.12);
+    --specular: rgba(190, 215, 255, 0.1);
 
     --series-1: #94b7ee;
     --series-2: #4369a5;
@@ -179,19 +193,19 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --plane: #0a0d14;
-  --plane-2: #0f131c;
-  --glow-a: transparent;
-  --glow-b: transparent;
+  --plane: #05070d;
+  --plane-2: #141c33;
+  --glow-a: rgba(43, 127, 255, 0.4);
+  --glow-b: rgba(146, 108, 236, 0.3);
 
-  --surface: #161b25;
+  --surface: rgba(44, 55, 78, 0.5);
   --surface-solid: #161b25;
-  --surface-2: #1d232f;
-  --surface-3: #1d232f;
+  --surface-2: rgba(120, 140, 180, 0.16);
+  --surface-3: rgba(130, 150, 190, 0.22);
 
   --ink: #f1f4fb;
   --ink-2: #aab4ca;
-  --ink-muted: #7e8aa3;
+  --ink-muted: #8793ad;
 
   --grid: rgba(255, 255, 255, 0.06);
   --axis: rgba(255, 255, 255, 0.14);
@@ -199,8 +213,11 @@
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 
-  --edge: transparent;
-  --specular: transparent;
+  --rim: rgba(255, 255, 255, 0.13);
+  --edge: rgba(255, 255, 255, 0.16);
+  --edge-shade: rgba(0, 0, 0, 0.32);
+  --gloss: rgba(190, 220, 255, 0.12);
+  --specular: rgba(190, 215, 255, 0.1);
 
   --series-1: #94b7ee;
   --series-2: #4369a5;
@@ -348,6 +365,17 @@ textarea {
   border: 0;
 }
 
+/* Wer Durchsichtigkeit abbestellt hat, bekommt deckende Flächen und
+   keinen Weichzeichner — das Glas ist Schmuck, nicht Funktion. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --surface: var(--surface-solid);
+    --blur: none;
+  }
+}
+
 /* =====================================================================
    Glas — ein Rezept, das alle Bausteine teilen.
    Lichtkante oben, hauchfeiner Innenrand, weicher Schatten darunter.
@@ -365,12 +393,36 @@ textarea {
 .tooltip,
 .sheet {
   background: var(--surface);
+  border: 1px solid var(--rim);
+  box-shadow:
+    inset 1px 1px 0 var(--edge),
+    inset -1px -1px 0 var(--edge-shade),
+    inset 0 0 10px var(--gloss),
+    var(--shadow);
+}
+
+/* Den Untergrund mahlen nur die großen Scheiben. Ein eigener
+   Weichzeichner je Knopf und je Plakette wäre auf dem iPad teuer — und
+   unnötig: die Kleinteile liegen auf einer Karte, deren Milchglas schon
+   hinter ihnen steht. */
+.glass,
+.card,
+.nav,
+.sheet,
+.search__input {
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
-  border: 1px solid var(--border);
-  box-shadow:
-    inset 0 1px 0 var(--edge),
-    var(--shadow);
+}
+
+/* Der Schliff: eine große Scheibe fängt das Licht an zwei Ecken —
+   oben links, wo es herkommt, und unten rechts, wo die Kante es
+   zurückwirft. Dazwischen bleibt sie klar. */
+.glass,
+.card,
+.nav {
+  background:
+    linear-gradient(150deg, var(--gloss), transparent 26% 70%, var(--gloss)),
+    var(--surface);
 }
 
 /* ===== App-Shell ===================================================
@@ -819,15 +871,18 @@ textarea {
 
 /* Reflex: eine weiche Aufhellung aus der oberen linken Ecke. */
 .card::after {
-  content: none;
+  content: '';
+  z-index: 0;
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(130% 90% at 0% 0%, var(--specular), transparent 58%);
 }
 
+/* Über dem Reflex, nicht darunter. */
 .card > * {
   position: relative;
+  z-index: 1;
 }
 
 .card--plain {
@@ -1155,7 +1210,11 @@ textarea {
   color: var(--ink-2);
   font-size: 0.74rem;
   font-weight: 600;
-  box-shadow: inset 0 1px 0 var(--edge);
+  /* Eine Plakette liegt auf der Karte, sie schwebt nicht: Lichtkante ja,
+     Schlagschatten nein. */
+  box-shadow:
+    inset 1px 1px 0 var(--edge),
+    inset -1px -1px 0 var(--edge-shade);
 }
 
 /* Der Tagesziel-Ring als Mittelpunkt seiner Karte: er nimmt die Höhe,
@@ -2237,7 +2296,9 @@ textarea {
   .card:hover {
     border-color: var(--border-strong);
     box-shadow:
-      inset 0 1px 0 var(--edge),
+      inset 1px 1px 0 var(--edge),
+      inset -1px -1px 0 var(--edge-shade),
+      inset 0 0 10px var(--gloss),
       var(--shadow-lift);
   }
 }
