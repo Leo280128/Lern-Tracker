@@ -88,22 +88,76 @@ alter table public.settings alter column daily_goals set not null;
 -- gerade läuft keiner.
 alter table public.settings add column if not exists timer jsonb;
 
+-- ------------------------------------------------------------------ Aufgaben
+create table if not exists public.tasks (
+  id          uuid        primary key,
+  user_id     uuid        not null references auth.users (id) on delete cascade,
+  title       text        not null default '',
+  subject_id  uuid,
+  status      text        not null default 'open',
+  priority    text        not null default 'normal',
+  due         date,
+  note        text        not null default '',
+  sort_order  integer     not null default 0,
+  done_at     timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  deleted_at  timestamptz,
+  constraint tasks_status_known check (status in ('open', 'doing', 'done')),
+  constraint tasks_priority_known check (priority in ('low', 'normal', 'high'))
+);
+
+-- ------------------------------------------------------------------- Termine
+-- source/external_id sind für einen späteren Abgleich mit einem fremden
+-- Kalender da: 'local' gehört dieser App, alles andere wird von dort
+-- geholt und hier nur angezeigt.
+create table if not exists public.events (
+  id                uuid        primary key,
+  user_id           uuid        not null references auth.users (id) on delete cascade,
+  title             text        not null default '',
+  date              date        not null,
+  start_time        text,
+  end_time          text,
+  kind              text        not null default 'other',
+  subject_id        uuid,
+  location          text        not null default '',
+  note              text        not null default '',
+  source            text        not null default 'local',
+  external_id       text,
+  external_calendar text,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  deleted_at        timestamptz,
+  constraint events_kind_known check (kind in ('exam', 'deadline', 'lesson', 'other'))
+);
+
+-- Derselbe fremde Termin darf nur einmal ankommen, sonst legt jeder Abgleich
+-- eine weitere Kopie an.
+create unique index if not exists events_external_idx
+  on public.events (user_id, source, external_id)
+  where external_id is not null;
+
 -- ------------------------------------------------------------------ Indizes
 -- Der Sync fragt immer „was ist seit X neu?“ — genau dafür diese Indizes.
 create index if not exists subjects_sync_idx on public.subjects (user_id, updated_at);
 create index if not exists sessions_sync_idx on public.sessions (user_id, updated_at);
 create index if not exists sessions_date_idx on public.sessions (user_id, date);
+create index if not exists tasks_sync_idx on public.tasks (user_id, updated_at);
+create index if not exists events_sync_idx on public.events (user_id, updated_at);
+create index if not exists events_date_idx on public.events (user_id, date);
 
 -- -------------------------------------------------------- Row-Level-Security
 alter table public.subjects enable row level security;
 alter table public.sessions enable row level security;
 alter table public.settings enable row level security;
+alter table public.tasks enable row level security;
+alter table public.events enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['subjects', 'sessions', 'settings'] loop
+  foreach t in array array['subjects', 'sessions', 'settings', 'tasks', 'events'] loop
     execute format('drop policy if exists own_rows_select on public.%I', t);
     execute format('drop policy if exists own_rows_insert on public.%I', t);
     execute format('drop policy if exists own_rows_update on public.%I', t);
@@ -136,7 +190,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['subjects', 'sessions', 'settings'] loop
+  foreach t in array array['subjects', 'sessions', 'settings', 'tasks', 'events'] loop
     execute format(
       'grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { putRows, readAll, wipeData } from './db'
+import { putRows, readAll, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
@@ -15,15 +15,23 @@ import { emitLocalChange, onRemoteChange } from './bus'
 import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
+import { planMove, topOf } from '../lib/tasks'
 import type { SessionLike } from '../lib/stats'
 import type {
+  CalEvent,
+  EventKind,
   ExportBundle,
+  LocalEvent,
   LocalSession,
   LocalSettings,
   LocalSubject,
+  LocalTask,
   Session,
   Settings,
   Subject,
+  Task,
+  TaskPriority,
+  TaskStatus,
   TimerSnapshot,
 } from './types'
 
@@ -45,11 +53,33 @@ export interface SubjectInput {
   weekly_goal_minutes?: number
 }
 
+export interface TaskInput {
+  title: string
+  subject_id?: string | null
+  status?: TaskStatus
+  priority?: TaskPriority
+  due?: string | null
+  note?: string
+}
+
+export interface EventInput {
+  title: string
+  date: string
+  start_time?: string | null
+  end_time?: string | null
+  kind?: EventKind
+  subject_id?: string | null
+  location?: string
+  note?: string
+}
+
 interface StoreState {
   ready: boolean
   subjects: LocalSubject[]
   sessions: LocalSession[]
   settings: LocalSettings
+  tasks: LocalTask[]
+  events: LocalEvent[]
 }
 
 export interface StoreApi {
@@ -67,6 +97,10 @@ export interface StoreApi {
    */
   running: SessionLike | null
   settings: Settings
+  /** Aufgaben ohne die gelöschten, in Spaltenreihenfolge. */
+  tasks: Task[]
+  /** Termine ohne die gelöschten, nach Tag und Uhrzeit. */
+  events: CalEvent[]
 
   addSession: (input: SessionInput) => Promise<string>
   updateSession: (id: string, patch: Partial<SessionInput>) => Promise<void>
@@ -75,6 +109,16 @@ export interface StoreApi {
   addSubject: (input: SubjectInput) => Promise<string>
   updateSubject: (id: string, patch: Partial<SubjectInput> & { archived?: boolean; sort_order?: number }) => Promise<void>
   deleteSubject: (id: string) => Promise<void>
+
+  addTask: (input: TaskInput) => Promise<string>
+  updateTask: (id: string, patch: Partial<TaskInput>) => Promise<void>
+  /** Verschiebt eine Karte in eine Spalte, wahlweise vor eine andere. */
+  moveTask: (id: string, status: TaskStatus, before?: string | null) => Promise<void>
+  deleteTask: (id: string) => Promise<void>
+
+  addEvent: (input: EventInput) => Promise<string>
+  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
+  deleteEvent: (id: string) => Promise<void>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
 
@@ -134,6 +178,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     subjects: [],
     sessions: [],
     settings: defaultSettings(),
+    tasks: [],
+    events: [],
   }))
   const load = useCallback(async () => {
     // Ein gemeinsames Versprechen für parallele Aufrufe: im StrictMode läuft
@@ -148,7 +194,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const settings = defaultSettings()
           await putRows('subjects', subjects)
           await putRows('settings', [settings])
-          return { ready: true, subjects, sessions: [], settings }
+          return { ready: true, subjects, sessions: [], settings, tasks: [], events: [] }
         }
 
         // Felder, die es beim letzten Start noch nicht gab, aus den
@@ -185,6 +231,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           subjects,
           sessions,
           settings,
+          tasks: data.tasks,
+          events: data.events,
         }
       })().finally(() => {
         loading = null
@@ -200,22 +248,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [load])
 
-  /** Schreibt eine Zeile lokal, markiert sie als zu synchronisieren. */
-  const commit = useCallback(
-    async <K extends 'subjects' | 'sessions'>(
-      table: K,
-      row: K extends 'subjects' ? LocalSubject : LocalSession,
-    ) => {
-      await putRows(table, [row])
+  /** Schreibt Zeilen lokal und markiert sie als zu synchronisieren. */
+  const commitMany = useCallback(
+    async (table: 'subjects' | 'sessions' | 'tasks' | 'events', rows: AnyLocalRow[]) => {
+      if (rows.length === 0) return
+      await putRows(table, rows)
       setState((prev) => {
         const list = prev[table] as { id: string }[]
-        const index = list.findIndex((r) => r.id === row.id)
-        const next = index === -1 ? [...list, row] : list.map((r) => (r.id === row.id ? row : r))
+        const byId = new Map(rows.map((row) => [row.id, row]))
+        const next = list.map((row) => byId.get(row.id) ?? row)
+        for (const row of rows) {
+          if (!list.some((existing) => existing.id === row.id)) next.push(row)
+        }
         return { ...prev, [table]: next } as StoreState
       })
       emitLocalChange()
     },
     [],
+  )
+
+  const commit = useCallback(
+    (table: 'subjects' | 'sessions' | 'tasks' | 'events', row: AnyLocalRow) =>
+      commitMany(table, [row]),
+    [commitMany],
   )
 
   const running = useRunningBlock(state.settings.timer)
@@ -232,8 +287,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const subjectById = new Map<string, Subject>(visibleSubjects.map((s) => [s.id, s]))
 
+    const tasks = state.tasks.filter((t) => !t.deleted_at)
+    const events = state.events
+      .filter((e) => !e.deleted_at)
+      .sort((a, b) =>
+        a.date !== b.date
+          ? a.date < b.date
+            ? -1
+            : 1
+          : (a.start_time ?? '').localeCompare(b.start_time ?? ''),
+      )
+
     const findSession = (id: string) => state.sessions.find((s) => s.id === id)
     const findSubject = (id: string) => state.subjects.find((s) => s.id === id)
+    const findTask = (id: string) => state.tasks.find((t) => t.id === id)
+    const findEvent = (id: string) => state.events.find((e) => e.id === id)
 
     return {
       ready: state.ready,
@@ -243,6 +311,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sessions,
       running,
       settings: state.settings,
+      tasks,
+      events,
 
       async addSession(input) {
         const now = nowStamp()
@@ -331,6 +401,124 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await commit('subjects', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
       },
 
+      async addTask(input) {
+        const now = nowStamp()
+        const status = input.status ?? 'open'
+        const row: LocalTask = {
+          id: newId(),
+          title: input.title.trim(),
+          subject_id: input.subject_id ?? null,
+          status,
+          priority: input.priority ?? 'normal',
+          due: input.due ?? null,
+          note: input.note?.trim() ?? '',
+          // Neues steht oben: man hat es gerade aufgeschrieben, weil es
+          // einem eingefallen ist, nicht weil es das Unwichtigste wäre.
+          sort_order: topOf(tasks, status),
+          done_at: status === 'done' ? now : null,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+          dirty: 1,
+        }
+        await commit('tasks', row)
+        return row.id
+      },
+
+      async updateTask(id, patch) {
+        const current = findTask(id)
+        if (!current) return
+        const status = patch.status ?? current.status
+        const now = nowStamp()
+        const row: LocalTask = {
+          ...current,
+          ...patch,
+          title: patch.title === undefined ? current.title : patch.title.trim(),
+          note: patch.note === undefined ? current.note : patch.note.trim(),
+          status,
+          // Der Zeitpunkt des Erledigens bleibt stehen, solange die Karte
+          // erledigt bleibt — und fällt weg, wenn sie zurückwandert.
+          done_at: status === 'done' ? (current.done_at ?? now) : null,
+          updated_at: now,
+          dirty: 1,
+        }
+        await commit('tasks', row)
+      },
+
+      async moveTask(id, status, before = null) {
+        const now = nowStamp()
+        const moves = planMove(tasks, id, status, before)
+        const rows = moves.flatMap((move) => {
+          const current = findTask(move.id)
+          if (!current) return []
+          const done = move.status === 'done'
+          return [
+            {
+              ...current,
+              status: move.status,
+              sort_order: move.sort_order,
+              done_at: done ? (current.done_at ?? now) : null,
+              updated_at: now,
+              dirty: 1 as const,
+            },
+          ]
+        })
+        await commitMany('tasks', rows)
+      },
+
+      async deleteTask(id) {
+        const current = findTask(id)
+        if (!current) return
+        const stamp = nowStamp()
+        await commit('tasks', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
+      },
+
+      async addEvent(input) {
+        const now = nowStamp()
+        const row: LocalEvent = {
+          id: newId(),
+          title: input.title.trim(),
+          date: input.date,
+          start_time: input.start_time ?? null,
+          end_time: input.end_time ?? null,
+          kind: input.kind ?? 'other',
+          subject_id: input.subject_id ?? null,
+          location: input.location?.trim() ?? '',
+          note: input.note?.trim() ?? '',
+          source: 'local',
+          external_id: null,
+          external_calendar: null,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+          dirty: 1,
+        }
+        await commit('events', row)
+        return row.id
+      },
+
+      async updateEvent(id, patch) {
+        const current = findEvent(id)
+        if (!current) return
+        const row: LocalEvent = {
+          ...current,
+          ...patch,
+          title: patch.title === undefined ? current.title : patch.title.trim(),
+          location: patch.location === undefined ? current.location : patch.location.trim(),
+          note: patch.note === undefined ? current.note : patch.note.trim(),
+          updated_at: nowStamp(),
+          dirty: 1,
+        }
+        await commit('events', row)
+      },
+
+      async deleteEvent(id) {
+        const current = findEvent(id)
+        if (!current) return
+        const stamp = nowStamp()
+        await commit('events', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
+      },
+
       async updateSettings(patch) {
         const row: LocalSettings = {
           ...state.settings,
@@ -346,11 +534,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       exportBundle() {
         return {
           format: 'lern-tracker',
-          version: 1,
+          version: 2,
           exported_at: nowStamp(),
           subjects: state.subjects.map(stripLocal) as Subject[],
           sessions: state.sessions.map(stripLocal) as Session[],
           settings: stripLocal(state.settings) as Settings,
+          tasks: state.tasks.map(stripLocal) as Task[],
+          events: state.events.map(stripLocal) as CalEvent[],
         }
       },
 
@@ -378,6 +568,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         await putRows('subjects', mark(keepNewer(bundle.subjects, existing?.subjects)))
         await putRows('sessions', mark(keepNewer(bundle.sessions, existing?.sessions)))
+        // Eine Datei der Fassung 1 kennt weder Aufgaben noch Termine. Dann
+        // bleibt beides, wie es ist — eine fehlende Liste ist keine leere.
+        if (bundle.tasks) await putRows('tasks', mark(keepNewer(bundle.tasks, existing?.tasks)))
+        if (bundle.events) await putRows('events', mark(keepNewer(bundle.events, existing?.events)))
         if (bundle.settings) {
           await putRows('settings', [{ ...normalizeSettings(bundle.settings), dirty: 1 }])
         }
@@ -387,7 +581,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       reload: load,
     }
-  }, [state, running, commit, load])
+  }, [state, running, commit, commitMany, load])
 
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>
 }

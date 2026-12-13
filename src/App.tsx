@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { useStore } from './data/store'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
@@ -7,9 +6,11 @@ import { SearchBar } from './components/SearchBar'
 import { SessionSheet } from './components/SessionSheet'
 import { Today } from './views/Today'
 import { Log } from './views/Log'
+import { Tasks } from './views/Tasks'
 import { Stats } from './views/Stats'
 import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
+import { Sheet } from './components/Sheet'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
@@ -18,19 +19,32 @@ import type { Session } from './data/types'
 const ROUTES = [
   { id: 'heute', label: 'Heute', icon: 'home', view: Today },
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
-  { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
+  { id: 'aufgaben', label: 'Aufgaben', icon: 'tasks', view: Tasks },
   { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
-  { id: 'einstellungen', label: 'Mehr', icon: 'settings', view: Settings },
+  { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings },
 ] as const
 
-/** Überschrift der Seite — in der Schiene steht die Kurzform. */
+/** Überschrift der Seite. */
 const TITLE: Record<string, string> = {
   heute: 'Heute',
   eintragen: 'Eintragen',
-  statistik: 'Statistik',
+  aufgaben: 'Aufgaben',
   kalender: 'Kalender',
+  statistik: 'Statistik',
   einstellungen: 'Einstellungen',
 }
+
+/**
+ * Sechs Seiten, fünf Plätze in der Leiste unten.
+ *
+ * Vier davon stehen fest, der fünfte ist ein Knopf, der den Rest in einem
+ * Blatt aufklappt. Sieben Symbole nebeneinander wären auf dem Telefon
+ * kleiner als eine Fingerkuppe. Die Seitenleiste am großen Bildschirm hat
+ * den Platz und zeigt alles.
+ */
+const BAR: RouteId[] = ['heute', 'eintragen', 'aufgaben', 'kalender']
+const BEHIND_MORE: RouteId[] = ['statistik', 'einstellungen']
 
 type RouteId = (typeof ROUTES)[number]['id']
 
@@ -64,14 +78,21 @@ type Pill = { left: number; top: number; width: number; height: number }
  * Misst den aktiven Navigationseintrag, damit die Pille dorthin gleiten
  * kann. Gemessen wird nach dem Layout, aber vor dem Zeichnen — sonst
  * blitzt sie für ein Bild an der alten Stelle auf.
+ *
+ * Die Leiste kommt als Zustand herein, nicht als `ref`: Beim Start zeigt
+ * die App erst „Lädt …“, und die Leiste gibt es da noch gar nicht. Ein
+ * `ref` hätte niemandem Bescheid gesagt, wenn sie später erscheint — die
+ * Messung liefe einmal ins Leere, und die Pille bliebe für den ganzen
+ * Besuch weg. Beim aktiven Eintrag in der Schiene fiele das auf: seine
+ * Schrift hat die Farbe der Pille und wäre ohne sie unsichtbar.
  */
-function useNavPill(route: string): [RefObject<HTMLElement>, Pill | null] {
-  const nav = useRef<HTMLElement>(null)
+function useNavPill(route: string): [(node: HTMLElement | null) => void, Pill | null] {
+  const [nav, setNav] = useState<HTMLElement | null>(null)
   const [pill, setPill] = useState<Pill | null>(null)
 
   useLayoutEffect(() => {
     const measure = () => {
-      const bar = nav.current
+      const bar = nav
       const active = bar?.querySelector<HTMLElement>('[aria-current="page"]')
       if (!bar || !active) {
         setPill(null)
@@ -87,9 +108,9 @@ function useNavPill(route: string): [RefObject<HTMLElement>, Pill | null] {
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [route])
+  }, [route, nav])
 
-  return [nav, pill]
+  return [setNav, pill]
 }
 
 function systemPrefersDark(): boolean {
@@ -108,6 +129,7 @@ export function App() {
   const store = useStore()
   const route = useHashRoute()
   const [sheet, setSheet] = useState<{ session?: Session } | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [navRef, pill] = useNavPill(route)
   // Die Seitenleiste bekommt ihre eigene Messung: dieselbe Mechanik wie
   // unten, aber ein anderer Streifen mit anderen Höhen.
@@ -147,6 +169,7 @@ export function App() {
     (store.settings.theme === 'system' && systemPrefersDark())
 
   const View = ROUTES.find((item) => item.id === route)?.view ?? Today
+  const openTasks = store.tasks.filter((task) => task.status !== 'done').length
   const name = store.settings.display_name.trim()
   const today = todayKey()
   const streak = goalStreak(
@@ -207,6 +230,9 @@ export function App() {
             >
               <Icon name={item.icon} size={18} />
               {TITLE[item.id]}
+              {item.id === 'aufgaben' && openTasks > 0 ? (
+                <span className="side__badge num">{openTasks}</span>
+              ) : null}
             </a>
           ))}
         </nav>
@@ -258,7 +284,7 @@ export function App() {
               : { opacity: 0 }
           }
         />
-        {ROUTES.map((item) => (
+        {ROUTES.filter((item) => BAR.includes(item.id)).map((item) => (
           <a
             key={item.id}
             className="nav__item"
@@ -266,11 +292,61 @@ export function App() {
             title={item.label}
             aria-current={item.id === route ? 'page' : undefined}
           >
-            <Icon name={item.icon} size={21} />
+            <span className="nav__icon">
+              <Icon name={item.icon} size={21} />
+              {item.id === 'aufgaben' && openTasks > 0 ? (
+                <span className="nav__badge num" aria-hidden="true">
+                  {openTasks}
+                </span>
+              ) : null}
+            </span>
             {item.label}
           </a>
         ))}
+        <button
+          type="button"
+          className="nav__item nav__item--btn"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          aria-current={BEHIND_MORE.includes(route) ? 'page' : undefined}
+          onClick={() => setMoreOpen(true)}
+        >
+          <span className="nav__icon">
+            <Icon name="dots" size={21} />
+          </span>
+          Mehr
+        </button>
       </nav>
+
+      {moreOpen ? (
+        <Sheet title="Mehr" onClose={() => setMoreOpen(false)}>
+          <nav className="morelist" aria-label="Weitere Seiten">
+            {ROUTES.filter((item) => BEHIND_MORE.includes(item.id)).map((item) => (
+              <a
+                key={item.id}
+                className="morelist__item"
+                href={`#/${item.id}`}
+                aria-current={item.id === route ? 'page' : undefined}
+                onClick={() => setMoreOpen(false)}
+              >
+                <Icon name={item.icon} size={19} />
+                {TITLE[item.id]}
+              </a>
+            ))}
+            <button
+              type="button"
+              className="morelist__item"
+              onClick={() => {
+                void store.updateSettings({ theme: isDark ? 'light' : 'dark' })
+                setMoreOpen(false)
+              }}
+            >
+              <Icon name={isDark ? 'sun' : 'moon'} size={19} />
+              {isDark ? 'Helles Design' : 'Dunkles Design'}
+            </button>
+          </nav>
+        </Sheet>
+      ) : null}
 
       {sheet ? <SessionSheet session={sheet.session} onClose={() => setSheet(null)} /> : null}
     </div>

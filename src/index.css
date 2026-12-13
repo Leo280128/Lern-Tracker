@@ -849,6 +849,19 @@ textarea {
   margin-bottom: 24px;
 }
 
+/* Am Telefon stehen zwei Knöpfe nicht mehr neben der Unterzeile, ohne
+   sie zu zerbrechen — dann lieber darunter. */
+@media (max-width: 560px) {
+  .page-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .page-head > .row {
+    width: 100%;
+  }
+}
+
 .page-head h1 {
   font-size: clamp(2.1rem, 4.8vw, 3rem);
   font-weight: 500;
@@ -2121,6 +2134,768 @@ textarea {
 }
 
 /* =====================================================================
+   Aufgabenbrett
+   Drei Spalten, in denen Karten liegen. Die Spalte ist eine Vertiefung
+   in der Ebene, nicht noch eine Scheibe: zwei Glasflächen übereinander
+   sind eine zu viel, und die Karten darin sollen die obersten sein.
+   ===================================================================== */
+.boardbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+/* Am Telefon untereinander: drei Spalten nebeneinander wären je 100px
+   breit, und darin passt kein Aufgabentitel. */
+@media (max-width: 720px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board__col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 180px;
+  padding: 12px;
+  border-radius: var(--radius-xl);
+  border: 1px solid transparent;
+  background: var(--track);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+/* Die Spalte unter dem Zeiger nimmt die Karte an. */
+.board__col--over {
+  border-color: var(--accent-ring);
+  background: var(--accent-wash);
+}
+
+.board__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 4px 10px;
+}
+
+.board__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.board__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.board__dot--open {
+  background: var(--ink-muted);
+}
+
+.board__dot--doing {
+  background: var(--accent);
+}
+
+.board__dot--done {
+  background: var(--good);
+}
+
+.board__count {
+  min-width: 24px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.board__list {
+  display: grid;
+  gap: 9px;
+  min-height: 46px;
+}
+
+.board__empty {
+  margin: 0;
+  padding: 16px 10px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+/* ----- Eine Karte -------------------------------------------------- */
+.taskcard {
+  position: relative;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  box-shadow:
+    inset 1px 1px 0 var(--edge),
+    inset -1px -1px 0 var(--edge-shade),
+    var(--shadow);
+}
+
+/* Die gezogene Karte bleibt als Umriss stehen, damit man sieht, wo sie
+   landet — der Inhalt hängt derweil am Zeiger. */
+.taskcard--placeholder {
+  background: var(--accent-wash);
+  border-style: dashed;
+  border-color: var(--accent-ring);
+  box-shadow: none;
+}
+
+.taskcard--placeholder > * {
+  visibility: hidden;
+}
+
+.taskcard__body {
+  display: block;
+  width: 100%;
+  padding: 11px 12px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.taskcard__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  padding-right: 26px;
+}
+
+.taskcard__subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskcard__subject--none {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.taskcard__pri {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.taskcard__pri--high {
+  color: var(--critical);
+}
+
+.taskcard__pri--low {
+  color: var(--ink-muted);
+}
+
+.taskcard__title {
+  margin: 7px 0 9px;
+  font-size: 0.93rem;
+  font-weight: 550;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+}
+
+.taskcard__title--done {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+
+.taskcard__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 18px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.taskcard__due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.taskcard__due--late {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.taskcard__due--soon {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.taskcard__note {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.taskcard__menu {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.taskcard__menu:hover {
+  background: var(--track);
+  color: var(--ink);
+}
+
+.taskcard__moves {
+  position: absolute;
+  top: 36px;
+  right: 8px;
+  z-index: 25;
+  min-width: 170px;
+  padding: 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  box-shadow: 0 24px 54px -24px rgba(13, 20, 36, 0.45);
+  animation: pop 0.2s var(--ease-out);
+}
+
+.taskcard__moves-head {
+  margin: 4px 8px 6px;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.taskcard__move {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.taskcard__move:hover {
+  background: var(--surface-2);
+}
+
+/* Die Karte am Zeiger: liegt über allem und nimmt keine Klicks an. */
+.board__ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  pointer-events: none;
+  padding: 11px 12px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rim);
+  background: var(--surface-solid);
+  box-shadow: 0 28px 60px -20px rgba(13, 20, 36, 0.5);
+  rotate: -1.5deg;
+}
+
+/* =====================================================================
+   Kalender
+   Links das Monatsraster, rechts der Tag und was als Nächstes kommt.
+   ===================================================================== */
+.cal {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Tag und Vorschau stehen in einer eigenen Spalte, nicht als zwei
+   Zeilen des äußeren Rasters: sonst zieht das hohe Monatsblatt die
+   Zeilen auseinander und zwischen den beiden klafft eine Lücke. */
+.cal__side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+@media (min-width: 1100px) {
+  .cal {
+    grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr);
+    align-items: start;
+  }
+}
+
+.calgrid__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 16px 0 6px;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.calgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(52px, auto);
+  gap: 4px;
+}
+
+@media (min-width: 760px) {
+  .calgrid {
+    grid-auto-rows: minmax(92px, auto);
+  }
+}
+
+.calday {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: var(--track);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+@media (min-width: 760px) {
+  .calday {
+    align-items: flex-start;
+    padding: 7px 8px;
+    /* Ein Knopf zentriert seinen Text von sich aus — die Plaketten im
+       Tag sollen aber links stehen wie alles andere. */
+    text-align: left;
+  }
+}
+
+.calday:hover {
+  background: var(--surface-2);
+}
+
+.calday--outside {
+  background: transparent;
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
+.calday--on {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.calday__num {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Heute ist gefüllt — die einzige Stelle im Raster, die Farbe trägt. */
+.calday--today .calday__num {
+  background: var(--pill);
+  color: var(--pill-ink);
+}
+
+/* Ein Strich unter der Zahl: an diesem Tag wurde gelernt. */
+.calday__learned {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+@media (min-width: 760px) {
+  .calday__learned {
+    left: 8px;
+    margin-left: 0;
+    top: 32px;
+    width: 18px;
+  }
+}
+
+.calday__events {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .calday__events {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    margin-top: 6px;
+  }
+}
+
+.calchip {
+  display: block;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--kind-ink);
+  background: var(--kind-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind-ink) 22%, transparent);
+}
+
+/* Der Hinweis gilt nur dort, wo es einen Doppelklick gibt. */
+.calgrid__hint {
+  display: none;
+}
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .calgrid__hint {
+    display: inline;
+  }
+}
+
+.calday__more {
+  padding: 0 6px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.calday__dots {
+  display: flex;
+  gap: 3px;
+  min-height: 7px;
+}
+
+@media (min-width: 760px) {
+  .calday__dots {
+    display: none;
+  }
+}
+
+/* Die vier Arten, einmal für Punkte und einmal für Plaketten. */
+.caldot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--kind-ink);
+}
+
+.caldot--exam,
+.calchip--exam,
+.agenda__row--exam {
+  --kind-ink: var(--critical);
+  --kind-wash: color-mix(in srgb, var(--critical) 14%, transparent);
+}
+
+.caldot--deadline,
+.calchip--deadline,
+.agenda__row--deadline {
+  --kind-ink: var(--serious);
+  --kind-wash: color-mix(in srgb, var(--serious) 18%, transparent);
+}
+
+.caldot--lesson,
+.calchip--lesson,
+.agenda__row--lesson {
+  --kind-ink: var(--accent);
+  --kind-wash: var(--accent-wash);
+}
+
+.caldot--other,
+.calchip--other,
+.agenda__row--other {
+  --kind-ink: var(--ink-muted);
+  --kind-wash: var(--track);
+}
+
+/* ----- Der gewählte Tag -------------------------------------------- */
+.agenda {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda__row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-left: 4px solid var(--kind-ink);
+  border-radius: var(--radius);
+  background: var(--track);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.agenda__row:hover {
+  background: var(--surface-2);
+}
+
+.agenda__time {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.agenda__body {
+  min-width: 0;
+}
+
+.agenda__title {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.agenda__meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+/* ----- Als Nächstes ------------------------------------------------- */
+.nextlist {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nextlist__row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.nextlist__row:hover {
+  background: var(--surface-2);
+}
+
+.nextlist__date {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  background: var(--track);
+  line-height: 1.1;
+}
+
+.nextlist__date strong {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.nextlist__date small {
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.nextlist__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.nextlist__title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Das Blatt hinter „Mehr“ ====================================== */
+.morelist {
+  display: grid;
+  gap: 4px;
+}
+
+.morelist__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 550;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.morelist__item:hover {
+  background: var(--surface-2);
+}
+
+.morelist__item[aria-current='page'] {
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+/* Der Zähler offener Aufgaben an der Navigation. */
+.nav__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.nav__badge {
+  position: absolute;
+  top: -5px;
+  left: 11px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--pill-ink);
+  font-size: 0.6rem;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
+}
+
+.side__badge {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--ink-2);
+  font-size: 0.68rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.side__item[aria-current='page'] .side__badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--pill-ink);
+}
+
+/* Ein Knopf, der wie ein Link aussieht — in einem leeren Zustand. */
+.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Der aufgeklappte Tag unter der Jahresfläche. */
+.yearmap__day {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* =====================================================================
    Bewegung
    Eine Stelle für alles, was sich rührt. Zwei Regeln halten das
    zusammen: bewegt wird nur `transform` und `opacity` — alles andere
@@ -2150,6 +2925,19 @@ textarea {
   }
   60% {
     opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Wie `rise-in`, nur kleiner: für Zeilen innerhalb eines Blocks, der
+   selbst schon herangefahren ist. */
+@keyframes row-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -2254,31 +3042,123 @@ textarea {
    Mit `both` behielte die Animation ihn für immer, und der Zeiger
    könnte die Karte nicht mehr anheben. */
 .view > .page-head,
-.view .card {
+.view .card,
+.view .board__col {
   animation: rise-in var(--t-enter) var(--ease-out) backwards;
+  animation-delay: var(--enter, 0ms);
 }
 
-/* Der Versatz ist gedeckelt: eine Ansicht mit zehn Karten soll nicht
+/* Der Versatz steht in `--enter` statt direkt in `animation-delay`:
+   die Zeilen *innerhalb* eines Blocks erben den Wert und rechnen ihren
+   eigenen Versatz obendrauf. So kommt nicht erst die vierte Karte und
+   dann ihr Inhalt von vorn, sondern alles in einem Zug von oben nach
+   unten.
+
+   Gedeckelt ist er auch: eine Ansicht mit zehn Karten soll nicht
    zehnmal so lange brauchen wie eine mit zwei. Nach dem fünften Block
    kommen alle weiteren gemeinsam. */
 .view .card:nth-child(2) {
-  animation-delay: 90ms;
+  --enter: 90ms;
 }
 
 .view .card:nth-child(3) {
-  animation-delay: 180ms;
+  --enter: 180ms;
 }
 
 .view .card:nth-child(4) {
-  animation-delay: 270ms;
+  --enter: 270ms;
 }
 
 .view .card:nth-child(5) {
-  animation-delay: 360ms;
+  --enter: 360ms;
 }
 
 .view .card:nth-child(n + 6) {
-  animation-delay: 430ms;
+  --enter: 430ms;
+}
+
+/* ----- Und innerhalb der Blöcke --------------------------------------
+   Listenzeilen, Aufgabenkarten und Termine kommen einzeln nach, leiser
+   als die Blöcke selbst: ein kurzer Weg, keine Verkleinerung. Vier
+   Zeilen tragen den Eindruck, danach kommt der Rest gemeinsam — sonst
+   wartet man am Ende einer langen Liste auf Dinge, die man längst
+   überblickt. */
+.view .srow,
+.view .agenda > li,
+.view .nextlist > li,
+.view .taskcard {
+  animation: row-up var(--t-move) var(--ease-out) backwards;
+  animation-delay: calc(var(--enter, 0ms) + var(--enter-row, 0ms) + 60ms);
+}
+
+.view .srow:nth-child(2),
+.view .agenda > li:nth-child(2),
+.view .nextlist > li:nth-child(2),
+.view .taskcard:nth-child(2) {
+  --enter-row: 55ms;
+}
+
+.view .srow:nth-child(3),
+.view .agenda > li:nth-child(3),
+.view .nextlist > li:nth-child(3),
+.view .taskcard:nth-child(3) {
+  --enter-row: 110ms;
+}
+
+.view .srow:nth-child(4),
+.view .agenda > li:nth-child(4),
+.view .nextlist > li:nth-child(4),
+.view .taskcard:nth-child(4) {
+  --enter-row: 165ms;
+}
+
+.view .srow:nth-child(n + 5),
+.view .agenda > li:nth-child(n + 5),
+.view .nextlist > li:nth-child(n + 5),
+.view .taskcard:nth-child(n + 5) {
+  --enter-row: 200ms;
+}
+
+/* Die drei Spalten des Bretts kommen von links nach rechts. Sie stehen
+   im Brett, nicht in der Ansicht, und zählen darum eigene Zeiten. */
+.view .board__col:nth-child(1) {
+  --enter: 120ms;
+}
+
+.view .board__col:nth-child(2) {
+  --enter: 200ms;
+}
+
+.view .board__col:nth-child(3) {
+  --enter: 280ms;
+}
+
+/* Das Monatsraster füllt sich Zeile für Zeile — sechs Wellen zu sieben
+   Tagen. Mehr als ein Aufblenden ist es nicht: 42 Kästchen, die alle
+   von unten heranfahren, wären ein Flimmern. */
+.view .calday {
+  animation: fade-in var(--t-quick) ease backwards;
+  animation-delay: calc(var(--enter, 0ms) + var(--enter-row, 0ms) + 120ms);
+}
+
+.view .calday:nth-child(n + 8) {
+  --enter-row: 45ms;
+}
+
+.view .calday:nth-child(n + 15) {
+  --enter-row: 90ms;
+}
+
+.view .calday:nth-child(n + 22) {
+  --enter-row: 135ms;
+}
+
+.view .calday:nth-child(n + 29) {
+  --enter-row: 180ms;
+}
+
+.view .calday:nth-child(n + 36) {
+  --enter-row: 225ms;
 }
 
 /* ----- Blöcke heben sich unter dem Zeiger --------------------------- */

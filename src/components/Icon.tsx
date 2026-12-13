@@ -24,6 +24,9 @@ type IconName =
   | 'search'
   | 'chevron'
   | 'grid'
+  | 'dots'
+  | 'tasks'
+  | 'pin'
 
 interface Props {
   name: IconName
@@ -158,6 +161,27 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <path d="M5 12h13.4" />
       <path d="M13 5.8 19.2 12 13 18.2" />
+    </>
+  ),
+  /* Drei Punkte: gefüllt statt gestrichelt, sonst sind es drei Ringe. */
+  dots: (
+    <>
+      <circle cx="5.6" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="18.4" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  tasks: (
+    <>
+      <path d="M4.4 7.2 6.2 9l3.2-3.4" />
+      <path d="M4.4 16.4 6.2 18.2l3.2-3.4" />
+      <path d="M12.6 7.4h7M12.6 16.6h7" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21.2s6.6-6.1 6.6-10.6a6.6 6.6 0 1 0-13.2 0C5.4 15.1 12 21.2 12 21.2Z" />
+      <circle cx="12" cy="10.4" r="2.4" />
     </>
   ),
 }

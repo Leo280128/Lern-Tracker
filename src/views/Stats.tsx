@@ -3,6 +3,7 @@ import { useStore } from '../data/store'
 import { DayTrend } from '../charts/DayTrend'
 import { SegmentedBar } from '../charts/SegmentedBar'
 import { StatTile } from '../components/StatTile'
+import { YearMap } from '../components/YearMap'
 import { SubjectRanking } from '../components/SubjectRanking'
 import {
   addDays,
@@ -439,6 +440,8 @@ export function Stats() {
           />
         </div>
       </div>
+
+      <YearMap counted={counted} countedAll={countedAll} />
 
       <div className="card">
         <div className="card__head">

@@ -1,8 +1,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type {
+  LocalEvent,
   LocalSession,
   LocalSettings,
   LocalSubject,
+  LocalTask,
   SyncTable,
 } from './types'
 
@@ -10,8 +12,9 @@ const DB_NAME = 'lern-tracker'
 /**
  * Version 2 entfernt den Prüfungs-Speicher. Bestehende Datenbanken müssen
  * ihn beim Öffnen loswerden, sonst bleibt er als Leiche liegen.
+ * Version 3 legt die Aufgaben und die Termine an.
  */
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 /** Werte im `meta`-Store, die nur dieses Gerät betreffen. */
 export interface MetaRecord {
@@ -35,6 +38,16 @@ interface LernTrackerDB extends DBSchema {
     value: LocalSettings
     indexes: { by_dirty: number }
   }
+  tasks: {
+    key: string
+    value: LocalTask
+    indexes: { by_dirty: number; by_status: string }
+  }
+  events: {
+    key: string
+    value: LocalEvent
+    indexes: { by_dirty: number; by_date: string }
+  }
   meta: {
     key: string
     value: MetaRecord
@@ -47,29 +60,40 @@ export function getDB(): Promise<IDBPDatabase<LernTrackerDB>> {
   if (!dbPromise) {
     dbPromise = openDB<LernTrackerDB>(DB_NAME, DB_VERSION, {
       upgrade(db, oldVersion) {
-        if (oldVersion >= 1) {
-          // Bestehende Datenbank: nur noch aufräumen, nichts neu anlegen.
-          // 'exams' steht nicht mehr im Schema-Typ, liegt in alten
-          // Datenbanken aber noch da — daher die beiden Umgehungen.
-          const names: DOMStringList = db.objectStoreNames
-          if (names.contains('exams')) {
-            db.deleteObjectStore('exams' as never)
-          }
-          return
+        const names: DOMStringList = db.objectStoreNames
+
+        if (oldVersion < 1) {
+          const subjects = db.createObjectStore('subjects', { keyPath: 'id' })
+          subjects.createIndex('by_dirty', 'dirty')
+
+          const sessions = db.createObjectStore('sessions', { keyPath: 'id' })
+          sessions.createIndex('by_dirty', 'dirty')
+          sessions.createIndex('by_date', 'date')
+          sessions.createIndex('by_subject', 'subject_id')
+
+          const settings = db.createObjectStore('settings', { keyPath: 'id' })
+          settings.createIndex('by_dirty', 'dirty')
+
+          db.createObjectStore('meta', { keyPath: 'key' })
         }
 
-        const subjects = db.createObjectStore('subjects', { keyPath: 'id' })
-        subjects.createIndex('by_dirty', 'dirty')
+        // 'exams' steht nicht mehr im Schema-Typ, liegt in alten Datenbanken
+        // aber noch da — daher die Umgehung.
+        if (names.contains('exams')) {
+          db.deleteObjectStore('exams' as never)
+        }
 
-        const sessions = db.createObjectStore('sessions', { keyPath: 'id' })
-        sessions.createIndex('by_dirty', 'dirty')
-        sessions.createIndex('by_date', 'date')
-        sessions.createIndex('by_subject', 'subject_id')
+        if (!names.contains('tasks')) {
+          const tasks = db.createObjectStore('tasks', { keyPath: 'id' })
+          tasks.createIndex('by_dirty', 'dirty')
+          tasks.createIndex('by_status', 'status')
+        }
 
-        const settings = db.createObjectStore('settings', { keyPath: 'id' })
-        settings.createIndex('by_dirty', 'dirty')
-
-        db.createObjectStore('meta', { keyPath: 'key' })
+        if (!names.contains('events')) {
+          const events = db.createObjectStore('events', { keyPath: 'id' })
+          events.createIndex('by_dirty', 'dirty')
+          events.createIndex('by_date', 'date')
+        }
       },
     })
   }
@@ -80,18 +104,22 @@ export async function readAll(): Promise<{
   subjects: LocalSubject[]
   sessions: LocalSession[]
   settings: LocalSettings | undefined
+  tasks: LocalTask[]
+  events: LocalEvent[]
 }> {
   const db = await getDB()
-  const [subjects, sessions, settingsRows] = await Promise.all([
+  const [subjects, sessions, settingsRows, tasks, events] = await Promise.all([
     db.getAll('subjects'),
     db.getAll('sessions'),
     db.getAll('settings'),
+    db.getAll('tasks'),
+    db.getAll('events'),
   ])
-  return { subjects, sessions, settings: settingsRows[0] }
+  return { subjects, sessions, settings: settingsRows[0], tasks, events }
 }
 
 /** Eine Zeile aus einer der synchronisierten Tabellen. */
-export type AnyLocalRow = LocalSubject | LocalSession | LocalSettings
+export type AnyLocalRow = LocalSubject | LocalSession | LocalSettings | LocalTask | LocalEvent
 
 /**
  * idb kann den Store-Typ nicht mehr auflösen, sobald der Tabellenname erst zur
@@ -140,11 +168,13 @@ export async function clearDirty(
 
 export async function wipeData(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['subjects', 'sessions', 'settings'], 'readwrite')
+  const tx = db.transaction(['subjects', 'sessions', 'settings', 'tasks', 'events'], 'readwrite')
   await Promise.all([
     tx.objectStore('subjects').clear(),
     tx.objectStore('sessions').clear(),
     tx.objectStore('settings').clear(),
+    tx.objectStore('tasks').clear(),
+    tx.objectStore('events').clear(),
     tx.done,
   ])
 }
