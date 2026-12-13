@@ -3,6 +3,8 @@ import {
   BACKGROUND_DEFAULTS,
   cleanColor,
   colorsFor,
+  hexToHsl,
+  hslToHex,
   mergeBackground,
   normalizeBackground,
 } from './background'
@@ -69,5 +71,42 @@ describe('colorsFor', () => {
   it('nimmt den Satz zum Modus', () => {
     expect(colorsFor(BACKGROUND_DEFAULTS, true)).toBe(BACKGROUND_DEFAULTS.dark)
     expect(colorsFor(BACKGROUND_DEFAULTS, false)).toBe(BACKGROUND_DEFAULTS.light)
+  })
+})
+
+describe('hexToHsl und hslToHex', () => {
+  it('kennt die Ecken', () => {
+    expect(hexToHsl('#000000')).toEqual({ h: 0, s: 0, l: 0 })
+    expect(hexToHsl('#ffffff')).toEqual({ h: 0, s: 0, l: 100 })
+    expect(hexToHsl('#ff0000')).toEqual({ h: 0, s: 100, l: 50 })
+    expect(hexToHsl('#00ff00')).toEqual({ h: 120, s: 100, l: 50 })
+    expect(hexToHsl('#0000ff')).toEqual({ h: 240, s: 100, l: 50 })
+  })
+
+  it('schreibt sie auch zurück', () => {
+    expect(hslToHex({ h: 0, s: 100, l: 50 })).toBe('#ff0000')
+    expect(hslToHex({ h: 240, s: 100, l: 50 })).toBe('#0000ff')
+    expect(hslToHex({ h: 0, s: 0, l: 100 })).toBe('#ffffff')
+  })
+
+  it('kommt hin und zurück bei den Standardfarben', () => {
+    // Durch das Runden auf ganze Grad und Prozent darf sich jeder Kanal
+    // um höchstens zwei Stufen verschieben.
+    for (const hex of [
+      ...Object.values(BACKGROUND_DEFAULTS.dark),
+      ...Object.values(BACKGROUND_DEFAULTS.light),
+    ]) {
+      const back = hslToHex(hexToHsl(hex))
+      for (let i = 1; i < 7; i += 2) {
+        const a = Number.parseInt(hex.slice(i, i + 2), 16)
+        const b = Number.parseInt(back.slice(i, i + 2), 16)
+        expect(Math.abs(a - b)).toBeLessThanOrEqual(2)
+      }
+    }
+  })
+
+  it('biegt Werte außerhalb der Grenzen zurecht', () => {
+    expect(hslToHex({ h: 400, s: 150, l: -20 })).toBe('#000000')
+    expect(hslToHex({ h: -60, s: 100, l: 50 })).toBe('#ff00ff')
   })
 })

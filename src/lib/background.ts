@@ -144,3 +144,78 @@ export function mergeBackground(
 export function colorsFor(prefs: BackgroundPrefs, dark: boolean): BackgroundColors {
   return dark ? prefs.dark : prefs.light
 }
+
+/* --- Farben als Ton, Sättigung, Helligkeit ---------------------------
+ *
+ * Der Farbwähler des Browsers ist auf dem Mac ein Raster fertiger
+ * Farben; der freie Regler kommt erst hinter „Farben einblenden“. Zwei
+ * Klicks für etwas, das hier die Hauptsache ist. Darum rechnet die App
+ * die Farbe selbst um und zeigt drei eigene Regler.
+ */
+
+export interface Hsl {
+  /** Farbton, 0 bis 360 Grad. */
+  h: number
+  /** Sättigung in Prozent. */
+  s: number
+  /** Helligkeit in Prozent. */
+  l: number
+}
+
+/** Sechsstellige Farbe in ihre drei Zahlen zerlegen. */
+export function hexToHsl(hex: string): Hsl {
+  const clean = cleanColor(hex, '#000000').slice(1)
+  const r = Number.parseInt(clean.slice(0, 2), 16) / 255
+  const g = Number.parseInt(clean.slice(2, 4), 16) / 255
+  const b = Number.parseInt(clean.slice(4, 6), 16) / 255
+
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const span = max - min
+  const l = (max + min) / 2
+
+  if (span === 0) return { h: 0, s: 0, l: Math.round(l * 100) }
+
+  const s = span / (1 - Math.abs(2 * l - 1))
+  let h: number
+  if (max === r) h = ((g - b) / span) % 6
+  else if (max === g) h = (b - r) / span + 2
+  else h = (r - g) / span + 4
+
+  return {
+    h: Math.round(((h * 60) % 360 + 360) % 360),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  }
+}
+
+/** Und zurück. */
+export function hslToHex({ h, s, l }: Hsl): string {
+  const hue = ((h % 360) + 360) % 360
+  const sat = Math.min(100, Math.max(0, s)) / 100
+  const light = Math.min(100, Math.max(0, l)) / 100
+
+  const c = (1 - Math.abs(2 * light - 1)) * sat
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1))
+  const m = light - c / 2
+
+  const [r, g, b] =
+    hue < 60
+      ? [c, x, 0]
+      : hue < 120
+        ? [x, c, 0]
+        : hue < 180
+          ? [0, c, x]
+          : hue < 240
+            ? [0, x, c]
+            : hue < 300
+              ? [x, 0, c]
+              : [c, 0, x]
+
+  const byte = (value: number) =>
+    Math.round((value + m) * 255)
+      .toString(16)
+      .padStart(2, '0')
+
+  return `#${byte(r)}${byte(g)}${byte(b)}`
+}

@@ -9,7 +9,13 @@ import { formatMinutes, formatClock } from '../lib/format'
 import { stagger } from '../lib/motion'
 import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
-import { BACKGROUND_DEFAULTS, BACKGROUND_RANGE, colorsFor } from '../lib/background'
+import {
+  BACKGROUND_DEFAULTS,
+  BACKGROUND_RANGE,
+  colorsFor,
+  hexToHsl,
+  hslToHex,
+} from '../lib/background'
 import { isDarkTheme } from '../lib/theme'
 import type { BackgroundColors } from '../lib/background'
 
@@ -77,6 +83,8 @@ function Slider({
   value,
   range,
   hint,
+  ramp,
+  display,
   onChange,
 }: {
   id: string
@@ -84,17 +92,24 @@ function Slider({
   value: number
   range: { min: number; max: number; step: number }
   hint?: string
+  /** Farbverlauf für die Bahn — bei den Farbreglern der Weg, den sie geht. */
+  ramp?: string
+  /** Was neben der Beschriftung steht, wenn die nackte Zahl nichts sagt. */
+  display?: string
   onChange: (value: number) => void
 }) {
   return (
     <div className="field">
       <label className="field__label slider__head" htmlFor={id}>
         <span>{label}</span>
-        <span className="num">{value.toFixed(2).replace(/0$/, '').replace('.', ',')}</span>
+        <span className="num">
+          {display ?? value.toFixed(2).replace(/0$/, '').replace('.', ',')}
+        </span>
       </label>
       <input
         id={id}
-        className="slider"
+        className={ramp ? 'slider slider--ramp' : 'slider'}
+        style={ramp ? ({ '--ramp': ramp } as CSSProperties) : undefined}
         type="range"
         min={range.min}
         max={range.max}
@@ -107,6 +122,55 @@ function Slider({
   )
 }
 
+/**
+ * Ein Farbwähler aus drei Reglern: Ton, Sättigung, Helligkeit.
+ *
+ * Nicht `input type="color"`: Safari zeigt darauf ein Raster fertiger
+ * Farben, und der freie Regler kommt erst hinter „Farben einblenden“.
+ * Hier liegt er gleich offen, auf dem iPad genauso wie am Mac.
+ */
+function ColorSliders({ id, value, onChange }: {
+  id: string
+  value: string
+  onChange: (hex: string) => void
+}) {
+  const hsl = hexToHsl(value)
+  const set = (patch: Partial<typeof hsl>) => onChange(hslToHex({ ...hsl, ...patch }))
+  const pure = hslToHex({ h: hsl.h, s: Math.max(hsl.s, 1), l: 50 })
+
+  return (
+    <div className="stack colorsliders">
+      <Slider
+        id={`${id}-h`}
+        label="Ton"
+        value={hsl.h}
+        range={{ min: 0, max: 360, step: 1 }}
+        display={`${hsl.h}°`}
+        ramp="linear-gradient(90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+        onChange={(h) => set({ h })}
+      />
+      <Slider
+        id={`${id}-s`}
+        label="Sättigung"
+        value={hsl.s}
+        range={{ min: 0, max: 100, step: 1 }}
+        display={`${hsl.s} %`}
+        ramp={`linear-gradient(90deg, hsl(${hsl.h} 0% ${hsl.l}%), hsl(${hsl.h} 100% ${hsl.l}%))`}
+        onChange={(s) => set({ s })}
+      />
+      <Slider
+        id={`${id}-l`}
+        label="Helligkeit"
+        value={hsl.l}
+        range={{ min: 0, max: 100, step: 1 }}
+        display={`${hsl.l} %`}
+        ramp={`linear-gradient(90deg, #000000, ${pure}, #ffffff)`}
+        onChange={(l) => set({ l })}
+      />
+    </div>
+  )
+}
+
 export function Settings() {
   const store = useStore()
   const fileInput = useRef<HTMLInputElement | null>(null)
@@ -114,6 +178,7 @@ export function Settings() {
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
 
   const bg = store.background
+  const [tuning, setTuning] = useState<keyof BackgroundColors | null>(null)
   const dark = isDarkTheme(store.settings.theme)
   const mode = dark ? 'dark' : 'light'
   const bgColors = colorsFor(bg, dark)
@@ -342,22 +407,36 @@ export function Settings() {
                   </span>
                   <div className="bgcolors">
                     {BG_COLORS.map((item) => (
-                      <label key={item.key} className="bgcolor">
-                        <input
-                          type="color"
-                          className="bgcolor__input"
-                          value={bgColors[item.key]}
-                          onChange={(event) =>
-                            void store.setBackground({
-                              [mode]: { [item.key]: event.target.value },
-                            })
-                          }
+                      <button
+                        key={item.key}
+                        type="button"
+                        className="bgcolor"
+                        aria-pressed={tuning === item.key}
+                        aria-label={`${item.label} ändern`}
+                        onClick={() => setTuning(tuning === item.key ? null : item.key)}
+                      >
+                        <span
+                          className="bgcolor__tile"
+                          style={{ background: bgColors[item.key] }}
+                          aria-hidden="true"
                         />
                         <span className="bgcolor__label">{item.label}</span>
-                      </label>
+                      </button>
                     ))}
                   </div>
                 </div>
+
+                {tuning ? (
+                  <ColorSliders
+                    id={`bg-${tuning}`}
+                    value={bgColors[tuning]}
+                    onChange={(hex) => void store.setBackground({ [mode]: { [tuning]: hex } })}
+                  />
+                ) : (
+                  <span className="stat__hint">
+                    Eine Farbe antippen, um sie zu mischen.
+                  </span>
+                )}
 
                 <Slider
                   id="bg-speed"
