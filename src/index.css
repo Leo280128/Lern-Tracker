@@ -7,43 +7,47 @@
 :root {
   color-scheme: light;
 
-  /* Der Untergrund trägt wieder Farbe, denn Glas lebt davon, dass etwas
-     durchscheint. Auf einer toten Fläche ist Glas nur Grau. */
-  --plane: #c3d0ea;
-  --plane-2: #e8edfa;
-  --glow-a: rgba(43, 127, 255, 0.34);
-  --glow-b: rgba(146, 108, 236, 0.28);
+  /* Der Untergrund trägt Licht, aber kaum noch Farbe: Das Glas soll grau
+     wirken, nicht blau. Zwei fast farblose Lichtquellen geben ihm Tiefe,
+     damit die Fläche darunter nicht tot ist. */
+  --plane: #dee0e5;
+  --plane-2: #f2f3f6;
+  --glow-a: rgba(118, 128, 148, 0.22);
+  --glow-b: rgba(138, 132, 148, 0.18);
 
-  /* Milchglas: durchlässig, nicht weiß. --surface-solid bleibt deckend —
-     für alles, worin Text ruhig stehen muss (Dialog, Trefferliste). */
-  --surface: rgba(255, 255, 255, 0.45);
+  /* Milchglas in Grau: die Scheibe ist eine Spur dunkler als der Grund
+     hinter ihr — so sieht man, dass da Glas liegt, statt dass die Karte
+     mit dem Hintergrund verschwimmt. Angefasst wird sie heller
+     (--surface-3), nicht dunkler. --surface-solid bleibt deckend, für
+     alles, worin Text ruhig stehen muss (Dialog, Trefferliste). */
+  --surface: rgba(196, 199, 208, 0.5);
   --surface-solid: #ffffff;
-  --surface-2: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(252, 252, 253, 0.74);
   --surface-3: rgba(255, 255, 255, 0.92);
 
-  --ink: #0d1424;
-  --ink-2: #51607b;
+  --ink: #16181d;
+  --ink-2: #4c505a;
   /* Eine Spur dunkler als früher: die Karte ist jetzt Glas und damit
      nicht mehr reinweiß, der kleine Text braucht den Kontrast zurück. */
-  --ink-muted: #646f88;
+  --ink-muted: #53575f;
   --ink-on-fill: #ffffff;
 
-  --grid: rgba(16, 24, 40, 0.07);
-  --axis: rgba(16, 24, 40, 0.16);
+  --grid: rgba(18, 19, 24, 0.07);
+  --axis: rgba(18, 19, 24, 0.16);
   /* Spur hinter Balken und Ringen — muss auf der Karte sichtbar bleiben. */
-  --track: rgba(16, 24, 40, 0.09);
-  --border: rgba(16, 24, 40, 0.07);
-  --border-strong: rgba(16, 24, 40, 0.14);
+  --track: rgba(18, 19, 24, 0.09);
+  --border: rgba(18, 19, 24, 0.07);
+  --border-strong: rgba(18, 19, 24, 0.14);
 
   /* Glas: heller Rand, Lichtkante oben links, Schattenkante unten rechts,
      ein Reflex aus der Ecke — und der Weichzeichner, der den Untergrund
      hinter der Scheibe mahlt. */
   --rim: rgba(255, 255, 255, 0.78);
   --edge: rgba(255, 255, 255, 0.92);
-  --edge-shade: rgba(16, 24, 40, 0.06);
+  --edge-shade: rgba(18, 19, 24, 0.07);
   --gloss: rgba(255, 255, 255, 0.5);
   --specular: rgba(255, 255, 255, 0.5);
-  --blur: blur(20px) saturate(1.7);
+  --blur: blur(22px) saturate(1.04);
 
   --series-1: #375b95;
   --series-2: #091b38;
@@ -64,7 +68,7 @@
   --series-ink-7: #0b0b0b;
   --series-ink-8: #ffffff;
 
-  --heat-0: rgba(16, 24, 40, 0.06);
+  --heat-0: rgba(18, 19, 24, 0.07);
   --heat-1: #b6d5f8;
   --heat-2: #84b9f3;
   --heat-3: #519ced;
@@ -117,19 +121,19 @@
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
 
-    --plane: #05070d;
-    --plane-2: #141c33;
-    --glow-a: rgba(43, 127, 255, 0.4);
-    --glow-b: rgba(146, 108, 236, 0.3);
+    --plane: #08090b;
+    --plane-2: #1d1e23;
+    --glow-a: rgba(132, 140, 158, 0.26);
+    --glow-b: rgba(124, 120, 134, 0.22);
 
-    --surface: rgba(44, 55, 78, 0.5);
-    --surface-solid: #161b25;
-    --surface-2: rgba(120, 140, 180, 0.16);
-    --surface-3: rgba(130, 150, 190, 0.22);
+    --surface: rgba(46, 47, 53, 0.52);
+    --surface-solid: #17181c;
+    --surface-2: rgba(142, 145, 153, 0.14);
+    --surface-3: rgba(150, 153, 161, 0.2);
 
-    --ink: #f1f4fb;
-    --ink-2: #aab4ca;
-    --ink-muted: #8793ad;
+    --ink: #f3f4f6;
+    --ink-2: #b0b4bd;
+    --ink-muted: #8d919c;
 
     --grid: rgba(255, 255, 255, 0.06);
     --axis: rgba(255, 255, 255, 0.14);
@@ -140,8 +144,8 @@
     --rim: rgba(255, 255, 255, 0.13);
     --edge: rgba(255, 255, 255, 0.16);
     --edge-shade: rgba(0, 0, 0, 0.32);
-    --gloss: rgba(190, 220, 255, 0.12);
-    --specular: rgba(190, 215, 255, 0.1);
+    --gloss: rgba(222, 226, 234, 0.1);
+    --specular: rgba(224, 228, 236, 0.09);
 
     --series-1: #94b7ee;
     --series-2: #4369a5;
@@ -193,19 +197,19 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --plane: #05070d;
-  --plane-2: #141c33;
-  --glow-a: rgba(43, 127, 255, 0.4);
-  --glow-b: rgba(146, 108, 236, 0.3);
+  --plane: #08090b;
+  --plane-2: #1d1e23;
+  --glow-a: rgba(132, 140, 158, 0.26);
+  --glow-b: rgba(124, 120, 134, 0.22);
 
-  --surface: rgba(44, 55, 78, 0.5);
-  --surface-solid: #161b25;
-  --surface-2: rgba(120, 140, 180, 0.16);
-  --surface-3: rgba(130, 150, 190, 0.22);
+  --surface: rgba(46, 47, 53, 0.52);
+  --surface-solid: #17181c;
+  --surface-2: rgba(142, 145, 153, 0.14);
+  --surface-3: rgba(150, 153, 161, 0.2);
 
-  --ink: #f1f4fb;
-  --ink-2: #aab4ca;
-  --ink-muted: #8793ad;
+  --ink: #f3f4f6;
+  --ink-2: #b0b4bd;
+  --ink-muted: #8d919c;
 
   --grid: rgba(255, 255, 255, 0.06);
   --axis: rgba(255, 255, 255, 0.14);
@@ -216,8 +220,8 @@
   --rim: rgba(255, 255, 255, 0.13);
   --edge: rgba(255, 255, 255, 0.16);
   --edge-shade: rgba(0, 0, 0, 0.32);
-  --gloss: rgba(190, 220, 255, 0.12);
-  --specular: rgba(190, 215, 255, 0.1);
+  --gloss: rgba(222, 226, 234, 0.1);
+  --specular: rgba(224, 228, 236, 0.09);
 
   --series-1: #94b7ee;
   --series-2: #4369a5;
@@ -2134,6 +2138,175 @@ textarea {
 }
 
 /* =====================================================================
+   Heute und morgen
+   Die Karte oben rechts auf der Startseite. Zwei Spalten wie im
+   Kalenderfenster auf dem Sperrbildschirm: links der laufende Tag mit
+   großer Zahl, rechts der morgige. Ein Termin ist ein Block mit
+   leuchtender Kante links — die Farbe sagt, um was für einen es geht.
+   ===================================================================== */
+.peek__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.peek__col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+}
+
+/* Eine Haarlinie trennt heute von morgen, damit die zwei Spalten nicht
+   zu einer verlaufen. */
+.peek__col--next {
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.peek__label {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.peek__label--now {
+  color: var(--accent-ink);
+}
+
+.peek__day {
+  margin: 2px 0 0;
+  font-size: 2.9rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.peek__month {
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.peek__list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.peek__empty {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.peekev {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px 7px 0;
+  border-radius: 11px;
+  background: var(--kind-wash);
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  transition: background 0.16s ease;
+}
+
+.peekev:hover {
+  background: color-mix(in srgb, var(--kind-ink) 20%, transparent);
+}
+
+/* Der leuchtende Streifen an der Kante. Als Element statt als Rand,
+   damit er die volle Höhe des Blocks hat, auch wenn der umbricht. */
+.peekev__bar {
+  width: 3px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--kind-ink);
+}
+
+.peekev__body {
+  min-width: 0;
+}
+
+.peekev__title {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peekev__time {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--kind-ink);
+}
+
+/* Vorbei ist nicht weg, nur leiser. */
+.peekev--past {
+  opacity: 0.5;
+}
+
+.peek__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.peek__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.peek__due {
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.peek__due:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Am Telefon steht morgen unter heute: zwei Spalten auf 340 Pixel
+   lassen für einen Titel keine acht Zeichen übrig. */
+@media (max-width: 420px) {
+  .peek__cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .peek__col--next {
+    padding-left: 0;
+    padding-top: 14px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* =====================================================================
    Aufgabenbrett
    Drei Spalten, in denen Karten liegen. Die Spalte ist eine Vertiefung
    in der Ebene, nicht noch eine Scheibe: zwei Glasflächen übereinander
@@ -2652,6 +2825,7 @@ textarea {
 
 .caldot--exam,
 .calchip--exam,
+.peekev--exam,
 .agenda__row--exam {
   --kind-ink: var(--critical);
   --kind-wash: color-mix(in srgb, var(--critical) 14%, transparent);
@@ -2659,6 +2833,7 @@ textarea {
 
 .caldot--deadline,
 .calchip--deadline,
+.peekev--deadline,
 .agenda__row--deadline {
   --kind-ink: var(--serious);
   --kind-wash: color-mix(in srgb, var(--serious) 18%, transparent);
@@ -2666,6 +2841,7 @@ textarea {
 
 .caldot--lesson,
 .calchip--lesson,
+.peekev--lesson,
 .agenda__row--lesson {
   --kind-ink: var(--accent);
   --kind-wash: var(--accent-wash);
@@ -2673,6 +2849,7 @@ textarea {
 
 .caldot--other,
 .calchip--other,
+.peekev--other,
 .agenda__row--other {
   --kind-ink: var(--ink-muted);
   --kind-wash: var(--track);

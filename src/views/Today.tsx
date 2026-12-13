@@ -3,8 +3,8 @@ import type { CSSProperties } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { CountUp } from '../components/CountUp'
+import { DayPeek } from '../components/DayPeek'
 import { useCountUp } from '../lib/useCountUp'
-import { StreakFlame } from '../charts/StreakFlame'
 import { SegmentedBar } from '../charts/SegmentedBar'
 import { TrendBars } from '../charts/TrendBars'
 import { WeekBars } from '../charts/WeekBars'
@@ -12,7 +12,7 @@ import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
-import { addDays, endOfWeek, formatDateShort, parseKey, startOfWeek, todayKey } from '../lib/date'
+import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
 import {
@@ -60,12 +60,6 @@ function greeting(hour: number): string {
   if (hour < 18) return 'Guten Tag'
   return 'Guten Abend'
 }
-
-const MONTHS = [
-  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
-]
-const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
 
 /** Tickt minütlich, damit Uhrzeit und Begrüßung nicht einfrieren. */
 function useClock(): Date {
@@ -190,7 +184,6 @@ export function Today() {
     const timeout = window.setTimeout(() => setCheer(false), 1100)
     return () => window.clearTimeout(timeout)
   }, [reached])
-  const date = parseKey(today)
   const name = store.settings.display_name.trim()
 
   return (
@@ -233,46 +226,8 @@ export function Today() {
           <TrendBars points={view.trend} goals={view.trendGoals} today={today} />
         </div>
 
-        {/* --- Datum und Serie --- */}
-        <div className="card card--fill">
-          <div className="row">
-            <p className="stat__hint">{WEEKDAYS[date.getDay()]}</p>
-            <span className="spacer" />
-            <span className="badge num">
-              {now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
-          <h2 style={{ fontSize: '1.5rem', marginTop: 2 }}>
-            {date.getDate()}. {MONTHS[date.getMonth()]}
-          </h2>
-
-          <div className="card__grow">
-            <div className="row" style={{ gap: 18 }}>
-              <StreakFlame days={view.streak.current} size={88} />
-              <div style={{ minWidth: 0 }}>
-                <p className="stat__label">
-                  {view.streak.current === 1 ? 'Tag in Folge' : 'Tage in Folge'}
-                </p>
-                <p className="stat__hint" style={{ marginTop: 2 }}>
-                  Rekord {view.streak.longest} {view.streak.longest === 1 ? 'Tag' : 'Tage'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <p className="stat__hint">
-            {view.streak.todayReached
-              ? 'Heute erledigt — die Serie läuft weiter.'
-              : `Noch ${formatMinutes(remaining)} für den heutigen Tag.`}
-          </p>
-
-          {view.streak.makeUpMinutes != null ? (
-            <p className="stat__hint">
-              Gestern fehlen {formatMinutes(view.streak.makeUpMinutes)}. Schaffst du die heute
-              zusätzlich zum Tagesziel, zählt gestern nachträglich mit.
-            </p>
-          ) : null}
-        </div>
+        {/* --- Heute und morgen --- */}
+        <DayPeek now={now} streak={view.streak.current} />
 
         {/* --- Tagesziel --- */}
         <div className="card card--fill">
