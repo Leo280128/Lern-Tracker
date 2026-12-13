@@ -435,10 +435,31 @@ textarea {
    Titel. Auf Telefon und iPad bleibt es bei der Leiste unten.
    =================================================================== */
 .app {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+
+/* Ein weicher Farbschleier im Rücken des Titels. In der Vorlage liegt er
+   über dem ganzen Kopfbereich, nicht auf einer einzelnen Karte.
+   Er sitzt an der Schale, nicht an der Inhaltsspalte: dort begann er
+   erst hinter der Seitenleiste, und an ihrer Kante stand eine
+   senkrechte Naht quer durch den Verlauf. */
+.app::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 360px;
+  z-index: 0;
+  pointer-events: none;
+  /* Ein Hauch Akzent, sonst nichts. Vorher lagen hier drei Farben
+     übereinander — Indigo, Türkis und Rosa —, und damit saß über dem
+     Seitentitel ein Regenbogen, den niemand bestellt hatte. */
+  background:
+    radial-gradient(42% 100% at 22% 0%, rgba(43, 127, 255, 0.1), transparent 72%),
+    radial-gradient(40% 96% at 90% 0%, rgba(43, 127, 255, 0.07), transparent 74%);
 }
 
 .app__main {
@@ -450,23 +471,6 @@ textarea {
   padding: 18px 16px calc(106px + env(safe-area-inset-bottom));
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
-}
-
-/* Ein weicher Farbschleier im Rücken des Titels. In der Vorlage liegt er
-   über dem ganzen Kopfbereich, nicht auf einer einzelnen Karte. */
-.app__main::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 360px;
-  z-index: 0;
-  pointer-events: none;
-  /* Ein Hauch Akzent, sonst nichts. Vorher lagen hier drei Farben
-     übereinander — Indigo, Türkis und Rosa —, und damit saß über dem
-     Seitentitel ein Regenbogen, den niemand bestellt hatte. */
-  background:
-    radial-gradient(58% 100% at 10% 0%, rgba(43, 127, 255, 0.10), transparent 72%),
-    radial-gradient(52% 96% at 88% 0%, rgba(43, 127, 255, 0.07), transparent 74%);
 }
 
 .app__main > * {
