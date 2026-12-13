@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 interface Props {
   title: string
@@ -26,7 +27,18 @@ export function Sheet({ title, onClose, children }: Props) {
     }
   }, [onClose])
 
-  return (
+  /*
+   * Das Blatt hängt am Körper der Seite, nicht dort, wo es im Baum
+   * steht.
+   *
+   * Es ist fest im Fenster verankert — aber ein Vorfahr mit
+   * `backdrop-filter` wird selbst zum Bezugsrahmen dafür. Der Timer
+   * öffnet das Blatt aus seiner Karte heraus, und die Karte ist
+   * Milchglas: Das Blatt war damit so groß wie die Karte und wurde an
+   * deren Kante abgeschnitten. Die Knöpfe zum Speichern lagen unter dem
+   * Rand, unerreichbar.
+   */
+  return createPortal(
     <div
       className="sheet-backdrop"
       onPointerDown={(event) => {
@@ -49,6 +61,7 @@ export function Sheet({ title, onClose, children }: Props) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
