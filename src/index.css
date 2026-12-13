@@ -1291,12 +1291,53 @@ textarea {
   font-weight: 600;
 }
 
-.colorsliders {
-  gap: 10px;
+.colormixer {
+  gap: 12px;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
+}
+
+/* Das Farbfeld: quer der Ton, hoch die Helligkeit. Zwei Verläufe
+   übereinander — der Regenbogen in der gewählten Sättigung, darüber
+   Weiß nach oben und Schwarz nach unten. In der Mitte bleibt die reine
+   Farbe stehen. */
+.colorfield {
+  position: relative;
+  height: 148px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  cursor: crosshair;
+  /* Der Finger zieht den Punkt, er scrollt nicht die Seite. */
+  touch-action: none;
+  background-image:
+    linear-gradient(
+      180deg,
+      #ffffff 0%,
+      rgba(255, 255, 255, 0) 50%,
+      rgba(0, 0, 0, 0) 50%,
+      #000000 100%
+    ),
+    var(--rainbow);
+}
+
+.colorfield:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.colorfield__knob {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    var(--shadow);
+  pointer-events: none;
 }
 
 .bgcolor__label {
