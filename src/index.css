@@ -2310,12 +2310,14 @@ textarea {
    Wie weit das trägt, steht beim Element selbst: eine große Karte darf
    sich kaum rühren, sonst wird die Seite seekrank; ein kleiner Knopf
    darf deutlich anspringen. --rise ist das Anheben von vorher, das jetzt
-   hier mitläuft, weil ein Element nur ein transform haben kann. */
+   hier mitläuft, weil ein Element nur ein transform haben kann.
+   Alle Maße hier sind auf zwei Fünftel ihres früheren Werts gestellt:
+   die Geste soll man spüren, nicht sehen. */
 .card {
-  --pull: 4px;
-  --tilt: 1.1deg;
-  --swell: 1.006;
-  --rise: -3px;
+  --pull: 1.6px;
+  --tilt: 0.45deg;
+  --swell: 1.0025;
+  --rise: -1.2px;
 }
 
 .btn,
@@ -2323,9 +2325,9 @@ textarea {
 .nav__item,
 .side__item,
 .segmented__btn {
-  --pull: 2.5px;
-  --tilt: 5deg;
-  --swell: 1.055;
+  --pull: 1px;
+  --tilt: 2deg;
+  --swell: 1.022;
 }
 
 /* Die Listenzeile ist so breit wie die Karte. Bei dieser Breite schöbe
@@ -2335,16 +2337,16 @@ textarea {
    sich zu drehen. Muss nach `.btn` stehen: gleiche Spezifität, es
    entscheidet die Reihenfolge. */
 .srow {
-  --pull: 2px;
+  --pull: 0.8px;
   --tilt: 0deg;
   --swell: 1;
 }
 
 .skyline__day,
 .goalweek__day {
-  --pull: 2px;
-  --tilt: 6deg;
-  --swell: 1.07;
+  --pull: 0.8px;
+  --tilt: 2.4deg;
+  --swell: 1.028;
 }
 
 /* Ohne Media Query: die Klasse setzt pointerMagnet.ts, und der tut das
@@ -2358,13 +2360,13 @@ textarea {
   transform:
     perspective(560px)
     translate3d(
-      calc(var(--mx, 0) * var(--pull, 3px)),
-      calc(var(--my, 0) * var(--pull, 3px) + var(--rise, 0px)),
+      calc(var(--mx, 0) * var(--pull, 1.2px)),
+      calc(var(--my, 0) * var(--pull, 1.2px) + var(--rise, 0px)),
       0
     )
-    rotateY(calc(var(--mx, 0) * var(--tilt, 3deg)))
-    rotateX(calc(var(--my, 0) * var(--tilt, 3deg) * -1))
-    scale(var(--swell, 1.04));
+    rotateY(calc(var(--mx, 0) * var(--tilt, 1.2deg)))
+    rotateX(calc(var(--my, 0) * var(--tilt, 1.2deg) * -1))
+    scale(var(--swell, 1.016));
 }
 
 /* ----- Druck --------------------------------------------------------
