@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useStore } from './data/store'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
@@ -11,6 +12,9 @@ import { Stats } from './views/Stats'
 import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
 import { Sheet } from './components/Sheet'
+import { GlassFold } from './components/GlassFold'
+import { colorsFor } from './lib/background'
+import { isDarkTheme } from './lib/theme'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
@@ -113,10 +117,6 @@ function useNavPill(route: string): [(node: HTMLElement | null) => void, Pill | 
   return [setNav, pill]
 }
 
-function systemPrefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true
-}
-
 /** Zwei Buchstaben für das Profilbild. */
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -164,9 +164,7 @@ export function App() {
     )
   }
 
-  const isDark =
-    store.settings.theme === 'dark' ||
-    (store.settings.theme === 'system' && systemPrefersDark())
+  const isDark = isDarkTheme(store.settings.theme)
 
   const View = ROUTES.find((item) => item.id === route)?.view ?? Today
   const openTasks = store.tasks.filter((task) => task.status !== 'done').length
@@ -189,8 +187,27 @@ export function App() {
     </button>
   )
 
+  const bg = store.background
+  const bgColors = colorsFor(bg, isDark)
+
   return (
     <div className="app">
+      {/* Der bewegte Grund liegt hinter allem, auch hinter der Leiste.
+          Dass er fest im Fenster steht statt mitzuscrollen, ist Absicht:
+          die Scheiben sollen am Bild vorbeiziehen, nicht mit ihm. */}
+      {bg.on ? (
+        <div className="backdrop" aria-hidden="true" style={{ '--veil': bg.veil } as CSSProperties}>
+          <GlassFold
+            color1={bgColors.color1}
+            color2={bgColors.color2}
+            color3={bgColors.color3}
+            speed={bg.speed}
+            scale={bg.scale}
+            noise={bg.noise}
+          />
+        </div>
+      ) : null}
+
       {/* --- Seitenleiste: Profil, Navigation, Darstellung --- */}
       <aside className="side">
         <a className="side__profile" href="#/einstellungen">

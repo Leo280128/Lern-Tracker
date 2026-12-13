@@ -9,11 +9,21 @@ import { formatMinutes, formatClock } from '../lib/format'
 import { stagger } from '../lib/motion'
 import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
+import { BACKGROUND_DEFAULTS, BACKGROUND_RANGE, colorsFor } from '../lib/background'
+import { isDarkTheme } from '../lib/theme'
+import type { BackgroundColors } from '../lib/background'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
+]
+
+/** Die drei Farben des Hintergrunds, in der Reihenfolge der Regler. */
+const BG_COLORS: { key: keyof BackgroundColors; label: string }[] = [
+  { key: 'color2', label: 'Grund' },
+  { key: 'color1', label: 'Scheiben' },
+  { key: 'color3', label: 'Kanten' },
 ]
 
 function download(filename: string, content: string, type: string): void {
@@ -60,11 +70,53 @@ function shortGoal(minutes: number): string {
   return formatClock(minutes)
 }
 
+/** Ein Schieberegler mit Beschriftung und Wert. */
+function Slider({
+  id,
+  label,
+  value,
+  range,
+  hint,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: number
+  range: { min: number; max: number; step: number }
+  hint?: string
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="field">
+      <label className="field__label slider__head" htmlFor={id}>
+        <span>{label}</span>
+        <span className="num">{value.toFixed(2).replace(/0$/, '').replace('.', ',')}</span>
+      </label>
+      <input
+        id={id}
+        className="slider"
+        type="range"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      {hint ? <span className="stat__hint">{hint}</span> : null}
+    </div>
+  )
+}
+
 export function Settings() {
   const store = useStore()
   const fileInput = useRef<HTMLInputElement | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
+
+  const bg = store.background
+  const dark = isDarkTheme(store.settings.theme)
+  const mode = dark ? 'dark' : 'light'
+  const bgColors = colorsFor(bg, dark)
 
   const goals = store.settings.daily_goals
   const todayIndex = weekdayIndex(todayKey())
@@ -254,6 +306,105 @@ export function Settings() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Der bewegte Grund. Die Werte gehören dem Gerät: auf dem iPad
+              darf er ruhiger laufen als auf dem großen Bildschirm. */}
+          <div className="card">
+            <div className="card__head">
+              <span className="card__title">Hintergrund</span>
+              <span className="stat__hint">nur dieses Gerät</span>
+            </div>
+            <div className="segmented" role="group" aria-label="Bewegter Hintergrund">
+              <button
+                type="button"
+                className="segmented__btn"
+                aria-pressed={bg.on}
+                onClick={() => void store.setBackground({ on: true })}
+              >
+                An
+              </button>
+              <button
+                type="button"
+                className="segmented__btn"
+                aria-pressed={!bg.on}
+                onClick={() => void store.setBackground({ on: false })}
+              >
+                Aus
+              </button>
+            </div>
+
+            {bg.on ? (
+              <div className="stack bgpanel">
+                <div className="field">
+                  <span className="field__label">
+                    Farben {dark ? 'für das dunkle' : 'für das helle'} Design
+                  </span>
+                  <div className="bgcolors">
+                    {BG_COLORS.map((item) => (
+                      <label key={item.key} className="bgcolor">
+                        <input
+                          type="color"
+                          className="bgcolor__input"
+                          value={bgColors[item.key]}
+                          onChange={(event) =>
+                            void store.setBackground({
+                              [mode]: { [item.key]: event.target.value },
+                            })
+                          }
+                        />
+                        <span className="bgcolor__label">{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <Slider
+                  id="bg-speed"
+                  label="Tempo"
+                  value={bg.speed}
+                  range={BACKGROUND_RANGE.speed}
+                  hint={bg.speed === 0 ? 'steht still' : undefined}
+                  onChange={(speed) => void store.setBackground({ speed })}
+                />
+                <Slider
+                  id="bg-scale"
+                  label="Falten"
+                  value={bg.scale}
+                  range={BACKGROUND_RANGE.scale}
+                  onChange={(scale) => void store.setBackground({ scale })}
+                />
+                <Slider
+                  id="bg-veil"
+                  label="Schleier"
+                  value={bg.veil}
+                  range={BACKGROUND_RANGE.veil}
+                  hint="Je mehr, desto ruhiger steht die Schrift darauf."
+                  onChange={(veil) => void store.setBackground({ veil })}
+                />
+                <Slider
+                  id="bg-noise"
+                  label="Korn"
+                  value={bg.noise}
+                  range={BACKGROUND_RANGE.noise}
+                  onChange={(noise) => void store.setBackground({ noise })}
+                />
+
+                <div className="row row--wrap">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void store.setBackground(BACKGROUND_DEFAULTS)}
+                  >
+                    Zurücksetzen
+                  </button>
+                  <span className="stat__hint">
+                    Steht das Tempo auf 0, rechnet nichts mehr mit — das schont
+                    den Akku.
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="card">

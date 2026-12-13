@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { putRows, readAll, wipeData, type AnyLocalRow } from './db'
+import { getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
@@ -16,6 +16,13 @@ import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
 import { planMove, topOf } from '../lib/tasks'
+import {
+  BACKGROUND_DEFAULTS,
+  mergeBackground,
+  normalizeBackground,
+  type BackgroundPatch,
+  type BackgroundPrefs,
+} from '../lib/background'
 import type { SessionLike } from '../lib/stats'
 import type {
   CalEvent,
@@ -80,7 +87,12 @@ interface StoreState {
   settings: LocalSettings
   tasks: LocalTask[]
   events: LocalEvent[]
+  /** Der bewegte Hintergrund. Gehört dem Gerät, fährt nicht im Sync mit. */
+  background: BackgroundPrefs
 }
+
+/** Schlüssel im `meta`-Speicher für den Hintergrund dieses Geräts. */
+const BACKGROUND_KEY = 'background'
 
 export interface StoreApi {
   ready: boolean
@@ -121,6 +133,10 @@ export interface StoreApi {
   deleteEvent: (id: string) => Promise<void>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
+
+  /** Der bewegte Hintergrund — nur auf diesem Gerät. */
+  background: BackgroundPrefs
+  setBackground: (patch: BackgroundPatch) => Promise<void>
 
   exportBundle: () => ExportBundle
   importBundle: (bundle: ExportBundle, mode: 'replace' | 'merge') => Promise<void>
@@ -180,6 +196,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     settings: defaultSettings(),
     tasks: [],
     events: [],
+    background: BACKGROUND_DEFAULTS,
   }))
   const load = useCallback(async () => {
     // Ein gemeinsames Versprechen für parallele Aufrufe: im StrictMode läuft
@@ -188,13 +205,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!loading) {
       loading = (async () => {
         const data = await readAll()
+        const background = normalizeBackground(await getMeta<unknown>(BACKGROUND_KEY))
 
         if (data.subjects.length === 0 && !data.settings) {
           const subjects = seedSubjects()
           const settings = defaultSettings()
           await putRows('subjects', subjects)
           await putRows('settings', [settings])
-          return { ready: true, subjects, sessions: [], settings, tasks: [], events: [] }
+          return {
+            ready: true,
+            subjects,
+            sessions: [],
+            settings,
+            tasks: [],
+            events: [],
+            background,
+          }
         }
 
         // Felder, die es beim letzten Start noch nicht gab, aus den
@@ -233,6 +259,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           settings,
           tasks: data.tasks,
           events: data.events,
+          background,
         }
       })().finally(() => {
         loading = null
@@ -577,6 +604,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         await load()
         emitLocalChange()
+      },
+
+      background: state.background,
+      setBackground: async (patch) => {
+        const next = mergeBackground(state.background, patch)
+        setState((current) => ({ ...current, background: next }))
+        await setMeta(BACKGROUND_KEY, next)
       },
 
       reload: load,
