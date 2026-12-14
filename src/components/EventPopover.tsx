@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore, type EventInput } from '../data/store'
-import { cleanTime, KIND_LABEL, KINDS } from '../lib/agenda'
+import { cleanTime } from '../lib/agenda'
 import { formatDateLong, todayKey } from '../lib/date'
-import { seriesColor } from '../lib/palette'
 import { getGoogleConfig } from '../data/google/config'
-import type { CalEvent, EventKind } from '../data/types'
+import { guessKind } from '../lib/google'
+import type { CalEvent } from '../data/types'
 
 /*
  * Das Eintragsfenster des Kalenders.
@@ -72,8 +72,6 @@ export function EventPopover({ anchor, event, initial, onClose }: Props) {
   const [date, setDate] = useState(event?.date ?? initial?.date ?? todayKey())
   const [start, setStart] = useState(event?.start_time ?? initial?.start_time ?? '')
   const [end, setEnd] = useState(event?.end_time ?? initial?.end_time ?? '')
-  const [kind, setKind] = useState<EventKind>(event?.kind ?? 'other')
-  const [subjectId, setSubjectId] = useState<string | null>(event?.subject_id ?? null)
   const [location, setLocation] = useState(event?.location ?? '')
   const [note, setNote] = useState(event?.note ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -141,8 +139,12 @@ export function EventPopover({ anchor, event, initial, onClose }: Props) {
       date,
       start_time: from,
       end_time: from ? to : null,
-      kind,
-      subject_id: subjectId,
+      // Die Art wählt niemand mehr von Hand — sie steht meist im Titel.
+      // „Klausur Analysis“ ist eine Prüfung, „Abgabe Referat“ eine
+      // Abgabe. Was schon einen Termin hat, behält seine Art: Daran
+      // hätte das Raten nichts zu verbessern.
+      kind: event ? event.kind : guessKind(clean),
+      subject_id: event ? event.subject_id : null,
       location,
       note,
     }
@@ -275,48 +277,6 @@ export function EventPopover({ anchor, event, initial, onClose }: Props) {
             ) : (
               <p className="stat__hint">{formatDateLong(date)}</p>
             )}
-          </div>
-
-          <div className="segmented" role="group" aria-label="Art des Termins">
-            {KINDS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="segmented__btn"
-                aria-pressed={value === kind}
-                disabled={foreign}
-                onClick={() => setKind(value)}
-              >
-                {KIND_LABEL[value]}
-              </button>
-            ))}
-          </div>
-
-          <div className="pop__line">
-            <span className="pop__label">Fach</span>
-            <select
-              className="select input--mini"
-              aria-label="Fach"
-              value={subjectId ?? ''}
-              disabled={foreign}
-              onChange={(e) => setSubjectId(e.target.value === '' ? null : e.target.value)}
-            >
-              <option value="">Ohne Fach</option>
-              {store.subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-            {subjectId ? (
-              <span
-                className="swatch"
-                aria-hidden="true"
-                style={{
-                  background: seriesColor(store.subjectById.get(subjectId)?.color_slot ?? 0),
-                }}
-              />
-            ) : null}
           </div>
 
           <textarea
