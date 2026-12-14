@@ -7,6 +7,11 @@ export interface GoogleConfig {
   clientId: string
   /** Welche Kalender geholt werden. Leer heißt: noch keiner gewählt. */
   calendars: string[]
+  /**
+   * In welchen Kalender die App selbst schreibt. `null` heißt: gar nicht —
+   * dann bleibt alles, was hier eingetragen wird, auch hier.
+   */
+  writeCalendar: string | null
   /** Wie viele Tage zurück geholt werden. */
   past: number
   /** Wie viele Tage voraus. */
@@ -20,6 +25,7 @@ const STORAGE_KEY = 'lern-tracker:google'
 export const GOOGLE_DEFAULTS: GoogleConfig = {
   clientId: '',
   calendars: [],
+  writeCalendar: null,
   past: 30,
   future: 180,
   lastImport: null,
@@ -50,6 +56,7 @@ export function getGoogleConfig(): GoogleConfig {
   return {
     clientId: (stored.clientId ?? '').trim() || fromEnv.trim(),
     calendars: Array.isArray(stored.calendars) ? stored.calendars.filter((id) => typeof id === 'string') : [],
+    writeCalendar: typeof stored.writeCalendar === 'string' ? stored.writeCalendar : null,
     past: clampDays(stored.past, GOOGLE_DEFAULTS.past),
     future: clampDays(stored.future, GOOGLE_DEFAULTS.future),
     lastImport: typeof stored.lastImport === 'string' ? stored.lastImport : null,

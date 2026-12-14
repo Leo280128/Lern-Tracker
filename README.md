@@ -65,15 +65,21 @@ In Chrome: Adressleiste → Installieren-Symbol.
 
 ### 4. Google Kalender (optional)
 
-Termine aus dem Google-Kalender lassen sich **lesend** anbinden: Einstellungen →
-*Google Kalender*. Dafür braucht es einmalig eine OAuth-Client-ID aus der Google
-Cloud Console — Schritt für Schritt in [docs/google-kalender.md](docs/google-kalender.md).
+Termine aus dem Google-Kalender lassen sich holen, und mit einem gewählten
+Zielkalender auch eintragen: Einstellungen → *Google Kalender*. Dafür braucht es
+einmalig eine OAuth-Client-ID aus der Google Cloud Console — Schritt für Schritt
+in [docs/google-kalender.md](docs/google-kalender.md).
 
-Geschrieben wird nie zurück. Ein geholter Termin trägt `source: 'google'` und
+Ein geholter Termin trägt `source: 'google'` und
 bekommt eine aus Kalender- und Termin-ID **gerechnete** UUID
 (`src/lib/google.ts`), damit iPad und iMac denselben Termin meinen und nicht
 zwei daraus werden. Art und Fach, die man einem geholten Termin hier gibt,
 überlebt das nächste Holen; ein hier weggeworfener Termin kommt nicht zurück.
+
+Der Weg nach Google läuft über ein Postfach im `localStorage`
+(`src/data/google/outbox.ts`): gespeichert wird immer zuerst lokal, geschoben
+wird danach. Scheitert das — kein Netz, Token abgelaufen —, bleibt der Auftrag
+stehen, bis man ihn in den Einstellungen nachschiebt.
 
 ---
 

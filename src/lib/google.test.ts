@@ -3,7 +3,15 @@
 process.env.TZ = 'Europe/Berlin'
 
 import { describe, expect, it } from 'vitest'
-import { guessKind, mapGoogleEvent, planImport, stableEventId, type GoogleEvent } from './google'
+import {
+  enqueue,
+  guessKind,
+  mapGoogleEvent,
+  planImport,
+  stableEventId,
+  toGooglePayload,
+  type GoogleEvent,
+} from './google'
 import type { LocalEvent } from '../data/types'
 
 const NOW = '2026-12-14T10:00:00.000Z'
@@ -196,5 +204,85 @@ describe('planImport', () => {
     const other = stored({ id: stableEventId('schule', 'x'), external_calendar: 'schule' })
     const plan = planImport([other], [], [CAL], WINDOW, NOW)
     expect(plan.rows).toHaveLength(0)
+  })
+})
+
+/* ------------------------------------------------------------------ */
+
+describe('toGooglePayload', () => {
+  const zone = 'Europe/Berlin'
+
+  it('macht aus einem ganztägigen Termin ein Datum bis zum Folgetag', () => {
+    const payload = toGooglePayload(stored({ start_time: null, end_time: null }), zone)
+    expect(payload.start).toEqual({ date: '2026-12-15' })
+    expect(payload.end).toEqual({ date: '2026-12-16' })
+  })
+
+  it('schickt Uhrzeiten mit Zeitzone', () => {
+    const payload = toGooglePayload(stored({}), zone)
+    expect(payload.start).toEqual({ dateTime: '2026-12-15T08:30:00', timeZone: zone })
+    expect(payload.end).toEqual({ dateTime: '2026-12-15T10:00:00', timeZone: zone })
+  })
+
+  it('gibt einem Termin ohne Ende eine Stunde', () => {
+    const payload = toGooglePayload(stored({ end_time: null }), zone)
+    expect(payload.end.dateTime).toBe('2026-12-15T09:30:00')
+  })
+
+  it('schiebt ein Ende über Mitternacht auf den nächsten Tag', () => {
+    const payload = toGooglePayload(stored({ start_time: '23:30', end_time: null }), zone)
+    expect(payload.end.dateTime).toBe('2026-12-16T00:30:00')
+  })
+
+  it('nimmt Titel, Ort und Notiz mit', () => {
+    const payload = toGooglePayload(stored({ location: 'Raum 12', note: 'Formelsammlung' }), zone)
+    expect(payload.summary).toBe('Klausur Mathe')
+    expect(payload.location).toBe('Raum 12')
+    expect(payload.description).toBe('Formelsammlung')
+  })
+})
+
+describe('enqueue', () => {
+  it('trägt einen neuen Auftrag ein', () => {
+    expect(enqueue([], 'a', 'create')).toEqual([{ id: 'a', op: 'create' }])
+  })
+
+  it('lässt aus Anlegen plus Ändern ein Anlegen', () => {
+    const outbox = enqueue(enqueue([], 'a', 'create'), 'a', 'update')
+    expect(outbox).toEqual([{ id: 'a', op: 'create' }])
+  })
+
+  it('streicht einen Termin, den Google nie gesehen hat', () => {
+    const outbox = enqueue(enqueue([], 'a', 'create'), 'a', 'delete')
+    expect(outbox).toEqual([])
+  })
+
+  it('macht aus Ändern plus Löschen ein Löschen', () => {
+    const outbox = enqueue(enqueue([], 'a', 'update'), 'a', 'delete')
+    expect(outbox).toEqual([{ id: 'a', op: 'delete' }])
+  })
+
+  it('rührt andere Termine nicht an', () => {
+    const outbox = enqueue(enqueue([], 'a', 'create'), 'b', 'delete')
+    expect(outbox).toHaveLength(2)
+  })
+})
+
+describe('planImport und eigene Termine in Google', () => {
+  it('erkennt einen selbst angelegten Termin an seinem Google-Schlüssel wieder', () => {
+    // Hier angelegt, nach Google geschoben: eigene ID, aber external_id gesetzt.
+    const mine = stored({ id: 'eigene-id', source: 'local', external_id: 'g1' })
+    const plan = planImport([mine], [mapped(INCOMING, CAL)], [CAL], WINDOW, NOW)
+    // Nichts zu tun — und vor allem keine zweite Zeile.
+    expect(plan.rows).toHaveLength(0)
+    expect(plan.added).toBe(0)
+    expect(plan.removed).toBe(0)
+  })
+
+  it('behält die vorhandene ID, wenn der Schlüssel passt', () => {
+    const geholt = stored({ id: 'alte-id', start_time: '07:30' })
+    const plan = planImport([geholt], [mapped(INCOMING, CAL)], [CAL], WINDOW, NOW)
+    expect(plan.changed).toBe(1)
+    expect(plan.rows[0]?.id).toBe('alte-id')
   })
 })

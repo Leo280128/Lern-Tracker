@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useStore } from '../data/store'
 import { clearGoogleConfig, getGoogleConfig, setGoogleConfig } from '../data/google/config'
 import { forgetToken, hasToken, listCalendars, listEvents, requestToken } from '../data/google/api'
-import { mapGoogleEvent, type GoogleCalendar } from '../lib/google'
+import { remember } from '../data/google/outbox'
+import { mapGoogleEvent, writable, type GoogleCalendar } from '../lib/google'
 import { addDays, todayKey } from '../lib/date'
 import type { LocalEvent } from '../data/types'
 
@@ -23,9 +24,12 @@ export function GooglePanel() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(() => store.pendingForGoogle())
 
   const connected = calendars !== null && hasToken(config.clientId)
   const imported = store.events.filter((event) => event.source === 'google').length
+  /** Eigene Termine, die noch nirgendwo in Google stehen. */
+  const own = store.events.filter((event) => event.source === 'local' && !event.external_id)
 
   const patch = (next: Parameters<typeof setGoogleConfig>[0]) => {
     setConfig(setGoogleConfig(next))
@@ -39,6 +43,7 @@ export function GooglePanel() {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Unbekannter Fehler.')
     } finally {
+      setPending(store.pendingForGoogle())
       setBusy(false)
     }
   }
@@ -97,12 +102,37 @@ export function GooglePanel() {
       )
     })
 
+  const push = () =>
+    run(async () => {
+      setNotice(null)
+      const result = await store.pushToGoogle(true)
+      setNotice(
+        result.failed > 0
+          ? `${result.sent} eingetragen, ${result.failed} warten weiter.`
+          : `${result.sent} nach Google eingetragen.`,
+      )
+    })
+
+  const pushAll = () =>
+    run(async () => {
+      setNotice(null)
+      for (const event of own) remember(event.id, 'create')
+      setPending(store.pendingForGoogle())
+      const result = await store.pushToGoogle(true)
+      setNotice(
+        result.failed > 0
+          ? `${result.sent} eingetragen, ${result.failed} warten weiter.`
+          : `${result.sent} nach Google eingetragen.`,
+      )
+    })
+
   const disconnect = () => {
     forgetToken()
     clearGoogleConfig()
     setConfig(getGoogleConfig())
     setDraftId('')
     setCalendars(null)
+    setPending(store.pendingForGoogle())
     setNotice('Getrennt. Die geholten Termine bleiben im Kalender stehen.')
   }
 
@@ -147,7 +177,8 @@ export function GooglePanel() {
       ) : (
         <>
           <p className="stat__hint" style={{ marginBottom: 12 }}>
-            Termine werden nur gelesen. Was hier eingetragen wird, geht nie nach Google zurück.
+            Termine werden geholt. Wählst du unten einen Zielkalender, geht es auch andersherum:
+            Was du in der App einträgst, steht dann auch in Google.
           </p>
 
           {connected && calendars ? (
@@ -167,6 +198,58 @@ export function GooglePanel() {
                 </label>
               ))}
             </fieldset>
+          ) : null}
+
+          {connected && calendars ? (
+            <div className="field" style={{ marginTop: 14 }}>
+              <label className="field__label" htmlFor="gc-write">
+                Termine aus der App eintragen in
+              </label>
+              <select
+                id="gc-write"
+                className="select"
+                value={config.writeCalendar ?? ''}
+                onChange={(event) => patch({ writeCalendar: event.target.value || null })}
+              >
+                <option value="">— nicht eintragen —</option>
+                {calendars.filter(writable).map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.summary}
+                  </option>
+                ))}
+              </select>
+              <span className="stat__hint">
+                Ist hier ein Kalender gewählt, landet jeder Termin, den du in der App anlegst, auch
+                dort. Ändern und Löschen gehen mit.
+              </span>
+            </div>
+          ) : null}
+
+          {config.writeCalendar && (pending > 0 || own.length > 0) ? (
+            <div className="row row--wrap" style={{ marginTop: 10 }}>
+              {pending > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={busy}
+                  onClick={() => void push()}
+                >
+                  {pending === 1 ? '1 Termin wartet' : `${pending} Termine warten`} nach Google
+                </button>
+              ) : null}
+              {own.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={busy}
+                  onClick={() => void pushAll()}
+                >
+                  {own.length === 1
+                    ? 'Eigenen Termin eintragen'
+                    : `Alle ${own.length} eigenen Termine eintragen`}
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           <div className="row row--wrap" style={{ marginTop: 14 }}>

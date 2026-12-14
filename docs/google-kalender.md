@@ -1,8 +1,8 @@
 # Google Kalender anbinden
 
-Die App kann Termine aus deinem Google-Kalender **lesen** und im Kalender der
-App anzeigen. Geschrieben wird nie etwas zurück: Was in Google steht, gehört
-Google.
+Die App kann Termine aus deinem Google-Kalender **holen** — und, wenn du einen
+Zielkalender wählst, auch **eintragen**: Was du in der App anlegst, steht dann
+auch in Google.
 
 Der Code steht schon bereit. Was fehlt, ist eine **OAuth-Client-ID** — ein
 Ausweis, mit dem sich die App bei Google vorstellt. Den musst du selbst
@@ -95,9 +95,16 @@ Es erscheint ein Fenster mit **Client-ID** und **Clientschlüssel**.
 5. Es kommt die Warnung **„Google hat diese App nicht bestätigt“**. Das ist
    erwartbar — du bist der Testnutzer deiner eigenen App.
    → **Erweitert** → **Weiter zu Lern-Tracker (unsicher)**.
-6. Zustimmen, dass die App deine Termine **ansehen** darf.
-7. Zurück in der App: Häkchen bei den Kalendern setzen, die du willst.
-8. **Termine holen** drücken.
+6. Google fragt nach **zwei** Erlaubnissen:
+   - Kalender **ansehen** — ohne die geht gar nichts.
+   - Termine **bearbeiten** — die brauchst du nur, wenn die App auch
+     eintragen soll.
+
+   Lass beide Haken gesetzt und bestätige.
+7. Zurück in der App: Häkchen bei den Kalendern setzen, die du holen willst.
+8. Darunter bei **Termine aus der App eintragen in** deinen Kalender wählen.
+   Lässt du dort *nicht eintragen* stehen, bleibt es beim Holen.
+9. **Termine holen** drücken.
 
 Darunter steht dann, wie viele Termine neu waren, sich geändert haben oder
 verschwunden sind. Die Termine stehen anschließend im Kalender der App.
@@ -120,10 +127,36 @@ Projektordner (siehe `.env.example`).
 
 ---
 
+---
+
+## Termine aus der App in Google eintragen
+
+Sobald unter **Termine aus der App eintragen in** ein Kalender steht, geht
+jeder Termin, den du in der App anlegst, auch dorthin. Im Eintragsblatt steht
+dann „Wird auch in deinen Google-Kalender eingetragen“. Ändern und Löschen
+gehen denselben Weg.
+
+Termine, die du aus *diesem* Kalender geholt hast, kannst du in der App
+bearbeiten — die Änderung wandert mit. Termine aus allen anderen Kalendern
+bleiben gesperrt: die gehören dorthin, wo sie herkommen.
+
+**Wenn gerade kein Netz da ist**, wird der Termin trotzdem gespeichert — in der
+App, sofort. Er landet in einem Postfach, und in den Einstellungen steht dann
+„*n* wartet nach Google“. Ein Druck auf diesen Knopf schiebt alles nach.
+Dasselbe gilt, wenn die Google-Anmeldung älter als eine Stunde ist: Die App
+macht von sich aus kein Anmeldefenster auf, während du einen Termin einträgst.
+
+Deine **schon vorhandenen** Termine stehen noch nicht in Google. Dafür gibt es
+den Knopf **Alle n eigenen Termine eintragen** — einmal drücken, und sie sind
+drüben.
+
+---
+
 ## Was du wissen solltest
 
-**Es wird nur gelesen.** Die App fragt ausschließlich nach
-`calendar.readonly`. Sie kann in Google nichts anlegen, ändern oder löschen.
+**Die App darf nur Termine anfassen.** Die Erlaubnis heißt `calendar.events` —
+damit kann sie Termine anlegen, ändern und löschen, aber keinen Kalender
+anlegen, umbenennen oder wegwerfen.
 
 **Das Holen ist ein Knopfdruck, kein Hintergrunddienst.** Eine reine
 Browser-App bekommt von Google nur ein Token für etwa eine Stunde und darf

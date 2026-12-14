@@ -1,4 +1,11 @@
-import { GOOGLE_SCOPE, type GoogleCalendar, type GoogleEvent } from '../../lib/google'
+import {
+  GOOGLE_SCOPES,
+  READ_SCOPE,
+  WRITE_SCOPE,
+  type GoogleCalendar,
+  type GoogleEvent,
+  type GooglePayload,
+} from '../../lib/google'
 
 /* ---------------------------------------------------------------------
    Google Identity Services — das Anmeldefenster.
@@ -77,6 +84,8 @@ interface HeldToken {
 }
 
 let held: HeldToken | null = null
+/** Welche Erlaubnisse der Nutzer zuletzt wirklich gegeben hat. */
+let granted: string[] = []
 let client: { id: string; handle: TokenClient } | null = null
 
 /**
@@ -95,6 +104,11 @@ function settle(outcome: { token?: string; error?: Error }): void {
   if (!pending) return
   if (outcome.token) pending.resolve(outcome.token)
   else pending.reject(outcome.error ?? new Error('Google hat nicht geantwortet.'))
+}
+
+/** Darf die App Termine anlegen und ändern, oder wurde das abgelehnt? */
+export function canWrite(): boolean {
+  return granted.includes(WRITE_SCOPE)
 }
 
 /** Liegt ein gültiges Token bereit? Dann braucht es kein Google-Fenster. */
@@ -116,7 +130,7 @@ export async function requestToken(clientId: string): Promise<string> {
       id: clientId,
       handle: api.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        scope: GOOGLE_SCOPE,
+        scope: GOOGLE_SCOPES,
         callback: (response) => {
           if (response.error || !response.access_token) {
             settle({
@@ -126,7 +140,10 @@ export async function requestToken(clientId: string): Promise<string> {
             })
             return
           }
-          if (response.scope && !response.scope.includes(GOOGLE_SCOPE)) {
+          // Google lässt den Nutzer die Häkchen einzeln setzen. Fehlt das
+          // Lesen, geht gar nichts; fehlt das Schreiben, bleibt das Holen.
+          granted = (response.scope ?? GOOGLE_SCOPES).split(' ')
+          if (!granted.includes(READ_SCOPE)) {
             settle({ error: new Error('Der Lesezugriff auf den Kalender wurde nicht erlaubt.') })
             return
           }
@@ -168,6 +185,7 @@ export async function requestToken(clientId: string): Promise<string> {
 export function forgetToken(): void {
   const token = held?.value
   held = null
+  granted = []
   client = null
   settle({ error: new Error('Die Verbindung wurde getrennt.') })
   if (token && window.google?.accounts?.oauth2) {
@@ -257,4 +275,82 @@ export async function listEvents(
   }
 
   return events
+}
+
+/* ---------------------------------------------------------------------
+   Schreiben. Nur Termine, nur im gewählten Kalender.
+   ------------------------------------------------------------------ */
+
+async function send<T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  token: string,
+  body?: unknown,
+): Promise<T | null> {
+  const response = await fetch(API + path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  // Weg ist weg: Ein Termin, den Google nicht mehr kennt, ist kein Fehler.
+  if (method === 'DELETE' && (response.status === 404 || response.status === 410)) return null
+  if (response.status === 204) return null
+  if (response.ok) return (await response.json()) as T
+
+  if (response.status === 401) {
+    held = null
+    throw new Error('Die Anmeldung ist abgelaufen. Bitte noch einmal verbinden.')
+  }
+  if (response.status === 403) {
+    throw new Error('Google lässt das Schreiben nicht zu. Ist der Kalender wirklich deiner?')
+  }
+  throw new Error(`Google antwortet mit ${response.status}.`)
+}
+
+/** Legt einen Termin an und gibt seine Google-ID zurück. */
+export async function createEvent(
+  token: string,
+  calendarId: string,
+  payload: GooglePayload,
+): Promise<string> {
+  const created = await send<{ id?: string }>(
+    'POST',
+    `/calendars/${encodeURIComponent(calendarId)}/events`,
+    token,
+    payload,
+  )
+  if (!created?.id) throw new Error('Google hat den Termin ohne ID zurückgegeben.')
+  return created.id
+}
+
+/** Schreibt die geänderten Felder eines Termins fort. */
+export async function patchEvent(
+  token: string,
+  calendarId: string,
+  eventId: string,
+  payload: GooglePayload,
+): Promise<void> {
+  await send(
+    'PATCH',
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    token,
+    payload,
+  )
+}
+
+/** Löscht einen Termin drüben. */
+export async function removeEvent(
+  token: string,
+  calendarId: string,
+  eventId: string,
+): Promise<void> {
+  await send(
+    'DELETE',
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    token,
+  )
 }

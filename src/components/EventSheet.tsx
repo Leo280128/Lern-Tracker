@@ -5,6 +5,7 @@ import { formatDateLong, todayKey } from '../lib/date'
 import { seriesColor } from '../lib/palette'
 import type { CalEvent, EventKind } from '../data/types'
 import { Sheet } from './Sheet'
+import { getGoogleConfig } from '../data/google/config'
 
 interface Props {
   event?: CalEvent
@@ -27,8 +28,16 @@ export function EventSheet({ event, initialDate, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  /** Termine aus einem fremden Kalender gehören dort hin, nicht hierher. */
-  const foreign = event !== undefined && event.source !== 'local'
+  /**
+   * Termine aus einem fremden Kalender gehören dort hin, nicht hierher —
+   * außer es ist der Kalender, in den diese App selbst schreiben darf. Den
+   * darf man hier bearbeiten, die Änderung geht mit.
+   */
+  const target = getGoogleConfig().writeCalendar
+  const foreign =
+    event !== undefined && event.source !== 'local' && event.external_calendar !== target
+  /** Geht dieser Termin nach dem Speichern nach Google? */
+  const outbound = target !== null && !foreign && (!event || !event.external_id || event.external_calendar === target)
 
   const save = async () => {
     const clean = title.trim()
@@ -58,6 +67,10 @@ export function EventSheet({ event, initialDate, onClose }: Props) {
     }
     if (event) await store.updateEvent(event.id, payload)
     else await store.addEvent(payload)
+    // Gleich hinterher nach Google — aber ohne Google-Fenster. Klappt das
+    // nicht, wartet der Termin im Postfach auf den Knopf in den
+    // Einstellungen. Verloren geht er nie: gespeichert ist er längst.
+    void store.pushToGoogle(false).catch(() => undefined)
     onClose()
   }
 
@@ -69,6 +82,10 @@ export function EventSheet({ event, initialDate, onClose }: Props) {
             Dieser Termin kommt aus einem verbundenen Kalender. Änderungen gehören dorthin — hier
             würden sie beim nächsten Abgleich wieder überschrieben.
           </p>
+        ) : null}
+
+        {outbound ? (
+          <p className="stat__hint">Wird auch in deinen Google-Kalender eingetragen.</p>
         ) : null}
 
         <div className="field">
@@ -254,6 +271,7 @@ export function EventSheet({ event, initialDate, onClose }: Props) {
                 className="btn btn--sm btn--danger"
                 onClick={async () => {
                   await store.deleteEvent(event.id)
+                  void store.pushToGoogle(false).catch(() => undefined)
                   onClose()
                 }}
               >

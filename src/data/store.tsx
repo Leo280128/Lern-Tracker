@@ -22,7 +22,10 @@ import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
 import { planMove, topOf } from '../lib/tasks'
-import { planImport, type ImportWindow } from '../lib/google'
+import { planImport, toGooglePayload, type ImportWindow } from '../lib/google'
+import { getGoogleConfig } from './google/config'
+import { forget, readOutbox, remember } from './google/outbox'
+import { canWrite, createEvent, hasToken, patchEvent, removeEvent, requestToken } from './google/api'
 import {
   BACKGROUND_DEFAULTS,
   mergeBackground,
@@ -120,6 +123,20 @@ async function placeStandardTasks(existing: LocalTask[]): Promise<LocalTask[]> {
   return missing.length > 0 ? [...existing, ...missing] : existing
 }
 
+/**
+ * Darf dieser Termin nach Google?
+ *
+ * Nur zwei Fälle: ein hier angelegter Termin, der noch nirgends steht, und
+ * ein Termin aus genau dem Kalender, in den diese App schreiben darf. Einen
+ * geholten Termin aus einem fremden Kalender rührt sie nicht an.
+ */
+function outbound(row: LocalEvent): boolean {
+  const target = getGoogleConfig().writeCalendar
+  if (!target) return false
+  if (!row.external_id) return row.source === 'local'
+  return row.external_calendar === target
+}
+
 export interface StoreApi {
   ready: boolean
   /** Aktive Fächer in Anzeigereihenfolge. */
@@ -157,6 +174,14 @@ export interface StoreApi {
   addEvent: (input: EventInput) => Promise<string>
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
   deleteEvent: (id: string) => Promise<void>
+  /**
+   * Schiebt wartende Termine nach Google. `interactive` erlaubt das
+   * Google-Fenster — das geht nur aus einem Klick heraus.
+   */
+  pushToGoogle: (interactive: boolean) => Promise<{ sent: number; failed: number }>
+  /** Wie viele Termine noch auf den Weg nach Google warten. */
+  pendingForGoogle: () => number
+
   /**
    * Übernimmt den frisch geholten Stand eines fremden Kalenders.
    * Gibt zurück, was sich geändert hat.
@@ -556,6 +581,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           dirty: 1,
         }
         await commit('events', row)
+        if (outbound(row)) remember(row.id, 'create')
         return row.id
       },
 
@@ -572,6 +598,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           dirty: 1,
         }
         await commit('events', row)
+        if (outbound(row)) remember(row.id, row.external_id ? 'update' : 'create')
       },
 
       async deleteEvent(id) {
@@ -579,6 +606,69 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!current) return
         const stamp = nowStamp()
         await commit('events', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
+        if (outbound(current)) remember(current.id, 'delete')
+      },
+
+      pendingForGoogle() {
+        return readOutbox().length
+      },
+
+      async pushToGoogle(interactive) {
+        const config = getGoogleConfig()
+        const target = config.writeCalendar
+        const entries = readOutbox()
+        if (!config.clientId || !target || entries.length === 0) return { sent: 0, failed: 0 }
+        // Ohne Klick kein Google-Fenster: dann wird nur geschoben, wenn das
+        // Token ohnehin noch gilt. Der Rest wartet auf den Knopf.
+        if (!interactive && !hasToken(config.clientId)) return { sent: 0, failed: entries.length }
+
+        const token = await requestToken(config.clientId)
+        if (!canWrite()) {
+          throw new Error('Das Anlegen von Terminen wurde nicht erlaubt. Noch einmal verbinden und beide Haken setzen.')
+        }
+
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+        const written: LocalEvent[] = []
+        let sent = 0
+        let trouble: Error | null = null
+
+        for (const entry of entries) {
+          const row = state.events.find((event) => event.id === entry.id)
+          if (!row) {
+            forget(entry.id)
+            continue
+          }
+          try {
+            if (entry.op === 'create') {
+              const external = await createEvent(token, target, toGooglePayload(row, zone))
+              written.push({
+                ...row,
+                external_id: external,
+                external_calendar: target,
+                updated_at: nowStamp(),
+                dirty: 1,
+              })
+            } else if (row.external_id && row.external_calendar) {
+              if (entry.op === 'delete') {
+                await removeEvent(token, row.external_calendar, row.external_id)
+              } else {
+                await patchEvent(token, row.external_calendar, row.external_id, toGooglePayload(row, zone))
+              }
+            }
+            forget(entry.id)
+            sent += 1
+          } catch (problem) {
+            // Beim ersten Ärger aufhören: Ist das Token hin, scheitert auch
+            // der Rest, und jeder Versuch kostet nur Zeit. Was übrig ist,
+            // bleibt im Postfach stehen.
+            trouble = problem instanceof Error ? problem : new Error('Unbekannter Fehler.')
+            break
+          }
+        }
+
+        if (written.length > 0) await commitMany('events', written)
+        if (trouble) throw trouble
+        return { sent, failed: readOutbox().length }
       },
 
       async importExternalEvents(incoming, calendars, window) {

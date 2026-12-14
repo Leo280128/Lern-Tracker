@@ -1,11 +1,25 @@
 import type { EventKind, ISODate, LocalEvent, Timestamp } from '../data/types'
-import { dateKey } from './date'
+import { addDays, dateKey } from './date'
 
 /**
- * Nur lesen. Mehr braucht der Abgleich nicht, und mehr soll die App auch
- * nicht dürfen: Termine gehören dem Google-Kalender, hier sind sie Gast.
+ * Die Liste der Kalender lesen. Ohne diese Erlaubnis weiß die App nicht,
+ * welche Kalender es überhaupt gibt.
  */
-export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+export const READ_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+
+/**
+ * Termine anlegen, ändern und löschen — aber nur Termine. Kalender selbst
+ * kann die App damit nicht anfassen, und das soll auch so bleiben.
+ */
+export const WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+
+/** Beide zusammen, so wie Google sie erwartet. */
+export const GOOGLE_SCOPES = `${READ_SCOPE} ${WRITE_SCOPE}`
+
+/** Darf in diesen Kalender geschrieben werden? */
+export function writable(calendar: GoogleCalendar): boolean {
+  return calendar.accessRole === 'owner' || calendar.accessRole === 'writer'
+}
 
 /** Ein Kalender aus der Liste des Kontos. */
 export interface GoogleCalendar {
@@ -208,6 +222,17 @@ export function planImport(
   now: Timestamp,
 ): ImportPlan {
   const byId = new Map(existing.map((row) => [row.id, row]))
+
+  // Zweiter Weg zur vorhandenen Zeile: der Schlüssel beim Anbieter. Ein hier
+  // angelegter und nach Google geschobener Termin behält seine eigene ID —
+  // über sie findet ihn das Holen nicht, über Kalender und Termin-ID schon.
+  // Ohne diesen Weg stünde er nach dem nächsten Holen zweimal da.
+  const byExternal = new Map(
+    existing
+      .filter((row) => row.external_id && row.external_calendar)
+      .map((row) => [`${row.external_calendar}|${row.external_id}`, row] as const),
+  )
+
   const seen = new Set<string>()
   const rows: LocalEvent[] = []
   let added = 0
@@ -215,8 +240,8 @@ export function planImport(
   let removed = 0
 
   for (const row of incoming) {
-    seen.add(row.id)
-    const before = byId.get(row.id)
+    const before = byExternal.get(`${row.external_calendar}|${row.external_id}`) ?? byId.get(row.id)
+    seen.add(before?.id ?? row.id)
 
     if (!before) {
       // Ein abgesagter Termin, den es hier nie gab, braucht keine Leiche.
@@ -230,6 +255,7 @@ export function planImport(
 
     const after: LocalEvent = {
       ...row,
+      id: before.id,
       kind: before.kind,
       subject_id: before.subject_id,
       created_at: before.created_at,
@@ -250,4 +276,95 @@ export function planImport(
   }
 
   return { rows, added, changed, removed }
+}
+
+/* ---------------------------------------------------------------------
+   Übersetzung Lern-Tracker → Google, für den Weg nach draußen.
+   ------------------------------------------------------------------ */
+
+/** Ein Termin so, wie Google ihn annimmt. */
+export interface GooglePayload {
+  summary: string
+  location: string
+  description: string
+  start: GoogleWhen & { timeZone?: string }
+  end: GoogleWhen & { timeZone?: string }
+}
+
+/** Wie lange ein Termin ohne Endzeit dauert. */
+const DEFAULT_MINUTES = 60
+
+function toMinutes(clock: string): number {
+  const [hours, minutes] = clock.split(':')
+  return Number(hours) * 60 + Number(minutes)
+}
+
+function fromMinutes(date: ISODate, minutes: number): { date: ISODate; clock: string } {
+  const days = Math.floor(minutes / (24 * 60))
+  const rest = minutes - days * 24 * 60
+  const clock = `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`
+  return { date: days === 0 ? date : addDays(date, days), clock }
+}
+
+/**
+ * Ein Termin dieser App als Google-Termin.
+ *
+ * Google will immer ein Ende. Ohne Endzeit bekommt der Termin eine Stunde;
+ * geht er dabei über Mitternacht, wandert das Ende auf den nächsten Tag.
+ * Bei einem ganztägigen Termin ist `end.date` der Tag *danach* — so zählt
+ * Google, nicht wir.
+ */
+export function toGooglePayload(event: LocalEvent, timeZone: string): GooglePayload {
+  const base = {
+    summary: event.title,
+    location: event.location,
+    description: event.note,
+  }
+
+  if (!event.start_time) {
+    return { ...base, start: { date: event.date }, end: { date: addDays(event.date, 1) } }
+  }
+
+  const begin = toMinutes(event.start_time)
+  const finish = event.end_time ? toMinutes(event.end_time) : begin + DEFAULT_MINUTES
+  const end = fromMinutes(event.date, finish > begin ? finish : begin + DEFAULT_MINUTES)
+
+  return {
+    ...base,
+    start: { dateTime: `${event.date}T${event.start_time}:00`, timeZone },
+    end: { dateTime: `${end.date}T${end.clock}:00`, timeZone },
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Das Postfach — was noch nach Google muss.
+   ------------------------------------------------------------------ */
+
+export type OutboxOp = 'create' | 'update' | 'delete'
+
+export interface OutboxEntry {
+  id: string
+  op: OutboxOp
+}
+
+/**
+ * Was aus einem schon wartenden Auftrag wird, wenn derselbe Termin noch
+ * einmal angefasst wird. `null` heißt: streichen.
+ *
+ * Der wichtige Fall ist der letzte: Wer einen Termin anlegt und ihn wieder
+ * wegwirft, bevor Google ihn je gesehen hat, soll drüben nichts auslösen.
+ */
+export function mergeOp(before: OutboxOp | undefined, next: OutboxOp): OutboxOp | null {
+  if (!before) return next
+  if (before === 'delete') return 'delete'
+  if (next === 'delete') return before === 'create' ? null : 'delete'
+  return before
+}
+
+/** Trägt einen Auftrag ins Postfach ein. Gibt die neue Liste zurück. */
+export function enqueue(outbox: OutboxEntry[], id: string, op: OutboxOp): OutboxEntry[] {
+  const before = outbox.find((entry) => entry.id === id)?.op
+  const merged = mergeOp(before, op)
+  const rest = outbox.filter((entry) => entry.id !== id)
+  return merged ? [...rest, { id, op: merged }] : rest
 }
