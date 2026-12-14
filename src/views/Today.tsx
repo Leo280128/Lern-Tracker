@@ -6,7 +6,7 @@ import { CountUp } from '../components/CountUp'
 import { DayPeek } from '../components/DayPeek'
 import { useCountUp } from '../lib/useCountUp'
 import { SegmentedBar } from '../charts/SegmentedBar'
-import { TrendBars } from '../charts/TrendBars'
+import { PeakLine } from '../charts/PeakLine'
 import { WeekBars } from '../charts/WeekBars'
 import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
@@ -122,7 +122,6 @@ export function Today() {
       streak,
       forecast,
       trend,
-      trendGoals: trend.map((p) => goalForDate(goals, p.date)),
     }
   }, [store.sessions, store.running, store.settings.daily_goals, today])
 
@@ -188,22 +187,11 @@ export function Today() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>
-            {greeting(now.getHours())}
-            {name ? `, ${name}` : ''}
-          </h1>
-          <p className="page-head__sub">
-            {view.todayMinutes > 0
-              ? `${formatMinutes(view.todayMinutes)} heute — bleib dran.`
-              : 'Noch nichts eingetragen heute.'}
-          </p>
-        </div>
-      </div>
-
       <div className="dash">
-        {/* --- Verlauf der letzten zwei Wochen --- */}
+        {/* --- Begrüßung und der Verlauf der letzten zwei Wochen ---
+            Die Linie steht hinter dem Gruß, nicht neben ihm: Sie sagt
+            ohne eine einzige Zahl, wie die letzten Tage liefen. Die
+            Zahlen gibt sie heraus, wenn man sie anfasst. */}
         <div className="card">
           <div className="card__head">
             <span className="card__title">Verlauf</span>
@@ -211,19 +199,19 @@ export function Today() {
             <span className="stat__hint">Letzte 14 Tage</span>
           </div>
 
-          <div className="hero" style={{ marginBottom: 10 }}>
-            <div>
-              <div className="hero__value">
-                <CountUp value={sumMinutes(view.trend)} format={formatMinutes} />
-              </div>
-              <p className="hero__label">
-                {formatMinutes(Math.round(sumMinutes(view.trend) / view.trend.length))} im Schnitt
-                pro Tag
-              </p>
-            </div>
+          <div className="greet">
+            <h1 className="greet__title">
+              {greeting(now.getHours())}
+              {name ? `, ${name}` : ''}
+            </h1>
+            <p className="greet__sub">
+              {view.todayMinutes > 0
+                ? `${formatMinutes(view.todayMinutes)} heute — bleib dran.`
+                : 'Noch nichts eingetragen heute.'}
+            </p>
           </div>
 
-          <TrendBars points={view.trend} goals={view.trendGoals} today={today} />
+          <PeakLine points={view.trend} color={store.graphColor} today={today} />
         </div>
 
         {/* --- Heute und morgen --- */}

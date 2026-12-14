@@ -28,6 +28,7 @@ import { forget, readOutbox, remember } from './google/outbox'
 import { canWrite, createEvent, hasToken, patchEvent, removeEvent, requestToken } from './google/api'
 import {
   BACKGROUND_DEFAULTS,
+  cleanColor,
   mergeBackground,
   normalizeBackground,
   type BackgroundPatch,
@@ -99,10 +100,16 @@ interface StoreState {
   events: LocalEvent[]
   /** Der bewegte Hintergrund. Gehört dem Gerät, fährt nicht im Sync mit. */
   background: BackgroundPrefs
+  /** Die Farbe des Verlaufs auf der Startseite. Ebenfalls Sache des Geräts. */
+  graphColor: string
 }
 
 /** Schlüssel im `meta`-Speicher für den Hintergrund dieses Geräts. */
 const BACKGROUND_KEY = 'background'
+
+/** Schlüssel und Werksfarbe für die Linie auf der Startseite. */
+const GRAPH_KEY = 'graphColor'
+export const GRAPH_DEFAULT = '#2f7dff'
 
 /** Merkt sich, welche Standardaufgaben dieses Gerät schon bekommen hat. */
 const STANDARD_TASKS_KEY = 'standardTasks'
@@ -197,6 +204,8 @@ export interface StoreApi {
   /** Der bewegte Hintergrund — nur auf diesem Gerät. */
   background: BackgroundPrefs
   setBackground: (patch: BackgroundPatch) => Promise<void>
+  graphColor: string
+  setGraphColor: (hex: string) => Promise<void>
 
   exportBundle: () => ExportBundle
   importBundle: (bundle: ExportBundle, mode: 'replace' | 'merge') => Promise<void>
@@ -257,6 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     tasks: [],
     events: [],
     background: BACKGROUND_DEFAULTS,
+    graphColor: GRAPH_DEFAULT,
   }))
   const load = useCallback(async () => {
     // Ein gemeinsames Versprechen für parallele Aufrufe: im StrictMode läuft
@@ -266,6 +276,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loading = (async () => {
         const data = await readAll()
         const background = normalizeBackground(await getMeta<unknown>(BACKGROUND_KEY))
+        const graphColor = cleanColor(await getMeta<unknown>(GRAPH_KEY), GRAPH_DEFAULT)
 
         if (data.subjects.length === 0 && !data.settings) {
           const subjects = seedSubjects()
@@ -280,6 +291,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             tasks: await placeStandardTasks([]),
             events: [],
             background,
+            graphColor,
           }
         }
 
@@ -320,6 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           tasks: await placeStandardTasks(data.tasks),
           events: data.events,
           background,
+          graphColor,
         }
       })().finally(() => {
         loading = null
@@ -744,6 +757,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const next = mergeBackground(state.background, patch)
         setState((current) => ({ ...current, background: next }))
         await setMeta(BACKGROUND_KEY, next)
+      },
+
+      graphColor: state.graphColor,
+      setGraphColor: async (hex) => {
+        const next = cleanColor(hex, GRAPH_DEFAULT)
+        setState((current) => ({ ...current, graphColor: next }))
+        await setMeta(GRAPH_KEY, next)
       },
 
       reload: load,

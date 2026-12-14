@@ -3284,6 +3284,68 @@ textarea {
   --kind-wash: var(--track);
 }
 
+/* ===== Gruß und Verlauf auf der Startseite =========================
+   Der Gruß stand früher über allen Karten, im Nichts. Jetzt steht er in
+   der Karte, deren Linie dasselbe erzählt: wie die letzten Tage liefen. */
+.greet {
+  margin: 2px 0 6px;
+}
+
+.greet__title {
+  margin: 0;
+  font-size: clamp(1.5rem, 4.4vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.greet__sub {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+
+/* Die Linie wächst von links in ihr Bild hinein, und der Punkt tritt
+   erst dazu, wenn sie angekommen ist. */
+.peakline__wipe {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: peak-wipe 1.25s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes peak-wipe {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Beim Wandern unter dem Zeiger gleitet der Punkt, statt zu springen. */
+.peakline__move {
+  transition: transform 0.14s ease-out;
+}
+
+.peakline__dot {
+  animation: peak-dot 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) 0.95s both;
+}
+
+@keyframes peak-dot {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peakline__wipe,
+  .peakline__dot {
+    animation: none;
+  }
+
+  .peakline__move {
+    transition: none;
+  }
+}
+
 /* ===== Das Fenster neben dem Anlass ================================
    Es tritt neben den Termin, nicht vor die Seite: Was man gerade
    bearbeitet, soll man im Kalender weiter sehen. Darum auch kein

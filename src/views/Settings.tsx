@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { useStore } from '../data/store'
+import { GRAPH_DEFAULT, useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
 import { GooglePanel } from '../components/GooglePanel'
@@ -320,6 +320,22 @@ export function Settings() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Die Linie auf der Startseite. Wie der Hintergrund eine Sache
+              des Geräts: Sie steht auf dem Glas, und was darauf leuchtet,
+              hängt am Bildschirm, nicht am Konto. */}
+          <div className="card">
+            <div className="card__head">
+              <span className="card__title">Verlauf</span>
+              <span className="stat__hint">nur dieses Gerät</span>
+            </div>
+            <ColorPicker
+              label="Farbe der Linie"
+              value={store.graphColor}
+              onChange={(hex) => void store.setGraphColor(hex)}
+              swatches={[{ hex: GRAPH_DEFAULT, label: 'Farbe ab Werk' }]}
+            />
           </div>
 
           {/* Der bewegte Grund. Die Werte gehören dem Gerät: auf dem iPad
