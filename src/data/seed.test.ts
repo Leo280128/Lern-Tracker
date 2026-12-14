@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
+import { defaultSettings, normalizeSettings, seedSubjects, seedTasks } from './seed'
 
 describe('seedSubjects', () => {
   it('vergibt bei jedem Lauf dieselben IDs', () => {
@@ -174,5 +174,30 @@ describe('normalizeSettings', () => {
       )
       expect(row.timer).toBeNull()
     })
+  })
+})
+
+describe('seedTasks', () => {
+  it('vergibt bei jedem Lauf dieselben IDs', () => {
+    expect(seedTasks().map((t) => t.id)).toEqual(seedTasks().map((t) => t.id))
+  })
+
+  it('legt offene Karten ohne Frist an, weit unten in der Spalte', () => {
+    for (const task of seedTasks()) {
+      expect(task.status).toBe('open')
+      expect(task.due).toBeNull()
+      expect(task.done_at).toBeNull()
+      expect(task.deleted_at).toBeNull()
+      expect(task.title.length).toBeGreaterThan(0)
+      expect(task.sort_order).toBeGreaterThan(999)
+      // Platzhalter, kein Eintrag des Nutzers: wird nie hochgeladen.
+      expect(task.dirty).toBe(0)
+    }
+  })
+
+  it('gibt eine gültige UUID her — die Tabelle in Supabase nimmt nichts anderes', () => {
+    for (const task of seedTasks()) {
+      expect(task.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    }
   })
 })

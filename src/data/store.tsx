@@ -10,7 +10,13 @@ import {
 import { getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
-import { defaultSettings, normalizeSettings, seedSubjects } from './seed'
+import {
+  defaultSettings,
+  normalizeSettings,
+  seedSubjects,
+  seedTasks,
+  STANDARD_TASKS_VERSION,
+} from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
 import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
@@ -93,6 +99,25 @@ interface StoreState {
 
 /** Schlüssel im `meta`-Speicher für den Hintergrund dieses Geräts. */
 const BACKGROUND_KEY = 'background'
+
+/** Merkt sich, welche Standardaufgaben dieses Gerät schon bekommen hat. */
+const STANDARD_TASKS_KEY = 'standardTasks'
+
+/**
+ * Legt die Daueraufgaben an — einmal je Gerät, auch auf einem, das längst
+ * Daten hat.
+ *
+ * Was schon da ist, bleibt, wie es ist: Eine weggeworfene Karte steht noch
+ * mit Löschstempel in der Tabelle und wird darum nicht neu angelegt.
+ */
+async function placeStandardTasks(existing: LocalTask[]): Promise<LocalTask[]> {
+  if ((await getMeta<number>(STANDARD_TASKS_KEY)) === STANDARD_TASKS_VERSION) return existing
+
+  const missing = seedTasks().filter((task) => !existing.some((row) => row.id === task.id))
+  if (missing.length > 0) await putRows('tasks', missing)
+  await setMeta(STANDARD_TASKS_KEY, STANDARD_TASKS_VERSION)
+  return missing.length > 0 ? [...existing, ...missing] : existing
+}
 
 export interface StoreApi {
   ready: boolean
@@ -217,7 +242,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             subjects,
             sessions: [],
             settings,
-            tasks: [],
+            tasks: await placeStandardTasks([]),
             events: [],
             background,
           }
@@ -257,7 +282,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           subjects,
           sessions,
           settings,
-          tasks: data.tasks,
+          tasks: await placeStandardTasks(data.tasks),
           events: data.events,
           background,
         }

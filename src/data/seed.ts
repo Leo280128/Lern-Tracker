@@ -1,4 +1,11 @@
-import type { LocalSession, LocalSettings, LocalSubject, Settings, TimerSnapshot } from './types'
+import type {
+  LocalSession,
+  LocalSettings,
+  LocalSubject,
+  LocalTask,
+  Settings,
+  TimerSnapshot,
+} from './types'
 import { EPOCH } from './ids'
 
 /**
@@ -19,6 +26,52 @@ const START_SUBJECTS: { id: string; name: string; color_slot: number }[] = [
 
 /** Die IDs der Startfächer — der Abgleich erkennt daran die Erstbelegung. */
 export const SEED_SUBJECT_IDS: ReadonlySet<string> = new Set(START_SUBJECTS.map((s) => s.id))
+
+/**
+ * Aufgaben, die auf jedem Gerät von selbst auf dem Brett stehen.
+ *
+ * Anders als die Startfächer kommen sie nicht nur bei einer frischen
+ * Installation: Der Store legt sie einmal je Gerät nach, auch wenn dort
+ * schon Daten liegen. Feste IDs, damit beide Geräte dieselbe Karte
+ * meinen und nicht zwei daraus werden.
+ *
+ * Wer eine davon wegwirft, behält sie los: Gelöschtes bleibt als Zeile
+ * mit Löschstempel stehen, und was schon da ist, wird nicht noch einmal
+ * angelegt.
+ */
+const STANDARD_TASKS: { id: string; title: string }[] = [
+  { id: 'b1000000-0000-4000-8000-000000000001', title: 'Hypergamie bekämpfen!' },
+]
+
+/**
+ * Hochzählen, wenn eine Aufgabe dazukommt — dann legt der nächste Start
+ * die neuen nach. Schon Gelöschtes bleibt gelöscht.
+ */
+export const STANDARD_TASKS_VERSION = 1
+
+/** Platz weit unten: Die Daueraufgabe soll den Tagesstoff nicht verdecken. */
+const STANDARD_SORT = 10_000
+
+export function seedTasks(): LocalTask[] {
+  return STANDARD_TASKS.map((task, index) => ({
+    id: task.id,
+    title: task.title,
+    subject_id: null,
+    status: 'open' as const,
+    priority: 'normal' as const,
+    due: null,
+    note: '',
+    sort_order: STANDARD_SORT + index,
+    done_at: null,
+    created_at: EPOCH,
+    updated_at: EPOCH,
+    deleted_at: null,
+    // Wie die Startfächer: ein Platzhalter, kein Eintrag des Nutzers. Sie
+    // wird nie hochgeladen und verliert beim Abgleich gegen alles, was
+    // wirklich jemand angefasst hat.
+    dirty: 0 as const,
+  }))
+}
 
 export const DEFAULT_DAILY_GOAL = 90
 export const DAYS_PER_WEEK = 7
