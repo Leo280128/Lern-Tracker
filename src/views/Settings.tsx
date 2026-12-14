@@ -12,7 +12,7 @@ import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
 import { BACKGROUND_DEFAULTS, BACKGROUND_RANGE, colorsFor } from '../lib/background'
 import { isDarkTheme } from '../lib/theme'
-import { ColorField, useHsl } from '../components/ColorField'
+import { ColorPicker } from '../components/ColorPicker'
 import type { BackgroundColors } from '../lib/background'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
@@ -114,44 +114,6 @@ function Slider({
         onChange={(event) => onChange(Number(event.target.value))}
       />
       {hint ? <span className="stat__hint">{hint}</span> : null}
-    </div>
-  )
-}
-
-/**
- * Der Farbwähler: ein Feld zum Hineintippen und ein Regler darunter.
- *
- * Im Feld liegt quer der Ton und hoch die Helligkeit, der Regler sagt,
- * wie satt die Farbe ist. Nicht `input type="color"`: Safari zeigt
- * darauf erst ein Raster fertiger Farben, der freie Wähler kommt erst
- * hinter „Farben einblenden“ und in einem eigenen Fenster.
- */
-function ColorMixer({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (hex: string) => void
-}) {
-  const [hsl, remember] = useHsl(value)
-  const write = (next: typeof hsl) => onChange(remember(next))
-
-  return (
-    <div className="stack colormixer">
-      <ColorField label={label} value={hsl} onChange={write} />
-      <Slider
-        id={`${id}-s`}
-        label="Sättigung"
-        value={hsl.s}
-        range={{ min: 0, max: 100, step: 1 }}
-        display={`${hsl.s} %`}
-        ramp={`linear-gradient(90deg, hsl(${hsl.h} 0% ${hsl.l}%), hsl(${hsl.h} 100% ${hsl.l}%))`}
-        onChange={(sat) => write({ ...hsl, s: sat })}
-      />
     </div>
   )
 }
@@ -414,11 +376,13 @@ export function Settings() {
                 </div>
 
                 {tuning ? (
-                  <ColorMixer
-                    id={`bg-${tuning}`}
+                  <ColorPicker
                     label={BG_COLORS.find((item) => item.key === tuning)?.label ?? 'Farbe'}
                     value={bgColors[tuning]}
                     onChange={(hex) => void store.setBackground({ [mode]: { [tuning]: hex } })}
+                    swatches={[
+                      { hex: BACKGROUND_DEFAULTS[mode][tuning], label: 'Farbe ab Werk' },
+                    ]}
                   />
                 ) : (
                   <span className="stat__hint">

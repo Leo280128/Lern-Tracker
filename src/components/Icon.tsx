@@ -27,6 +27,8 @@ type IconName =
   | 'dots'
   | 'tasks'
   | 'pin'
+  | 'pipette'
+  | 'swap'
 
 interface Props {
   name: IconName
@@ -182,6 +184,19 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <path d="M12 21.2s6.6-6.1 6.6-10.6a6.6 6.6 0 1 0-13.2 0C5.4 15.1 12 21.2 12 21.2Z" />
       <circle cx="12" cy="10.4" r="2.4" />
+    </>
+  ),
+  pipette: (
+    <>
+      <path d="m13.4 7.2 3.4 3.4" />
+      <path d="M15.1 5.5a2.4 2.4 0 0 1 3.4 3.4l-1.1 1.1-3.4-3.4Z" />
+      <path d="m14.4 8.2-7 7v3.4h3.4l7-7" />
+    </>
+  ),
+  swap: (
+    <>
+      <path d="m8.4 9.6 3.6-3.6 3.6 3.6" />
+      <path d="m8.4 14.4 3.6 3.6 3.6-3.6" />
     </>
   ),
 }

@@ -1310,53 +1310,182 @@ textarea {
   font-weight: 600;
 }
 
-.colormixer {
-  gap: 12px;
-  padding: 12px;
+/* ===== Farbwähler ==================================================
+   Oben das Feld (quer die Sättigung, hoch die Helligkeit), darunter die
+   Schiene für den Farbton, die Zahlen und die festen Farben. */
+.picker {
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
 
-/* Das Farbfeld: quer der Ton, hoch die Helligkeit. Zwei Verläufe
-   übereinander — der Regenbogen in der gewählten Sättigung, darüber
-   Weiß nach oben und Schwarz nach unten. In der Mitte bleibt die reine
-   Farbe stehen. */
-.colorfield {
+/* Drei Lagen: die reine Farbe als Grund, darüber Weiß von links und
+   Schwarz von unten. Oben rechts bleibt die reine Farbe stehen. */
+.picker__field {
   position: relative;
-  height: 148px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  height: 164px;
   cursor: crosshair;
   /* Der Finger zieht den Punkt, er scrollt nicht die Seite. */
   touch-action: none;
   background-image:
-    linear-gradient(
-      180deg,
-      #ffffff 0%,
-      rgba(255, 255, 255, 0) 50%,
-      rgba(0, 0, 0, 0) 50%,
-      #000000 100%
-    ),
-    var(--rainbow);
+    linear-gradient(to top, #000000, rgba(0, 0, 0, 0)),
+    linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0));
 }
 
-.colorfield:focus-visible {
+.picker__field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.picker__knob {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 1px 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.picker__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.picker__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.picker__row--fields {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Die gewählte Farbe als Scheibe — der einzige Fleck, der nicht aus
+   einem Token kommt. */
+.picker__current {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.picker__rail {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  background-image: linear-gradient(
+    90deg,
+    #ff0000 0%,
+    #ffff00 17%,
+    #00ff00 33%,
+    #00ffff 50%,
+    #0000ff 67%,
+    #ff00ff 83%,
+    #ff0000 100%
+  );
+}
+
+.picker__rail:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-.colorfield__knob {
+.picker__thumb {
   position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 1px 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.picker__cell {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.picker__cellLabel {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Die Zahlenfelder stehen zu dritt nebeneinander; die volle Höhe einer
+   Eingabe wäre hier zu viel. */
+.input--mini {
+  min-height: 34px;
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 0.82rem;
+}
+
+.picker__hex {
+  text-align: left;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.picker__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.picker__swatch {
+  display: grid;
+  place-items: center;
   width: 22px;
   height: 22px;
-  margin: -11px 0 0 -11px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  border: 3px solid #ffffff;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.45),
-    var(--shadow);
-  pointer-events: none;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: transform var(--t-quick, 0.22s) ease;
+}
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .picker__swatch:hover {
+    transform: scale(1.12);
+  }
+}
+
+/* Das Häkchen richtet sich nach der Farbe darunter, damit es auf Weiß
+   wie auf Nachtblau zu sehen ist. */
+.picker__tick {
+  color: rgba(0, 0, 0, 0.78);
+}
+
+.picker__tick--light {
+  color: #ffffff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
 
 .bgcolor__label {
