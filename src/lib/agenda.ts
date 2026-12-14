@@ -105,3 +105,121 @@ export function weekLabel(key: ISODate): string {
 export function keyOf(date: Date): ISODate {
   return dateKey(date)
 }
+
+/** Minuten ab Mitternacht; null bei ganztägig oder unlesbarer Zeit. */
+export function minutesOfDay(time: string | null): number | null {
+  if (!time) return null
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim())
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+/** Wie lang ein Termin ohne Endzeit im Raster steht. */
+export const DEFAULT_LENGTH = 60
+
+const DAY = 24 * 60
+
+export interface DaySlot {
+  event: CalEvent
+  /** Beginn in Minuten ab Mitternacht. */
+  from: number
+  /** Ende, immer größer als der Beginn und höchstens Mitternacht. */
+  to: number
+  /** Die wievielte Spalte dieser Termin in seiner Gruppe belegt. */
+  column: number
+  /** Wie viele Spalten die Gruppe breit ist. */
+  columns: number
+}
+
+export interface DayLayout {
+  /** Ganztägiges, in der Zeile über dem Raster. */
+  allDay: CalEvent[]
+  /** Alles mit Uhrzeit, fertig in Spalten gelegt. */
+  slots: DaySlot[]
+}
+
+/**
+ * Legt die Termine eines Tages nebeneinander.
+ *
+ * Termine, die sich überschneiden, teilen sich die Breite. Gerechnet
+ * wird in Gruppen: Alles, was sich über eine Kette von Überschneidungen
+ * berührt, bekommt dieselbe Spaltenzahl — sonst wäre ein Termin mal
+ * halb und mal drittel so breit, je nachdem, wen er gerade trifft, und
+ * die Kanten im Raster stünden nicht untereinander.
+ *
+ * Innerhalb einer Gruppe nimmt jeder Termin die erste Spalte, die zu
+ * seinem Beginn wieder frei ist.
+ */
+export function layoutDay(events: CalEvent[]): DayLayout {
+  const allDay: CalEvent[] = []
+  const entries: { event: CalEvent; from: number; to: number }[] = []
+
+  for (const event of events) {
+    const from = minutesOfDay(event.start_time)
+    if (from === null) {
+      allDay.push(event)
+      continue
+    }
+    const rawTo = minutesOfDay(event.end_time)
+    // Ein Ende vor dem Anfang gehört einem Termin über Mitternacht; der
+    // steht hier bis zum Tagesende, nicht rückwärts.
+    const to = rawTo !== null && rawTo > from ? rawTo : from + DEFAULT_LENGTH
+    entries.push({ event, from, to: Math.min(to, DAY) })
+  }
+
+  entries.sort((a, b) => (a.from !== b.from ? a.from - b.from : a.to - b.to))
+
+  const slots: DaySlot[] = []
+  /** Die laufende Gruppe: ihre Spalten mit dem jeweils letzten Ende. */
+  let columns: number[] = []
+  let groupStart = 0
+  let groupEnd = -1
+
+  const closeGroup = () => {
+    for (let i = groupStart; i < slots.length; i += 1) {
+      const slot = slots[i]
+      if (slot) slot.columns = columns.length
+    }
+    columns = []
+  }
+
+  for (const entry of entries) {
+    // Berührt der Termin die laufende Gruppe nicht mehr, ist sie fertig.
+    if (groupEnd <= entry.from && columns.length > 0) {
+      closeGroup()
+      groupStart = slots.length
+      groupEnd = -1
+    }
+
+    let column = columns.findIndex((end) => end <= entry.from)
+    if (column === -1) {
+      column = columns.length
+      columns.push(entry.to)
+    } else {
+      columns[column] = entry.to
+    }
+
+    groupEnd = Math.max(groupEnd, entry.to)
+    slots.push({ event: entry.event, from: entry.from, to: entry.to, column, columns: 1 })
+  }
+  closeGroup()
+
+  return { allDay, slots }
+}
+
+/** Die sieben Tage der Woche, in der `key` liegt — Montag zuerst. */
+export function weekDays(key: ISODate): ISODate[] {
+  const from = startOfWeek(key)
+  return Array.from({ length: 7 }, (_, i) => addDays(from, i))
+}
+
+/** Die zwölf Monatsersten eines Jahres. */
+export function monthsOfYear(year: number): ISODate[] {
+  return Array.from(
+    { length: 12 },
+    (_, i) => `${year}-${String(i + 1).padStart(2, '0')}-01` as ISODate,
+  )
+}

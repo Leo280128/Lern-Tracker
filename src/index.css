@@ -3065,6 +3065,12 @@ textarea {
   }
 }
 
+/* Woche und Jahr nehmen die ganze Breite — die Vorschau daneben
+   entfällt dort. */
+.cal--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .calgrid__week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -3243,11 +3249,13 @@ textarea {
 .caldot--exam,
 .calchip--exam,
 .peekev--exam,
+.tevent--exam,
 .agenda__row--exam {
   --kind-ink: var(--critical);
   --kind-wash: color-mix(in srgb, var(--critical) 14%, transparent);
 }
 
+.tevent--deadline,
 .caldot--deadline,
 .calchip--deadline,
 .peekev--deadline,
@@ -3256,6 +3264,7 @@ textarea {
   --kind-wash: color-mix(in srgb, var(--serious) 18%, transparent);
 }
 
+.tevent--lesson,
 .caldot--lesson,
 .calchip--lesson,
 .peekev--lesson,
@@ -3264,12 +3273,302 @@ textarea {
   --kind-wash: var(--accent-wash);
 }
 
+.tevent--other,
 .caldot--other,
 .calchip--other,
 .peekev--other,
 .agenda__row--other {
   --kind-ink: var(--ink-muted);
   --kind-wash: var(--track);
+}
+
+/* ===== Zeitraster für Tag und Woche ================================
+   Eine Spalte je Tag. Kopf und Ganztagszeile stehen fest, nur die
+   Stunden rollen — sonst verliert man beim Scrollen, welcher Tag
+   welcher ist. */
+.tgrid {
+  --hour: 46px;
+  --rail: 52px;
+  margin-top: 14px;
+}
+
+.tgrid__head,
+.tgrid__allday,
+.tgrid__body {
+  display: grid;
+  grid-template-columns: var(--rail) repeat(var(--days), minmax(0, 1fr));
+}
+
+.tgrid__head {
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tgrid__dayhead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tgrid__dayhead--on {
+  background: var(--surface-2);
+}
+
+.tgrid__dayname {
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.tgrid__daynum {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* Heute ist gefüllt — wie im Monatsraster. */
+.tgrid__dayhead--today .tgrid__daynum {
+  background: var(--pill);
+  color: var(--pill-ink);
+}
+
+.tgrid__allday {
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tgrid__railLabel {
+  padding-right: 8px;
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-align: right;
+  color: var(--ink-muted);
+  align-self: center;
+}
+
+.tgrid__alldayCell {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* Im Ganztagsband sind die Plaketten Knöpfe. */
+.tgrid__alldayCell .calchip {
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.tgrid__scroll {
+  overflow-y: auto;
+  max-height: min(58vh, 620px);
+  overscroll-behavior: contain;
+}
+
+.tgrid--single .tgrid__scroll {
+  max-height: min(64vh, 700px);
+}
+
+.tgrid__body {
+  position: relative;
+  height: calc(var(--hour) * 24);
+}
+
+.tgrid__rail {
+  display: grid;
+  grid-template-rows: repeat(24, var(--hour));
+}
+
+.tgrid__hour {
+  padding-right: 8px;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-muted);
+  /* Die Beschriftung sitzt auf ihrer Linie, nicht darunter. */
+  transform: translateY(-0.5em);
+}
+
+/* Die Stundenlinien sind gemalt, nicht gebaut: 24 Elemente je Spalte
+   wären 168 in der Wochenansicht, und zu sagen hat keines etwas. */
+.tgrid__col {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--grid) 0,
+    var(--grid) 1px,
+    transparent 1px,
+    transparent var(--hour)
+  );
+}
+
+.tevent {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  min-height: 15px;
+  padding: 3px 5px;
+  box-sizing: border-box;
+  border: 0;
+  border-left: 3px solid var(--kind-ink);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind-ink) 24%, var(--surface-solid));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tevent__title {
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tevent__time {
+  font-size: 0.66rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* Die Linie der laufenden Minute. */
+.tgrid__now {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--critical);
+  pointer-events: none;
+}
+
+.tgrid__nowLabel {
+  position: absolute;
+  top: -8px;
+  left: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--critical);
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 650;
+}
+
+/* Nur die erste Spalte trägt die Uhrzeit — in der Woche stünde sie
+   siebenmal nebeneinander. */
+.tgrid__col:not(:nth-child(2)) .tgrid__nowLabel {
+  display: none;
+}
+
+/* ===== Das Jahr auf einem Blatt =====================================
+   Feste Spaltenzahlen statt auto-fit: Das Jahr hat zwölf Monate, und
+   die gehen in zwei, drei oder vier Spalten glatt auf. auto-fit legte
+   je nach Fensterbreite auch mal fünf nebeneinander — dann steht die
+   letzte Zeile mit zwei Monaten allein da. */
+.year {
+  display: grid;
+  gap: 18px 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 14px;
+}
+
+@media (min-width: 620px) {
+  .year {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .year {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.year__name {
+  padding: 0 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.year__name:hover {
+  color: var(--accent);
+}
+
+.year__week,
+.year__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  text-align: center;
+}
+
+.year__week {
+  margin-bottom: 3px;
+  font-size: 0.56rem;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.year__day {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Getönt heißt: an diesem Tag steht etwas. */
+.year__day--busy {
+  background: var(--accent-wash);
+  font-weight: 650;
+}
+
+.year__day--today {
+  background: var(--pill);
+  color: var(--pill-ink);
+  font-weight: 700;
+}
+
+
+/* Der Schalter darf umbrechen, wenn der Titel lang wird. */
+.cal__bar {
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* ----- Der gewählte Tag -------------------------------------------- */

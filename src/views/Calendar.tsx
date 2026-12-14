@@ -3,16 +3,28 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from '../components/Icon'
 import { EventSheet } from '../components/EventSheet'
+import { TimeGrid } from '../components/TimeGrid'
+import { YearGrid } from '../components/YearGrid'
 import {
   dayHint,
   eventsByDay,
   KIND_LABEL,
   monthGrid,
+  monthsOfYear,
   sameMonth,
   timeLabel,
   upcoming,
+  weekDays,
+  weekLabel,
 } from '../lib/agenda'
-import { addDays, addMonths, formatDateLong, parseKey, startOfMonth, todayKey } from '../lib/date'
+import {
+  addDays,
+  addMonths,
+  formatDateLong,
+  parseKey,
+  startOfMonth,
+  todayKey,
+} from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { sumMinutes } from '../lib/stats'
@@ -26,9 +38,38 @@ function monthName(key: ISODate): string {
   return parseKey(key).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })
 }
 
+const VIEWS = [
+  { key: 'day', label: 'Tag' },
+  { key: 'week', label: 'Woche' },
+  { key: 'month', label: 'Monat' },
+  { key: 'year', label: 'Jahr' },
+] as const
+
+type View = (typeof VIEWS)[number]['key']
+
+const VIEW_KEY = 'lern-tracker:cal-view'
+
+/**
+ * Welche Ansicht zuletzt offen war.
+ *
+ * Gerätelokal, nicht in den Einstellungen: Auf dem iPad will man den
+ * Tag sehen und am großen Bildschirm den Monat — über den Sync wäre das
+ * ein Streit zwischen zwei Geräten.
+ */
+function storedView(): View {
+  try {
+    const saved = window.localStorage.getItem(VIEW_KEY)
+    if (VIEWS.some((view) => view.key === saved)) return saved as View
+  } catch {
+    // Privater Modus ohne Speicher — dann eben der Monat.
+  }
+  return 'month'
+}
+
 export function Calendar() {
   const store = useStore()
   const today = todayKey()
+  const [view, setView] = useState<View>(storedView)
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState<ISODate>(today)
   const [sheet, setSheet] = useState<{ event?: CalEvent; date?: ISODate } | null>(null)
@@ -40,6 +81,16 @@ export function Calendar() {
   const byDay = useMemo(() => eventsByDay(store.events), [store.events])
   const days = useMemo(() => monthGrid(month), [month])
   const next = useMemo(() => upcoming(store.events, today, 5), [store.events, today])
+  const year = Number(selected.slice(0, 4))
+  const months = useMemo(() => monthsOfYear(year), [year])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(VIEW_KEY, view)
+    } catch {
+      // Ohne Speicher beginnt die nächste Sitzung eben beim Monat.
+    }
+  }, [view])
 
   /** Minuten je Tag — der Kalender zeigt nebenbei, wo gelernt wurde. */
   const minutesByDay = useMemo(() => {
@@ -82,6 +133,28 @@ export function Calendar() {
   const dayMinutes = sumMinutes(store.sessions.filter((s) => s.date === selected))
   const inThisMonth = sameMonth(today, month)
 
+  /** Ein Schritt zurück oder vor — so weit, wie die Ansicht breit ist. */
+  const step = (direction: 1 | -1) => {
+    if (view === 'month') setMonth(addMonths(month, direction))
+    else if (view === 'year') goTo(addMonths(selected, direction * 12))
+    else goTo(addDays(selected, direction * (view === 'week' ? 7 : 1)))
+  }
+
+  const stepLabel =
+    view === 'day' ? 'Tag' : view === 'week' ? 'Woche' : view === 'month' ? 'Monat' : 'Jahr'
+
+  const title =
+    view === 'day'
+      ? formatDateLong(selected)
+      : view === 'week'
+        ? `${weekLabel(selected)} ${selected.slice(0, 4)}`
+        : view === 'month'
+          ? monthName(month)
+          : String(year)
+
+  /** Die Vorschau steht nur neben Monat und Tag; Woche und Jahr brauchen die Breite. */
+  const withSide = view === 'month' || view === 'day'
+
   return (
     <>
       <div className="page-head">
@@ -93,7 +166,10 @@ export function Calendar() {
           <button
             type="button"
             className="btn"
-            onClick={() => goTo(today)}
+            onClick={() => {
+              setSelected(today)
+              setMonth(startOfMonth(today))
+            }}
             disabled={selected === today && inThisMonth}
           >
             Heute
@@ -109,123 +185,168 @@ export function Calendar() {
         </div>
       </div>
 
-      <div className="cal">
-        <div className="card cal__month">
-          <div className="card__head">
+      <div className={withSide ? 'cal' : 'cal cal--wide'}>
+        {/* Kein Zeigermagnet: Das Blatt neigte sich unter dem Cursor,
+            und ein Raster, in dem man einzelne Tage und Stunden trifft,
+            darf sich beim Zielen nicht bewegen. */}
+        <div className="card cal__month" data-magnet="off">
+          <div className="card__head cal__bar">
             <div className="row" style={{ gap: 6 }}>
               <button
                 type="button"
                 className="btn btn--sm btn--icon"
-                aria-label="Monat zurück"
-                onClick={() => setMonth(addMonths(month, -1))}
+                aria-label={`${stepLabel} zurück`}
+                onClick={() => step(-1)}
               >
                 <Icon name="arrowLeft" size={17} />
               </button>
               <button
                 type="button"
                 className="btn btn--sm btn--icon"
-                aria-label="Monat vor"
-                onClick={() => setMonth(addMonths(month, 1))}
+                aria-label={`${stepLabel} vor`}
+                onClick={() => step(1)}
               >
                 <Icon name="arrowRight" size={17} />
               </button>
               <strong style={{ marginLeft: 4 }} aria-live="polite">
-                {monthName(month)}
+                {title}
               </strong>
             </div>
             <span className="spacer" />
-            {!inThisMonth ? (
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={() => setMonth(startOfMonth(today))}
-              >
-                Zu diesem Monat
-              </button>
-            ) : null}
-          </div>
-
-          <div className="calgrid__week" aria-hidden="true">
-            {WEEKDAYS.map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-          </div>
-
-          <div className="calgrid" ref={grid} onKeyDown={onKeyDown}>
-            {days.map((key) => {
-              const events = byDay.get(key) ?? []
-              const outside = !sameMonth(key, month)
-              const isToday = key === today
-              const on = key === selected
-              const minutes = minutesByDay.get(key) ?? 0
-              return (
+            <div className="segmented" role="group" aria-label="Ansicht">
+              {VIEWS.map((item) => (
                 <button
-                  key={key}
+                  key={item.key}
                   type="button"
-                  data-day={key}
-                  tabIndex={on ? 0 : -1}
-                  aria-pressed={on}
-                  aria-label={`${formatDateLong(key)}${isToday ? ', heute' : ''}, ${
-                    events.length === 0
-                      ? 'keine Termine'
-                      : `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`
-                  }`}
-                  onClick={() => setSelected(key)}
-                  onDoubleClick={() => setSheet({ date: key })}
-                  className={[
-                    'calday',
-                    outside ? 'calday--outside' : '',
-                    on ? 'calday--on' : '',
-                    isToday ? 'calday--today' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
+                  className="segmented__btn"
+                  aria-pressed={view === item.key}
+                  onClick={() => setView(item.key)}
                 >
-                  <span className="calday__num num">{Number(key.slice(8))}</span>
-                  {minutes > 0 ? (
-                    <span
-                      className="calday__learned"
-                      aria-hidden="true"
-                      title={formatMinutes(minutes)}
-                    />
-                  ) : null}
-                  <span className="calday__events" aria-hidden="true">
-                    {events.slice(0, 2).map((event) => (
-                      <span key={event.id} className={`calchip calchip--${event.kind}`}>
-                        {event.title}
-                      </span>
-                    ))}
-                    {events.length > 2 ? (
-                      <span className="calday__more">+{events.length - 2} weitere</span>
-                    ) : null}
-                  </span>
-                  <span className="calday__dots" aria-hidden="true">
-                    {events.slice(0, 4).map((event) => (
-                      <span key={event.id} className={`caldot caldot--${event.kind}`} />
-                    ))}
-                  </span>
+                  {item.label}
                 </button>
-              )
-            })}
+              ))}
+            </div>
           </div>
 
-          <div className="legend" style={{ marginTop: 14 }}>
-            {LEGEND.map((kind) => (
-              <span className="legend__item" key={kind}>
-                <span className={`caldot caldot--${kind}`} aria-hidden="true" />
-                {KIND_LABEL[kind]}
-              </span>
-            ))}
-            <span className="spacer" />
-            <span className="stat__hint calgrid__hint">
-              Doppelklick auf einen Tag legt einen Termin an.
-            </span>
-          </div>
+          {view === 'month' ? (
+            <>
+              <div className="calgrid__week" aria-hidden="true">
+                {WEEKDAYS.map((day) => (
+                  <span key={day}>{day}</span>
+                ))}
+              </div>
+
+              <div className="calgrid" ref={grid} onKeyDown={onKeyDown}>
+                {days.map((key) => {
+                  const events = byDay.get(key) ?? []
+                  const outside = !sameMonth(key, month)
+                  const isToday = key === today
+                  const on = key === selected
+                  const minutes = minutesByDay.get(key) ?? 0
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      data-day={key}
+                      tabIndex={on ? 0 : -1}
+                      aria-pressed={on}
+                      aria-label={`${formatDateLong(key)}${isToday ? ', heute' : ''}, ${
+                        events.length === 0
+                          ? 'keine Termine'
+                          : `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`
+                      }`}
+                      onClick={() => setSelected(key)}
+                      onDoubleClick={() => setSheet({ date: key })}
+                      className={[
+                        'calday',
+                        outside ? 'calday--outside' : '',
+                        on ? 'calday--on' : '',
+                        isToday ? 'calday--today' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <span className="calday__num num">{Number(key.slice(8))}</span>
+                      {minutes > 0 ? (
+                        <span
+                          className="calday__learned"
+                          aria-hidden="true"
+                          title={formatMinutes(minutes)}
+                        />
+                      ) : null}
+                      <span className="calday__events" aria-hidden="true">
+                        {events.slice(0, 2).map((event) => (
+                          <span key={event.id} className={`calchip calchip--${event.kind}`}>
+                            {event.title}
+                          </span>
+                        ))}
+                        {events.length > 2 ? (
+                          <span className="calday__more">+{events.length - 2} weitere</span>
+                        ) : null}
+                      </span>
+                      <span className="calday__dots" aria-hidden="true">
+                        {events.slice(0, 4).map((event) => (
+                          <span key={event.id} className={`caldot caldot--${event.kind}`} />
+                        ))}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          ) : null}
+
+          {view === 'day' || view === 'week' ? (
+            <TimeGrid
+              days={view === 'day' ? [selected] : weekDays(selected)}
+              byDay={byDay}
+              today={today}
+              selected={selected}
+              onSelect={(key) => goTo(key)}
+              onOpen={(event) => setSheet({ event })}
+            />
+          ) : null}
+
+          {view === 'year' ? (
+            <YearGrid
+              months={months}
+              byDay={byDay}
+              today={today}
+              onOpenMonth={(first) => {
+                setMonth(first)
+                // Der Erste ist der Tag, den man mit dem Monat meint —
+                // außer der Monat ist der laufende, dann heute.
+                setSelected(sameMonth(first, today) ? today : first)
+                setView('month')
+              }}
+            />
+          ) : null}
+
+          {view !== 'year' ? (
+            <div className="legend" style={{ marginTop: 14 }}>
+              {LEGEND.map((kind) => (
+                <span className="legend__item" key={kind}>
+                  <span className={`caldot caldot--${kind}`} aria-hidden="true" />
+                  {KIND_LABEL[kind]}
+                </span>
+              ))}
+              <span className="spacer" />
+              {view === 'month' ? (
+                <span className="stat__hint calgrid__hint">
+                  Doppelklick auf einen Tag legt einen Termin an.
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Tag und Vorschau teilen sich eine Spalte, damit das hohe
-            Monatsblatt daneben keine Lücke zwischen sie zieht. */}
+            Monatsblatt daneben keine Lücke zwischen sie zieht. In der
+            Tagesansicht fällt die Tagesliste weg — sie stünde Wort für
+            Wort neben dem Raster, das dasselbe zeigt. */}
+        {withSide ? (
         <div className="cal__side">
+          {view === 'month' ? (
           <div className="card cal__day">
             <div className="card__head">
               <div>
@@ -288,6 +409,7 @@ export function Calendar() {
               </p>
             )}
           </div>
+          ) : null}
 
           <div className="card cal__next">
             <div className="card__head">
@@ -320,6 +442,7 @@ export function Calendar() {
             )}
           </div>
         </div>
+        ) : null}
       </div>
 
       {sheet ? (
