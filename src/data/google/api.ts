@@ -1,0 +1,260 @@
+import { GOOGLE_SCOPE, type GoogleCalendar, type GoogleEvent } from '../../lib/google'
+
+/* ---------------------------------------------------------------------
+   Google Identity Services — das Anmeldefenster.
+
+   Google gibt einer reinen Browser-App kein Dauer-Token: es gibt ein
+   Zugriffs-Token für ungefähr eine Stunde, und danach muss der Nutzer wieder
+   auf einen Knopf drücken. Das ist für „Termine holen“ genau richtig und
+   spart einen Server, der Tokens verwahrt.
+   ------------------------------------------------------------------ */
+
+interface TokenResponse {
+  access_token?: string
+  expires_in?: number
+  scope?: string
+  error?: string
+  error_description?: string
+}
+
+interface TokenClient {
+  callback: (response: TokenResponse) => void
+  requestAccessToken: (options?: { prompt?: string }) => void
+}
+
+interface Gis {
+  accounts: {
+    oauth2: {
+      initTokenClient: (config: {
+        client_id: string
+        scope: string
+        callback: (response: TokenResponse) => void
+        error_callback?: (error: { type?: string; message?: string }) => void
+      }) => TokenClient
+      revoke: (token: string, done?: () => void) => void
+    }
+  }
+}
+
+declare global {
+  interface Window {
+    google?: Gis
+  }
+}
+
+const GIS_SRC = 'https://accounts.google.com/gsi/client'
+
+let gis: Promise<Gis> | null = null
+
+function loadGis(): Promise<Gis> {
+  if (gis) return gis
+  gis = new Promise<Gis>((resolve, reject) => {
+    if (window.google?.accounts?.oauth2) {
+      resolve(window.google)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = GIS_SRC
+    script.async = true
+    script.onload = () => {
+      if (window.google?.accounts?.oauth2) resolve(window.google)
+      else reject(new Error('Google-Anmeldung konnte nicht geladen werden.'))
+    }
+    script.onerror = () => {
+      gis = null
+      reject(new Error('Google ist nicht erreichbar. Bist du online?'))
+    }
+    document.head.appendChild(script)
+  })
+  return gis
+}
+
+interface HeldToken {
+  clientId: string
+  value: string
+  /** Ablauf als epoch ms, eine Minute früher angesetzt. */
+  expires: number
+}
+
+let held: HeldToken | null = null
+let client: { id: string; handle: TokenClient } | null = null
+
+/**
+ * Der Aufruf, der gerade auf das Google-Fenster wartet.
+ *
+ * Google meldet sich über zwei getrennte Wege zurück — `callback` mit dem
+ * Token, `error_callback`, wenn der Nutzer das Fenster zumacht oder der
+ * Browser es blockt. Beide müssen dasselbe Versprechen auflösen, sonst
+ * wartet der Knopf ewig auf eine Antwort, die nie kommt.
+ */
+let waiting: { resolve: (token: string) => void; reject: (error: Error) => void } | null = null
+
+function settle(outcome: { token?: string; error?: Error }): void {
+  const pending = waiting
+  waiting = null
+  if (!pending) return
+  if (outcome.token) pending.resolve(outcome.token)
+  else pending.reject(outcome.error ?? new Error('Google hat nicht geantwortet.'))
+}
+
+/** Liegt ein gültiges Token bereit? Dann braucht es kein Google-Fenster. */
+export function hasToken(clientId: string): boolean {
+  return held !== null && held.clientId === clientId && held.expires > Date.now()
+}
+
+/**
+ * Holt ein Zugriffs-Token. Beim ersten Mal fragt Google nach Konto und
+ * Zustimmung — deshalb darf das nur aus einem Klick heraus passieren, sonst
+ * blockt der Browser das Fenster.
+ */
+export async function requestToken(clientId: string): Promise<string> {
+  if (hasToken(clientId)) return held!.value
+
+  const api = await loadGis()
+  if (!client || client.id !== clientId) {
+    client = {
+      id: clientId,
+      handle: api.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GOOGLE_SCOPE,
+        callback: (response) => {
+          if (response.error || !response.access_token) {
+            settle({
+              error: new Error(
+                response.error_description ?? response.error ?? 'Google hat kein Token gegeben.',
+              ),
+            })
+            return
+          }
+          if (response.scope && !response.scope.includes(GOOGLE_SCOPE)) {
+            settle({ error: new Error('Der Lesezugriff auf den Kalender wurde nicht erlaubt.') })
+            return
+          }
+          const seconds = Number(response.expires_in)
+          held = {
+            clientId,
+            value: response.access_token,
+            expires: Date.now() + (Number.isFinite(seconds) ? seconds - 60 : 540) * 1000,
+          }
+          settle({ token: response.access_token })
+        },
+        error_callback: (problem) => {
+          settle({
+            error: new Error(
+              problem.type === 'popup_closed'
+                ? 'Das Google-Fenster wurde geschlossen.'
+                : problem.type === 'popup_failed_to_open'
+                  ? 'Der Browser hat das Google-Fenster blockiert. Pop-ups für diese Seite erlauben.'
+                  : (problem.message ?? 'Google hat die Anmeldung abgebrochen.'),
+            ),
+          })
+        },
+      }),
+    }
+  }
+
+  // Ein zweiter Klick, während das Fenster noch offen ist, soll den ersten
+  // nicht verwaisen lassen.
+  settle({ error: new Error('Es läuft schon eine Anmeldung.') })
+
+  const handle = client.handle
+  return new Promise<string>((resolve, reject) => {
+    waiting = { resolve, reject }
+    handle.requestAccessToken()
+  })
+}
+
+/** Gibt das Token zurück und vergisst es. Die geholten Termine bleiben. */
+export function forgetToken(): void {
+  const token = held?.value
+  held = null
+  client = null
+  settle({ error: new Error('Die Verbindung wurde getrennt.') })
+  if (token && window.google?.accounts?.oauth2) {
+    window.google.accounts.oauth2.revoke(token)
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Die Kalender-API.
+   ------------------------------------------------------------------ */
+
+const API = 'https://www.googleapis.com/calendar/v3'
+
+async function get<T>(path: string, token: string, params: Record<string, string> = {}): Promise<T> {
+  const url = new URL(API + path)
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+  if (response.ok) return (await response.json()) as T
+
+  if (response.status === 401) {
+    held = null
+    throw new Error('Die Anmeldung ist abgelaufen. Bitte noch einmal verbinden.')
+  }
+  if (response.status === 403) {
+    throw new Error(
+      'Google verweigert den Zugriff. Ist die Calendar API im Projekt aktiviert und dein Konto als Testnutzer eingetragen?',
+    )
+  }
+  if (response.status === 404) {
+    throw new Error('Diesen Kalender gibt es nicht mehr.')
+  }
+  throw new Error(`Google antwortet mit ${response.status}.`)
+}
+
+interface ListResponse<T> {
+  items?: T[]
+  nextPageToken?: string
+}
+
+/** Alle Kalender des Kontos, Hauptkalender zuerst. */
+export async function listCalendars(token: string): Promise<GoogleCalendar[]> {
+  const data = await get<ListResponse<GoogleCalendar>>('/users/me/calendarList', token, {
+    maxResults: '250',
+    minAccessRole: 'reader',
+  })
+  const items = data.items ?? []
+  return [...items].sort((a, b) => {
+    if (Boolean(a.primary) !== Boolean(b.primary)) return a.primary ? -1 : 1
+    return (a.summary ?? '').localeCompare(b.summary ?? '', 'de')
+  })
+}
+
+/**
+ * Die Termine eines Kalenders im Zeitfenster.
+ *
+ * `singleEvents` löst Serien in einzelne Termine auf — sonst käme „jeden
+ * Montag Mathe“ als eine Zeile mit einer Wiederholungsregel, die hier
+ * niemand ausrechnen will.
+ */
+export async function listEvents(
+  token: string,
+  calendarId: string,
+  timeMin: string,
+  timeMax: string,
+): Promise<GoogleEvent[]> {
+  const events: GoogleEvent[] = []
+  let pageToken: string | undefined
+
+  // Deckel gegen eine Endlosschleife, falls Google immer weiter blättert.
+  for (let page = 0; page < 20; page += 1) {
+    const data = await get<ListResponse<GoogleEvent>>(
+      `/calendars/${encodeURIComponent(calendarId)}/events`,
+      token,
+      {
+        singleEvents: 'true',
+        orderBy: 'startTime',
+        maxResults: '250',
+        timeMin,
+        timeMax,
+        ...(pageToken ? { pageToken } : {}),
+      },
+    )
+    events.push(...(data.items ?? []))
+    if (!data.nextPageToken) break
+    pageToken = data.nextPageToken
+  }
+
+  return events
+}

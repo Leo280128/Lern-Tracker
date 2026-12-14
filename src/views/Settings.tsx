@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
+import { GooglePanel } from '../components/GooglePanel'
 import { CountUp } from '../components/CountUp'
 import { DurationWheel } from '../components/DurationWheel'
 import { formatMinutes, formatClock } from '../lib/format'
@@ -335,6 +336,8 @@ export function Settings() {
           </div>
 
           <SyncPanel />
+
+          <GooglePanel />
 
         </div>
         <div className="stack">

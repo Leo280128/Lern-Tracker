@@ -22,6 +22,7 @@ import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
 import { planMove, topOf } from '../lib/tasks'
+import { planImport, type ImportWindow } from '../lib/google'
 import {
   BACKGROUND_DEFAULTS,
   mergeBackground,
@@ -156,6 +157,15 @@ export interface StoreApi {
   addEvent: (input: EventInput) => Promise<string>
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
   deleteEvent: (id: string) => Promise<void>
+  /**
+   * Übernimmt den frisch geholten Stand eines fremden Kalenders.
+   * Gibt zurück, was sich geändert hat.
+   */
+  importExternalEvents: (
+    incoming: LocalEvent[],
+    calendars: string[],
+    window: ImportWindow,
+  ) => Promise<{ added: number; changed: number; removed: number }>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
 
@@ -569,6 +579,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!current) return
         const stamp = nowStamp()
         await commit('events', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
+      },
+
+      async importExternalEvents(incoming, calendars, window) {
+        // Gegen den vollen Bestand geplant, gelöschte Zeilen eingeschlossen:
+        // nur so bleibt ein weggeworfener Termin weggeworfen.
+        const plan = planImport(state.events, incoming, calendars, window, nowStamp())
+        await commitMany('events', plan.rows)
+        return { added: plan.added, changed: plan.changed, removed: plan.removed }
       },
 
       async updateSettings(patch) {

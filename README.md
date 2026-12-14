@@ -63,6 +63,18 @@ startet sie wie eine echte App im Vollbild und läuft offline.
 **iMac (Safari):** App-URL öffnen → Menü *Ablage → Zum Dock hinzufügen*.
 In Chrome: Adressleiste → Installieren-Symbol.
 
+### 4. Google Kalender (optional)
+
+Termine aus dem Google-Kalender lassen sich **lesend** anbinden: Einstellungen →
+*Google Kalender*. Dafür braucht es einmalig eine OAuth-Client-ID aus der Google
+Cloud Console — Schritt für Schritt in [docs/google-kalender.md](docs/google-kalender.md).
+
+Geschrieben wird nie zurück. Ein geholter Termin trägt `source: 'google'` und
+bekommt eine aus Kalender- und Termin-ID **gerechnete** UUID
+(`src/lib/google.ts`), damit iPad und iMac denselben Termin meinen und nicht
+zwei daraus werden. Art und Fach, die man einem geholten Termin hier gibt,
+überlebt das nächste Holen; ein hier weggeworfener Termin kommt nicht zurück.
+
 ---
 
 ## Wie der Sync funktioniert
@@ -103,7 +115,8 @@ Ein Push auf `main` baut und veröffentlicht automatisch über GitHub Actions
 ```
 src/
 ├─ data/          Datenmodell, IndexedDB, Store, Sync
-│  └─ sync/       Supabase-Client, Konfiguration, Merge-Logik
+│  ├─ sync/       Supabase-Client, Konfiguration, Merge-Logik
+│  └─ google/     Google-Anmeldung und Kalender-API (nur lesend)
 ├─ lib/           Datums-, Format-, Statistik- und Palettenfunktionen (rein, getestet)
 ├─ charts/        eigene SVG-Diagramme: Balken/Trend, Verteilungsbalken, Heatmap, Ring
 ├─ components/    Dialoge, Timer, Listen, Editoren
