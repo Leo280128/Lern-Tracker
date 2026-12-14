@@ -2000,6 +2000,65 @@ textarea {
   filter: blur(6px);
 }
 
+/* ===== Der wabernde Ring hinter dem Timer ==========================
+   Ein Vollbild-Shader auf einer eigenen Scheibe. Er liegt hinter der Uhr
+   und nimmt keine Klicks an. */
+.timerstage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  transition: min-height var(--t-move, 0.42s) var(--ease-out, ease);
+}
+
+.timerstage--on {
+  min-height: 232px;
+}
+
+.orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(228px, 100%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-out, ease);
+}
+
+.orb--on {
+  opacity: 1;
+}
+
+/* In der Pause bleibt er stehen und tritt zurück. */
+.orb--dim {
+  opacity: 0.4;
+}
+
+/* Die Uhr steht im Ring, nicht dahinter. */
+.timerclock {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.timerclock__value {
+  font-size: 1.7rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.timerclock__label {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
 /* ===== Heatmap ===================================================== */
 .heatmap {
   display: block;

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useStore } from '../data/store'
-import { GoalRing } from '../charts/GoalRing'
 import { Icon } from './Icon'
+import { Orb } from './Orb'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
 import { useTimer } from './useTimer'
@@ -9,6 +9,13 @@ import { DurationWheel } from './DurationWheel'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
+
+/**
+ * Farbdrehung für den wabernden Ring. Die Vorlage kommt in Violett und
+ * Türkis; gedreht liegt sie auf dem Blau der App, damit der Timer nicht
+ * aussieht wie aus einer anderen Anwendung.
+ */
+const ORB_HUE = -42
 
 export function Timer() {
   const store = useStore()
@@ -54,9 +61,13 @@ export function Timer() {
         ? 'Überzeit'
         : 'Fokus'
 
-  // Ohne Ziel gibt es keinen Anteil zu zeigen; der volle Ring sagt dann
-  // nur „läuft“.
-  const progress = !snapshot ? 0 : stopwatch || target == null ? 1 : timer.workSeconds / target
+  // Sichtbar, sobald etwas läuft; in der Pause steht er still und tritt
+  // zurück, statt ganz zu verschwinden.
+  const orbClass = !snapshot
+    ? 'orb'
+    : snapshot.running
+      ? 'orb orb--on'
+      : 'orb orb--on orb--dim'
 
   const finish = () => {
     if (!snapshot) return
@@ -78,25 +89,31 @@ export function Timer() {
       </div>
 
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
-        <GoalRing
-          className={snapshot?.running ? 'ring--pulse' : undefined}
-          progress={progress}
-          size={148}
-          stroke={9}
-          from="var(--timer-from)"
-          to="var(--timer-to)"
-          centerText={centerText}
-          centerSub={centerSub}
-          label={
-            !snapshot
-              ? 'Timer bereit'
-              : stopwatch
-                ? `Stoppuhr, ${formatStopwatch(timer.workSeconds)}`
-                : timer.over
-                  ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
-                  : `Fokus, noch ${formatStopwatch(remaining)}`
-          }
-        />
+        {/* Die Uhr steht im wabernden Ring, sobald die Zeit läuft. Der
+            gezeichnete Fortschrittsring davor ist weg: zwei Ringe um
+            dieselbe Zahl waren einer zu viel. Die verbleibende Zeit
+            steht ohnehin in der Mitte. */}
+        <div className={snapshot ? 'timerstage timerstage--on' : 'timerstage'}>
+          <span className={orbClass} aria-hidden="true">
+            <Orb active={snapshot != null} running={snapshot?.running ?? false} hue={ORB_HUE} />
+          </span>
+          <div
+            className="timerclock"
+            role="img"
+            aria-label={
+              !snapshot
+                ? 'Timer bereit'
+                : stopwatch
+                  ? `Stoppuhr, ${formatStopwatch(timer.workSeconds)}`
+                  : timer.over
+                    ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
+                    : `Fokus, noch ${formatStopwatch(remaining)}`
+            }
+          >
+            <span className="timerclock__value num">{centerText}</span>
+            <span className="timerclock__label">{centerSub}</span>
+          </div>
+        </div>
 
         {snapshot ? (
           <>
