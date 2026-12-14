@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from '../components/Icon'
-import { EventSheet } from '../components/EventSheet'
-import { TimeGrid } from '../components/TimeGrid'
+import { EventPopover, type PopoverSpot } from '../components/EventPopover'
+import { TimeGrid, hhmm, type Draft } from '../components/TimeGrid'
 import { YearGrid } from '../components/YearGrid'
 import {
   dayHint,
@@ -28,7 +28,7 @@ import {
 import { formatMinutes } from '../lib/format'
 import { seriesColor } from '../lib/palette'
 import { sumMinutes } from '../lib/stats'
-import type { CalEvent, ISODate } from '../data/types'
+import type { ISODate } from '../data/types'
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -72,7 +72,9 @@ export function Calendar() {
   const [view, setView] = useState<View>(storedView)
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState<ISODate>(today)
-  const [sheet, setSheet] = useState<{ event?: CalEvent; date?: ISODate } | null>(null)
+  const [pop, setPop] = useState<PopoverSpot | null>(null)
+  /** Der Termin, der gerade angelegt wird — als Vorschau im Raster. */
+  const [draft, setDraft] = useState<Draft | null>(null)
   // Nach einem Tastendruck wandert der Fokus auf den neuen Tag — aber erst,
   // wenn React das Raster des neuen Monats gezeichnet hat.
   const [chase, setChase] = useState(false)
@@ -177,7 +179,12 @@ export function Calendar() {
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() => setSheet({ date: selected })}
+            onClick={(e) =>
+              setPop({
+                anchor: e.currentTarget.getBoundingClientRect(),
+                initial: { date: selected },
+              })
+            }
           >
             <Icon name="plus" size={17} />
             Termin
@@ -256,7 +263,12 @@ export function Calendar() {
                           : `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`
                       }`}
                       onClick={() => setSelected(key)}
-                      onDoubleClick={() => setSheet({ date: key })}
+                      onDoubleClick={(e) =>
+                        setPop({
+                          anchor: e.currentTarget.getBoundingClientRect(),
+                          initial: { date: key },
+                        })
+                      }
                       className={[
                         'calday',
                         outside ? 'calday--outside' : '',
@@ -302,8 +314,20 @@ export function Calendar() {
               byDay={byDay}
               today={today}
               selected={selected}
+              draft={draft}
               onSelect={(key) => goTo(key)}
-              onOpen={(event) => setSheet({ event })}
+              onOpen={(event, anchor) => setPop({ anchor, event })}
+              onCreate={(next, anchor) => {
+                setDraft(next)
+                setPop({
+                  anchor,
+                  initial: {
+                    date: next.date,
+                    start_time: hhmm(next.from),
+                    end_time: hhmm(next.to),
+                  },
+                })
+              }}
             />
           ) : null}
 
@@ -370,7 +394,9 @@ export function Calendar() {
                       <button
                         type="button"
                         className={`agenda__row agenda__row--${event.kind}`}
-                        onClick={() => setSheet({ event })}
+                        onClick={(e) =>
+                          setPop({ anchor: e.currentTarget.getBoundingClientRect(), event })
+                        }
                       >
                         <span className="agenda__time num">{timeLabel(event)}</span>
                         <span className="agenda__body">
@@ -402,7 +428,12 @@ export function Calendar() {
                 <button
                   type="button"
                   className="linkish"
-                  onClick={() => setSheet({ date: selected })}
+                  onClick={(e) =>
+                    setPop({
+                      anchor: e.currentTarget.getBoundingClientRect(),
+                      initial: { date: selected },
+                    })
+                  }
                 >
                   Termin eintragen
                 </button>
@@ -445,8 +476,16 @@ export function Calendar() {
         ) : null}
       </div>
 
-      {sheet ? (
-        <EventSheet event={sheet.event} initialDate={sheet.date} onClose={() => setSheet(null)} />
+      {pop ? (
+        <EventPopover
+          anchor={pop.anchor}
+          event={pop.event}
+          initial={pop.initial}
+          onClose={() => {
+            setPop(null)
+            setDraft(null)
+          }}
+        />
       ) : null}
     </>
   )
