@@ -23,7 +23,7 @@ import type { Session } from './data/types'
 const ROUTES = [
   { id: 'heute', label: 'Heute', icon: 'home', view: Today },
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
-  { id: 'aufgaben', label: 'Aufgaben', icon: 'tasks', view: Tasks },
+  { id: 'aufgaben', label: 'To do', icon: 'tasks', view: Tasks },
   { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings },
@@ -33,7 +33,7 @@ const ROUTES = [
 const TITLE: Record<string, string> = {
   heute: 'Heute',
   eintragen: 'Eintragen',
-  aufgaben: 'Aufgaben',
+  aufgaben: 'To do',
   kalender: 'Kalender',
   statistik: 'Statistik',
   einstellungen: 'Einstellungen',

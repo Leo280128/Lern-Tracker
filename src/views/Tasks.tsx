@@ -199,7 +199,7 @@ export function Tasks() {
     <>
       <div className="page-head">
         <div>
-          <h1>Aufgaben</h1>
+          <h1>To do</h1>
           <p className="page-head__sub">
             {open === 0
               ? 'Nichts offen. Genieß den Abend.'

@@ -9,9 +9,9 @@ import { diffDays } from './date'
  * einander zuarbeitet — hier gibt es niemanden, der gegenliest.
  */
 export const TASK_COLUMNS: { id: TaskStatus; label: string }[] = [
-  { id: 'open', label: 'Offen' },
-  { id: 'doing', label: 'Dran' },
-  { id: 'done', label: 'Erledigt' },
+  { id: 'open', label: 'To be done' },
+  { id: 'doing', label: 'In progress' },
+  { id: 'done', label: 'Done' },
 ]
 
 export const PRIORITY_LABEL: Record<TaskPriority, string> = {
