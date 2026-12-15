@@ -1,7 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../data/store'
 import { clearGoogleConfig, getGoogleConfig, setGoogleConfig } from '../data/google/config'
-import { forgetToken, hasToken, listCalendars, requestToken } from '../data/google/api'
+import {
+  connectGoogle,
+  disconnectGoogle,
+  hasToken,
+  listCalendars,
+  prepareConnect,
+  requestTokenQuietly,
+} from '../data/google/api'
+import type { ServerStatus } from '../data/google/server'
 import { remember } from '../data/google/outbox'
 import { syncFromGoogle } from '../data/google/sync'
 import { writable, type GoogleCalendar } from '../lib/google'
@@ -24,6 +32,38 @@ export function GooglePanel() {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(() => store.pendingForGoogle())
+
+  /** Gibt es den Server für den Dauer-Zugang, und ist er verbunden? `null`: noch nicht gefragt. */
+  const [server, setServer] = useState<ServerStatus | null>(null)
+
+  // Beim Öffnen: Das Google-Skript und die Frage nach dem Server vorbereiten,
+  // damit der Knopf später sein Fenster ohne Umweg aufmachen kann — und
+  // wiederherstellen, womit man vorhin verbunden war. Vorher sah die Karte nach
+  // jedem Neuladen aus, als wäre nichts verbunden, obwohl nur die Liste der
+  // Kalender fehlte.
+  useEffect(() => {
+    const clientId = getGoogleConfig().clientId
+    if (!clientId) return
+    let alive = true
+    void (async () => {
+      const status = await prepareConnect()
+      if (!alive) return
+      setServer(status)
+      const token = hasToken(clientId) || (status.available && status.linked)
+      if (!token) return
+      try {
+        const granted = await requestTokenQuietly(clientId)
+        if (!granted) return
+        const list = await listCalendars(granted)
+        if (alive) setCalendars(list)
+      } catch {
+        // Dann eben der Knopf.
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const connected = calendars !== null && hasToken(config.clientId)
   const imported = store.events.filter((event) => event.source === 'google').length
@@ -50,9 +90,10 @@ export function GooglePanel() {
   const connect = () =>
     run(async () => {
       setNotice(null)
-      const token = await requestToken(config.clientId)
+      const { token, permanent } = await connectGoogle(config.clientId)
       const list = await listCalendars(token)
       setCalendars(list)
+      if (permanent) setServer({ available: true, linked: true })
       if (list.length === 0) {
         setNotice('Das Konto hat keine Kalender.')
         return
@@ -62,7 +103,11 @@ export function GooglePanel() {
         const primary = list.find((entry) => entry.primary) ?? list[0]
         if (primary) patch({ calendars: [primary.id] })
       }
-      setNotice('Verbunden. Jetzt die Kalender wählen und holen.')
+      setNotice(
+        permanent
+          ? 'Dauerhaft verbunden. Jetzt die Kalender wählen und holen.'
+          : 'Verbunden. Jetzt die Kalender wählen und holen.',
+      )
     })
 
   const toggle = (id: string) => {
@@ -109,12 +154,13 @@ export function GooglePanel() {
       )
     })
 
-  const disconnect = () => {
-    forgetToken()
+  const disconnect = async () => {
+    await disconnectGoogle()
     clearGoogleConfig()
     setConfig(getGoogleConfig())
     setDraftId('')
     setCalendars(null)
+    setServer((current) => (current?.available ? { available: true, linked: false } : current))
     setPending(store.pendingForGoogle())
     setNotice('Getrennt. Die geholten Termine bleiben im Kalender stehen.')
   }
@@ -162,6 +208,16 @@ export function GooglePanel() {
           <p className="stat__hint" style={{ marginBottom: 12 }}>
             Termine werden geholt. Wählst du unten einen Zielkalender, geht es auch andersherum:
             Was du in der App einträgst, steht dann auch in Google.
+          </p>
+
+          <p className="stat__hint" style={{ marginBottom: 12 }} role="status">
+            {server === null
+              ? null
+              : server.available
+                ? server.linked
+                  ? 'Dauerhaft verbunden — kein erneutes Anmelden nötig.'
+                  : 'Der Server ist bereit: Beim nächsten Verbinden bleibt die Verbindung dauerhaft.'
+                : 'Ohne Server meldet Google dich etwa stündlich ab. Wie es dauerhaft wird: docs/google-dauerhaft.md.'}
           </p>
 
           {connected && calendars ? (
@@ -295,7 +351,7 @@ export function GooglePanel() {
                 : 'Noch nie geholt'}
             </span>
             <span className="spacer" />
-            <button type="button" className="btn btn--ghost btn--sm" onClick={disconnect}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void disconnect()}>
               Trennen
             </button>
           </div>

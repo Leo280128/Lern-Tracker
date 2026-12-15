@@ -197,6 +197,27 @@ begin
 end
 $$;
 
+-- ------------------------------------------------- Google: Dauer-Zugang
+-- Hier liegt der Dauer-Zugang (Refresh-Token) zu Google Kalender, damit die
+-- App sich nicht stündlich neu anmelden muss. Er wird von der Edge Function
+-- `google-token` geschrieben und gelesen — von sonst niemandem.
+--
+-- Deshalb steht hier bewusst KEINE Policy und KEIN Recht für "anon" und
+-- "authenticated". Kopierte man die Policies der anderen Tabellen, bekäme
+-- jeder angemeldete Browser, auch dieser, den Schlüssel zum Kalender in die
+-- Hand. So kommt nur die Funktion mit dem Dienstschlüssel heran.
+create table if not exists public.google_tokens (
+  user_id       uuid        primary key references auth.users (id) on delete cascade,
+  refresh_token text        not null,
+  scope         text        not null default '',
+  updated_at    timestamptz not null default now()
+);
+
+alter table public.google_tokens enable row level security;
+
+revoke all on public.google_tokens from anon, authenticated;
+grant select, insert, update, delete on public.google_tokens to service_role;
+
 -- ------------------------------------------------- Abgelegte Prüfungstabelle
 -- Die Prüfungsfunktion gibt es nicht mehr. Die Tabelle wird hier nicht
 -- angelegt; eine aus einer früheren Fassung bleibt aber bestehen, bis sie

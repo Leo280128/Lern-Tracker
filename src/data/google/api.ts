@@ -1,3 +1,4 @@
+import { exchangeCode, refreshFromServer, revokeOnServer, ServerError, serverStatus, type ServerStatus, type ServerToken } from './server'
 import {
   GOOGLE_SCOPES,
   READ_SCOPE,
@@ -29,9 +30,26 @@ interface TokenClient {
   requestAccessToken: (options?: { prompt?: string }) => void
 }
 
+interface CodeResponse {
+  code?: string
+  error?: string
+  error_description?: string
+}
+
+interface CodeClient {
+  requestCode: () => void
+}
+
 interface Gis {
   accounts: {
     oauth2: {
+      initCodeClient: (config: {
+        client_id: string
+        scope: string
+        ux_mode: 'popup'
+        callback: (response: CodeResponse) => void
+        error_callback?: (error: { type?: string; message?: string }) => void
+      }) => CodeClient
       initTokenClient: (config: {
         client_id: string
         scope: string
@@ -147,6 +165,17 @@ function settle(outcome: { token?: string; error?: Error }): void {
   else pending.reject(outcome.error ?? new Error('Google hat nicht geantwortet.'))
 }
 
+/** Übernimmt ein Token vom Server wie eines aus dem Google-Fenster. */
+function adopt(clientId: string, token: ServerToken): string | null {
+  const scopes = token.scope.split(' ').filter(Boolean)
+  // Ohne Lesen geht nichts; dann gilt das Token als nicht da.
+  if (!scopes.includes(READ_SCOPE)) return null
+  granted = scopes
+  held = { clientId, value: token.accessToken, expires: Date.now() + (token.expiresIn - 60) * 1000 }
+  saveHeld()
+  return token.accessToken
+}
+
 /** Darf die App Termine anlegen und ändern, oder wurde das abgelehnt? */
 export function canWrite(): boolean {
   loadHeld()
@@ -169,6 +198,11 @@ export async function requestToken(
   options: { prompt?: string } = {},
 ): Promise<string> {
   if (hasToken(clientId)) return held!.value
+
+  // Gibt es einen Dauer-Zugang, braucht es kein Fenster.
+  const fromServer = await refreshFromServer()
+  const adopted = fromServer ? adopt(clientId, fromServer) : null
+  if (adopted) return adopted
 
   const api = await loadGis()
   if (!client || client.id !== clientId) {
@@ -238,6 +272,13 @@ export async function requestToken(
  */
 export async function requestTokenQuietly(clientId: string): Promise<string | null> {
   if (hasToken(clientId)) return held!.value
+
+  // Der Weg ohne Fenster: der Dauer-Zugang auf dem Server. Nur wenn es den
+  // nicht gibt, bleibt der Versuch bei Google selbst.
+  const fromServer = await refreshFromServer()
+  const adopted = fromServer ? adopt(clientId, fromServer) : null
+  if (adopted) return adopted
+
   let timer: number | undefined
   try {
     return await Promise.race([
@@ -256,7 +297,66 @@ export async function requestTokenQuietly(clientId: string): Promise<string | nu
   }
 }
 
+/** Das Google-Skript und die Frage nach dem Server schon vor dem Klick erledigen. */
+let prepared: ServerStatus = { available: false }
+
+/**
+ * Bereitet das Verbinden vor. Der Knopf soll das Fenster öffnen, ohne vorher
+ * noch etwas abzuwarten: Safari lässt ein Fenster nur zu, das unmittelbar
+ * aus dem Klick kommt. Darum wird alles Warten hierher verlegt.
+ */
+export async function prepareConnect(): Promise<ServerStatus> {
+  const [status] = await Promise.all([serverStatus(), loadGis().catch(() => null)])
+  prepared = status
+  return status
+}
+
+/**
+ * Verbindet mit Google. Steht der Server bereit, über den Code-Weg: Google
+ * gibt dem Server einen Dauer-Zugang, und die App muss sich nicht mehr
+ * anmelden. Sonst wie bisher mit einem Token für etwa eine Stunde.
+ */
+export async function connectGoogle(clientId: string): Promise<{ token: string; permanent: boolean }> {
+  if (!prepared.available) return { token: await requestToken(clientId), permanent: false }
+
+  const api = await loadGis()
+  const code = await new Promise<string>((resolve, reject) => {
+    const handle = api.accounts.oauth2.initCodeClient({
+      client_id: clientId,
+      scope: GOOGLE_SCOPES,
+      ux_mode: 'popup',
+      callback: (response) => {
+        if (response.error || !response.code) {
+          reject(new Error(response.error_description ?? response.error ?? 'Google hat keinen Code gegeben.'))
+        } else resolve(response.code)
+      },
+      error_callback: (problem) =>
+        reject(
+          new Error(
+            problem.type === 'popup_closed'
+              ? 'Das Google-Fenster wurde geschlossen.'
+              : problem.type === 'popup_failed_to_open'
+                ? 'Der Browser hat das Google-Fenster blockiert. Pop-ups für diese Seite erlauben.'
+                : (problem.message ?? 'Google hat die Anmeldung abgebrochen.'),
+          ),
+        ),
+    })
+    handle.requestCode()
+  })
+
+  const token = adopt(clientId, await exchangeCode(code))
+  if (!token) throw new ServerError('Der Lesezugriff auf den Kalender wurde nicht erlaubt.')
+  prepared = { available: true, linked: true }
+  return { token, permanent: true }
+}
+
 /** Gibt das Token zurück und vergisst es. Die geholten Termine bleiben. */
+export async function disconnectGoogle(): Promise<void> {
+  await revokeOnServer()
+  if (prepared.available) prepared = { available: true, linked: false }
+  forgetToken()
+}
+
 export function forgetToken(): void {
   loadHeld()
   const token = held?.value

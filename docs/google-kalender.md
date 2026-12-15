@@ -4,6 +4,10 @@ Die App kann Termine aus deinem Google-Kalender **holen** — und, wenn du einen
 Zielkalender wählst, auch **eintragen**: Was du in der App anlegst, steht dann
 auch in Google.
 
+> **Nie wieder anmelden?** Google gibt einer Browser-App nur einen Zugang für
+> etwa eine Stunde. Mit einem kleinen Server in deinem Supabase-Projekt geht es
+> dauerhaft: [google-dauerhaft.md](google-dauerhaft.md).
+
 Der Code steht schon bereit. Was fehlt, ist eine **OAuth-Client-ID** — ein
 Ausweis, mit dem sich die App bei Google vorstellt. Den musst du selbst
 anlegen, weil er an dein Google-Konto gebunden ist. Das dauert etwa zehn
