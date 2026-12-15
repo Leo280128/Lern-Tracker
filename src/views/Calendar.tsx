@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from '../components/Icon'
+import { GoogleSync } from '../components/GoogleSync'
 import { EventPopover, type PopoverSpot } from '../components/EventPopover'
 import { TimeGrid, hhmm, type Draft } from '../components/TimeGrid'
 import { YearGrid } from '../components/YearGrid'
@@ -164,7 +165,8 @@ export function Calendar() {
           <h1>Kalender</h1>
           <p className="page-head__sub">Prüfungen, Abgaben und Termine</p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row row--wrap" style={{ gap: 8 }}>
+          <GoogleSync />
           <button
             type="button"
             className="btn"

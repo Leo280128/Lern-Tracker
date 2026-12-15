@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../data/store'
 import { clearGoogleConfig, getGoogleConfig, setGoogleConfig } from '../data/google/config'
-import { forgetToken, hasToken, listCalendars, listEvents, requestToken } from '../data/google/api'
+import { forgetToken, hasToken, listCalendars, requestToken } from '../data/google/api'
 import { remember } from '../data/google/outbox'
-import { mapGoogleEvent, writable, type GoogleCalendar } from '../lib/google'
-import { addDays, todayKey } from '../lib/date'
-import type { LocalEvent } from '../data/types'
+import { syncFromGoogle } from '../data/google/sync'
+import { writable, type GoogleCalendar } from '../lib/google'
 
 /** Grenzen des Zeitfensters in Tagen. */
 const DAYS = { min: 0, max: 730 }
@@ -76,28 +75,11 @@ export function GooglePanel() {
   const fetchEvents = () =>
     run(async () => {
       setNotice(null)
-      const token = await requestToken(config.clientId)
-      const today = todayKey()
-      const from = addDays(today, -config.past)
-      const to = addDays(today, config.future)
-      const timeMin = new Date(`${from}T00:00:00`).toISOString()
-      const timeMax = new Date(`${addDays(to, 1)}T00:00:00`).toISOString()
-
-      const now = new Date().toISOString()
-      const rows: LocalEvent[] = []
-      for (const id of config.calendars) {
-        const items = await listEvents(token, id, timeMin, timeMax)
-        for (const item of items) {
-          const row = mapGoogleEvent(item, id, now)
-          if (row) rows.push(row)
-        }
-      }
-
-      const result = await store.importExternalEvents(rows, config.calendars, { from, to })
-      patch({ lastImport: now })
+      const result = await syncFromGoogle(store)
+      setConfig(getGoogleConfig())
       setNotice(
         result.added + result.changed + result.removed === 0
-          ? `Nichts Neues — ${rows.length} Termine geprüft.`
+          ? `Nichts Neues — ${result.checked} Termine geprüft.`
           : `${result.added} neu, ${result.changed} geändert, ${result.removed} entfernt.`,
       )
     })
