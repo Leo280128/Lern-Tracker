@@ -199,8 +199,8 @@ auf „In Produktion“.
 
 ## Sicherheit — was dahinter steckt
 
-- Der **Dauer-Zugang** liegt in `google_tokens` in deinem Supabase-Projekt, im
-  Klartext, wie bei Supabase üblich verschlüsselt auf der Platte. Die Tabelle
+- Der **Dauer-Zugang** liegt in `google_tokens` in deinem Supabase-Projekt, als
+  Klartext-Spalte (die Platte selbst ist bei Supabase verschlüsselt). Die Tabelle
   hat Row-Level-Security **ohne Policy** und keine Rechte für angemeldete
   Browser: Nicht einmal du, in der App angemeldet, kommst per Browser heran.
   Nur die Funktion mit dem Dienstschlüssel.
