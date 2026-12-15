@@ -1,7 +1,7 @@
 import { addDays, todayKey } from '../../lib/date'
 import { mapGoogleEvent } from '../../lib/google'
 import type { LocalEvent } from '../types'
-import { listCalendars, listEvents, requestToken } from './api'
+import { listCalendars, listEvents, requestToken, requestTokenQuietly } from './api'
 import { getGoogleConfig, setGoogleConfig } from './config'
 
 /** Was der Store zum Übernehmen braucht — mehr wissen wir von ihm nicht. */
@@ -25,15 +25,23 @@ export interface SyncResult {
  * Holt die Termine der gewählten Kalender und gleicht sie mit dem Bestand ab.
  *
  * Das Google-Fenster öffnet sich nur, wenn kein gültiges Token da ist —
- * darum muss der erste Aufruf aus einem Klick kommen. Ist noch kein Kalender
+ * darum muss der erste Aufruf aus einem Klick kommen. Mit `quiet` wird gar
+ * nichts geöffnet; ohne Token kommt dann `null` zurück. Ist noch kein Kalender
  * gewählt, wird der Hauptkalender genommen: Wer „holen“ drückt, will seine
  * Termine sehen und nicht erst eine Liste durchgehen.
  */
-export async function syncFromGoogle(store: Importer): Promise<SyncResult> {
+export async function syncFromGoogle(
+  store: Importer,
+  options: { quiet?: boolean } = {},
+): Promise<SyncResult | null> {
   const config = getGoogleConfig()
   if (!config.clientId) throw new Error('Google ist noch nicht eingerichtet.')
 
-  const token = await requestToken(config.clientId)
+  // Im ruhigen Modus gibt es kein Fenster: Klappt es nicht, passiert nichts.
+  const token = options.quiet
+    ? await requestTokenQuietly(config.clientId)
+    : await requestToken(config.clientId)
+  if (!token) return null
 
   let calendars = config.calendars
   if (calendars.length === 0) {

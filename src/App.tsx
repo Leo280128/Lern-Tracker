@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useStore } from './data/store'
+import { useGoogleAutoSync } from './data/google/auto'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
 import { SearchBar } from './components/SearchBar'
@@ -127,6 +128,7 @@ function initials(name: string): string {
 
 export function App() {
   const store = useStore()
+  useGoogleAutoSync(store)
   const route = useHashRoute()
   const [sheet, setSheet] = useState<{ session?: Session } | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)

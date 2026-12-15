@@ -22,6 +22,9 @@ export interface GoogleConfig {
 
 const STORAGE_KEY = 'lern-tracker:google'
 
+/** Wird gesendet, wenn sich die Google-Einstellungen geändert haben. */
+export const CHANGED = 'lern-tracker:google-changed'
+
 export const GOOGLE_DEFAULTS: GoogleConfig = {
   clientId: '',
   calendars: [],
@@ -70,6 +73,9 @@ export function setGoogleConfig(patch: Partial<GoogleConfig>): GoogleConfig {
   } catch {
     // Ohne Speicher gilt die Einstellung nur für diese Sitzung.
   }
+  // Wer „Zuletzt geholt“ anzeigt, soll es auch merken, wenn der Abgleich im
+  // Hintergrund lief.
+  window.dispatchEvent(new Event(CHANGED))
   return next
 }
 

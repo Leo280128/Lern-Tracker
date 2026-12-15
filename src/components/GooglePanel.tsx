@@ -77,6 +77,7 @@ export function GooglePanel() {
       setNotice(null)
       const result = await syncFromGoogle(store)
       setConfig(getGoogleConfig())
+      if (!result) return
       setNotice(
         result.added + result.changed + result.removed === 0
           ? `Nichts Neues — ${result.checked} Termine geprüft.`

@@ -89,6 +89,47 @@ let granted: string[] = []
 let client: { id: string; handle: TokenClient } | null = null
 
 /**
+ * Das Token überlebt ein Neuladen.
+ *
+ * Es lag vorher nur im Arbeitsspeicher, und jedes Schließen der App warf es
+ * weg — dann hieß es wieder: Google-Fenster, Konto, Zustimmung. Jetzt steht
+ * es bis zu seinem Ablauf im Gerätespeicher. Es gilt ohnehin nur etwa eine
+ * Stunde und trägt nur den Kalender-Zugriff, den der Nutzer erlaubt hat.
+ */
+const TOKEN_KEY = 'lern-tracker:google-token'
+
+function saveHeld(): void {
+  try {
+    if (held) localStorage.setItem(TOKEN_KEY, JSON.stringify({ ...held, granted }))
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Ohne Speicher gilt das Token eben nur für diese Sitzung.
+  }
+}
+
+function loadHeld(): void {
+  if (held) return
+  try {
+    const raw = localStorage.getItem(TOKEN_KEY)
+    if (!raw) return
+    const stored = JSON.parse(raw) as Partial<HeldToken> & { granted?: string[] }
+    if (
+      typeof stored.value === 'string' &&
+      typeof stored.clientId === 'string' &&
+      typeof stored.expires === 'number' &&
+      stored.expires > Date.now()
+    ) {
+      held = { clientId: stored.clientId, value: stored.value, expires: stored.expires }
+      granted = Array.isArray(stored.granted) ? stored.granted : []
+    } else {
+      localStorage.removeItem(TOKEN_KEY)
+    }
+  } catch {
+    // Kaputter Inhalt — dann eben neu anmelden.
+  }
+}
+
+/**
  * Der Aufruf, der gerade auf das Google-Fenster wartet.
  *
  * Google meldet sich über zwei getrennte Wege zurück — `callback` mit dem
@@ -108,11 +149,13 @@ function settle(outcome: { token?: string; error?: Error }): void {
 
 /** Darf die App Termine anlegen und ändern, oder wurde das abgelehnt? */
 export function canWrite(): boolean {
+  loadHeld()
   return granted.includes(WRITE_SCOPE)
 }
 
 /** Liegt ein gültiges Token bereit? Dann braucht es kein Google-Fenster. */
 export function hasToken(clientId: string): boolean {
+  loadHeld()
   return held !== null && held.clientId === clientId && held.expires > Date.now()
 }
 
@@ -121,7 +164,10 @@ export function hasToken(clientId: string): boolean {
  * Zustimmung — deshalb darf das nur aus einem Klick heraus passieren, sonst
  * blockt der Browser das Fenster.
  */
-export async function requestToken(clientId: string): Promise<string> {
+export async function requestToken(
+  clientId: string,
+  options: { prompt?: string } = {},
+): Promise<string> {
   if (hasToken(clientId)) return held!.value
 
   const api = await loadGis()
@@ -153,6 +199,7 @@ export async function requestToken(clientId: string): Promise<string> {
             value: response.access_token,
             expires: Date.now() + (Number.isFinite(seconds) ? seconds - 60 : 540) * 1000,
           }
+          saveHeld()
           settle({ token: response.access_token })
         },
         error_callback: (problem) => {
@@ -177,16 +224,46 @@ export async function requestToken(clientId: string): Promise<string> {
   const handle = client.handle
   return new Promise<string>((resolve, reject) => {
     waiting = { resolve, reject }
-    handle.requestAccessToken()
+    handle.requestAccessToken(options.prompt === undefined ? undefined : { prompt: options.prompt })
   })
+}
+
+/**
+ * Ein Token holen, ohne den Nutzer zu stören.
+ *
+ * `prompt: 'none'` heißt für Google: kein Konto-Fenster, keine Zustimmung —
+ * klappt nur, wenn der Nutzer eingeloggt ist und schon zugestimmt hat. Ohne
+ * Klick kann der Browser das Fenster trotzdem blocken. Darum gibt es hier
+ * nie einen Fehler, nur `null`; dann bleibt der Knopf im Kalender.
+ */
+export async function requestTokenQuietly(clientId: string): Promise<string | null> {
+  if (hasToken(clientId)) return held!.value
+  let timer: number | undefined
+  try {
+    return await Promise.race([
+      requestToken(clientId, { prompt: 'none' }),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          settle({ error: new Error('Keine Antwort.') })
+          reject(new Error('Keine Antwort.'))
+        }, 8000)
+      }),
+    ])
+  } catch {
+    return null
+  } finally {
+    window.clearTimeout(timer)
+  }
 }
 
 /** Gibt das Token zurück und vergisst es. Die geholten Termine bleiben. */
 export function forgetToken(): void {
+  loadHeld()
   const token = held?.value
   held = null
   granted = []
   client = null
+  saveHeld()
   settle({ error: new Error('Die Verbindung wurde getrennt.') })
   if (token && window.google?.accounts?.oauth2) {
     window.google.accounts.oauth2.revoke(token)
@@ -208,6 +285,7 @@ async function get<T>(path: string, token: string, params: Record<string, string
 
   if (response.status === 401) {
     held = null
+    saveHeld()
     throw new Error('Die Anmeldung ist abgelaufen. Bitte noch einmal verbinden.')
   }
   if (response.status === 403) {
@@ -303,6 +381,7 @@ async function send<T>(
 
   if (response.status === 401) {
     held = null
+    saveHeld()
     throw new Error('Die Anmeldung ist abgelaufen. Bitte noch einmal verbinden.')
   }
   if (response.status === 403) {

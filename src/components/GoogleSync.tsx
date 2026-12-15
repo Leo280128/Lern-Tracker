@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../data/store'
-import { hasToken } from '../data/google/api'
-import { getGoogleConfig } from '../data/google/config'
+import { CHANGED, getGoogleConfig } from '../data/google/config'
 import { syncFromGoogle } from '../data/google/sync'
 
 /**
@@ -9,10 +8,9 @@ import { syncFromGoogle } from '../data/google/sync'
  *
  * Vorher ging das nur in den Einstellungen, und nach jedem Neuladen musste
  * man sich dort erst wieder verbinden. Hier reicht ein Klick: Er öffnet das
- * Google-Fenster, wenn nötig, und holt gleich die Termine. Liegt noch ein
- * gültiges Token bereit, läuft der Abgleich beim Öffnen von selbst — mehr
- * kann eine reine Browser-App nicht automatisieren, denn ein Google-Fenster
- * ohne Klick blockt der Browser.
+ * Google-Fenster, wenn nötig, und holt gleich die Termine. Beim Öffnen der
+ * App läuft der Abgleich ohnehin still von selbst (data/google/auto.ts);
+ * dieser Knopf ist der Weg, wenn das nicht gereicht hat.
  */
 export function GoogleSync() {
   const store = useStore()
@@ -28,6 +26,7 @@ export function GoogleSync() {
     setMessage(null)
     try {
       const result = await syncFromGoogle(store)
+      if (!result) return
       setMessage(
         result.added + result.changed + result.removed === 0
           ? `${result.checked} Termine geprüft, nichts Neues.`
@@ -42,14 +41,13 @@ export function GoogleSync() {
     }
   }
 
-  // Beim Öffnen still abgleichen, aber nur ohne Fenster: nur wenn ein Token da ist.
-  const once = useRef(false)
+  // Der stille Abgleich beim Öffnen läuft in der App (data/google/auto.ts);
+  // hier genügt es, seine Uhrzeit nachzuführen.
   useEffect(() => {
-    if (once.current) return
-    once.current = true
-    if (store.ready && config.clientId && hasToken(config.clientId)) void run()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.ready])
+    const onChange = () => bump((n) => n + 1)
+    window.addEventListener(CHANGED, onChange)
+    return () => window.removeEventListener(CHANGED, onChange)
+  }, [])
 
   if (!config.clientId) {
     return (
