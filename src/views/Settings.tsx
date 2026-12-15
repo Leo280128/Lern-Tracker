@@ -161,12 +161,6 @@ export function Settings() {
   // Rechnung heil, wenn (noch) kein Ziel gesetzt ist.
   const peak = Math.max(1, ...goals)
 
-  const setBlockLength = (value: string) => {
-    const parsed = Number(value)
-    if (!Number.isFinite(parsed) || parsed < 1) return
-    void store.updateSettings({ pomodoro_work: Math.round(parsed) })
-  }
-
   const handleFile = async (file: File) => {
     try {
       const text = await file.text()
@@ -185,7 +179,6 @@ export function Settings() {
       <div className="page-head">
         <div>
           <h1>Einstellungen</h1>
-          <p className="page-head__sub">Ziele, Fächer, Sync und Daten</p>
         </div>
       </div>
 
@@ -400,11 +393,7 @@ export function Settings() {
                       { hex: BACKGROUND_DEFAULTS[mode][tuning], label: 'Farbe ab Werk' },
                     ]}
                   />
-                ) : (
-                  <span className="stat__hint">
-                    Eine Farbe antippen, um sie zu mischen.
-                  </span>
-                )}
+                ) : null}
 
                 <Slider
                   id="bg-speed"
@@ -426,7 +415,6 @@ export function Settings() {
                   label="Schleier"
                   value={bg.veil}
                   range={BACKGROUND_RANGE.veil}
-                  hint="Je mehr, desto ruhiger steht die Schrift darauf."
                   onChange={(veil) => void store.setBackground({ veil })}
                 />
                 <Slider
@@ -445,40 +433,9 @@ export function Settings() {
                   >
                     Zurücksetzen
                   </button>
-                  <span className="stat__hint">
-                    Steht das Tempo auf 0, rechnet nichts mehr mit — das schont
-                    den Akku.
-                  </span>
                 </div>
               </div>
             ) : null}
-          </div>
-
-          <div className="card">
-            <div className="card__head">
-                <span className="card__title">Timer</span>
-            </div>
-            {/* Nur noch die Blocklänge. Kurze Pause, lange Pause und
-                „Blöcke bis zur langen Pause“ gehörten zum Pausenwechsel,
-                den es nicht mehr gibt. */}
-            <div className="field">
-              <label className="field__label" htmlFor="pomo-work">
-                Fokusblock (Minuten)
-              </label>
-              <input
-                id="pomo-work"
-                className="input"
-                type="number"
-                min={1}
-                max={180}
-                defaultValue={store.settings.pomodoro_work}
-                onChange={(event) => setBlockLength(event.target.value)}
-              />
-              <span className="stat__hint">
-                Wenn der Block voll ist, klingelt es einmal. Die Uhr läuft
-                weiter, damit nichts verloren geht.
-              </span>
-            </div>
           </div>
 
           <div className="card">

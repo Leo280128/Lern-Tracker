@@ -163,7 +163,6 @@ export function Calendar() {
       <div className="page-head">
         <div>
           <h1>Kalender</h1>
-          <p className="page-head__sub">Prüfungen, Abgaben und Termine</p>
         </div>
         <div className="row row--wrap" style={{ gap: 8 }}>
           <GoogleSync />

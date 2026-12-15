@@ -27,7 +27,9 @@ const ROUTES = [
   { id: 'aufgaben', label: 'To do', icon: 'tasks', view: Tasks },
   { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
-  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings },
+  // Ohne Eintrag in den Menüs: die Einstellungen öffnen sich über den
+  // Namen oben (Seitenleiste) bzw. über das Blatt hinter „Mehr“.
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings, hidden: true },
 ] as const
 
 /** Überschrift der Seite. */
@@ -49,7 +51,9 @@ const TITLE: Record<string, string> = {
  * den Platz und zeigt alles.
  */
 const BAR: RouteId[] = ['heute', 'eintragen', 'aufgaben', 'kalender']
-const BEHIND_MORE: RouteId[] = ['statistik', 'einstellungen']
+const BEHIND_MORE: RouteId[] = ['statistik']
+/** Seiten, auf denen „Mehr“ unten als aktiv gilt. */
+const MORE_ACTIVE: RouteId[] = ['statistik', 'einstellungen']
 
 type RouteId = (typeof ROUTES)[number]['id']
 
@@ -212,7 +216,11 @@ export function App() {
 
       {/* --- Seitenleiste: Profil, Navigation, Darstellung --- */}
       <aside className="side">
-        <a className="side__profile" href="#/einstellungen">
+        <a
+          className="side__profile"
+          href="#/einstellungen"
+          aria-current={route === 'einstellungen' ? 'page' : undefined}
+        >
           <span className="side__avatar" aria-hidden="true">
             {initials(name)}
           </span>
@@ -240,7 +248,7 @@ export function App() {
               style={{ transform: `translateY(${sidePill.top}px)`, height: sidePill.height }}
             />
           ) : null}
-          {ROUTES.map((item) => (
+          {ROUTES.filter((item) => !('hidden' in item)).map((item) => (
             <a
               key={item.id}
               className="side__item"
@@ -327,7 +335,7 @@ export function App() {
           className="nav__item nav__item--btn"
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
-          aria-current={BEHIND_MORE.includes(route) ? 'page' : undefined}
+          aria-current={MORE_ACTIVE.includes(route) ? 'page' : undefined}
           onClick={() => setMoreOpen(true)}
         >
           <span className="nav__icon">
@@ -340,6 +348,23 @@ export function App() {
       {moreOpen ? (
         <Sheet title="Mehr" onClose={() => setMoreOpen(false)}>
           <nav className="morelist" aria-label="Weitere Seiten">
+            <a
+              className="morelist__item morelist__profile"
+              href="#/einstellungen"
+              aria-current={route === 'einstellungen' ? 'page' : undefined}
+              onClick={() => setMoreOpen(false)}
+            >
+              <span className="side__avatar" aria-hidden="true">
+                {initials(name)}
+              </span>
+              <span className="side__who">
+                <span className="side__name">{name || 'Lern-Tracker'}</span>
+                <span className="side__role">Einstellungen</span>
+              </span>
+              <span className="side__chevron" aria-hidden="true">
+                <Icon name="chevron" size={16} />
+              </span>
+            </a>
             {ROUTES.filter((item) => BEHIND_MORE.includes(item.id)).map((item) => (
               <a
                 key={item.id}

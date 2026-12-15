@@ -183,11 +183,7 @@ export function YearMap({ counted, countedAll }: Props) {
               emptyText="An diesem Tag ist nichts eingetragen."
             />
           </div>
-        ) : (
-          <p className="stat__hint" style={{ marginTop: 12 }}>
-            Tag antippen, um die Einträge zu sehen.
-          </p>
-        )}
+        ) : null}
       </div>
 
       {sheet ? (

@@ -4,15 +4,19 @@ import { diffDays } from './date'
 /**
  * Die drei Spalten des Bretts.
  *
- * Drei statt vier: eine Aufgabe ist offen, man ist dran, oder sie ist weg.
+ * Im Brett stehen nur die ersten beiden (`BOARD_COLUMNS`); Erledigtes liegt
+ * im Archiv. Drei statt vier: eine Aufgabe ist offen, man ist dran, oder sie ist weg.
  * Die vierte Spalte einer Vorlage („in Prüfung“) gehört einem Team, das
  * einander zuarbeitet — hier gibt es niemanden, der gegenliest.
  */
 export const TASK_COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'open', label: 'To be done' },
   { id: 'doing', label: 'In progress' },
-  { id: 'done', label: 'Done' },
+  { id: 'done', label: 'Erledigt' },
 ]
+
+/** Die Spalten, die im Brett zu sehen sind — Erledigtes wandert ins Archiv. */
+export const BOARD_COLUMNS = TASK_COLUMNS.filter((column) => column.id !== 'done')
 
 export const PRIORITY_LABEL: Record<TaskPriority, string> = {
   high: 'Wichtig',

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
-import { WeekStack, type StackDay } from '../charts/WeekStack'
 import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
@@ -12,6 +11,7 @@ import {
   formatRelativeDay,
   isoWeek,
   rangeKeys,
+  weekdayShort,
   startOfWeek,
   todayKey,
 } from '../lib/date'
@@ -51,54 +51,18 @@ export function Log() {
     const days = rangeKeys(weekStart, weekEnd)
     const sessions = store.sessions.filter((s) => s.date >= weekStart && s.date <= weekEnd)
 
-    // Minuten je Tag und Fach einsammeln — ein Durchlauf für die ganze Woche.
-    const perDay = new Map<string, Map<string, number>>()
-    const perSubject = new Map<string, number>()
+    const perDay = new Map<string, number>()
     for (const session of sessions) {
-      const bySubject = perDay.get(session.date) ?? new Map<string, number>()
-      bySubject.set(session.subject_id, (bySubject.get(session.subject_id) ?? 0) + session.minutes)
-      perDay.set(session.date, bySubject)
-      perSubject.set(session.subject_id, (perSubject.get(session.subject_id) ?? 0) + session.minutes)
+      perDay.set(session.date, (perDay.get(session.date) ?? 0) + session.minutes)
     }
-
-    // Das stärkste Fach der Woche liegt unten, in jeder Säule gleich. Eine
-    // feste Reihenfolge über alle Tage hinweg macht aus den Farbflächen
-    // durchgehende Bänder, denen das Auge über die Woche folgen kann.
-    const stacked = store.allSubjects
-      .filter((s) => (perSubject.get(s.id) ?? 0) > 0)
-      .sort((a, b) => (perSubject.get(b.id) ?? 0) - (perSubject.get(a.id) ?? 0))
-
-    const columns: StackDay[] = days.map((date) => {
-      const bySubject = perDay.get(date) ?? new Map<string, number>()
-      return {
-        date,
-        total: sumMinutes([...bySubject.values()].map((minutes) => ({ minutes }))),
-        goal: goalForDate(store.settings.daily_goals, date),
-        segments: stacked
-          .filter((subject) => (bySubject.get(subject.id) ?? 0) > 0)
-          .map((subject) => ({
-            id: subject.id,
-            name: subject.name,
-            minutes: bySubject.get(subject.id) ?? 0,
-            color: seriesColor(subject.color_slot),
-          })),
-      }
-    })
 
     return {
-      days,
+      days: days.map((date) => ({ date, total: perDay.get(date) ?? 0 })),
       weekEnd,
       sessions,
-      columns,
       total: sumMinutes(sessions),
-      legend: stacked.map((subject) => ({
-        id: subject.id,
-        name: subject.name,
-        color: seriesColor(subject.color_slot),
-        minutes: perSubject.get(subject.id) ?? 0,
-      })),
     }
-  }, [store.sessions, store.allSubjects, store.settings.daily_goals, weekStart])
+  }, [store.sessions, weekStart])
 
   const daySessions = useMemo(
     () => week.sessions.filter((s) => s.date === selected).sort((a, b) => b.minutes - a.minutes),
@@ -116,7 +80,6 @@ export function Log() {
       <div className="page-head">
         <div>
           <h1>Eintragen</h1>
-          <p className="page-head__sub">Zeiten nachtragen und korrigieren</p>
         </div>
         {/* Kein zweiter „+ Eintrag“: derselbe Knopf steht schon in der
             Suchzeile darüber, und zwei übereinander sind einer zu viel. */}
@@ -163,27 +126,34 @@ export function Log() {
           )}
         </div>
 
-        <WeekStack days={week.columns} selected={selected} today={today} onSelect={setSelected} />
-
-        {week.legend.length > 0 ? (
-          <div className="legend legend--totals">
-            {week.legend.map((item) => (
-              <span className="legend__item" key={item.id}>
-                <span className="swatch" aria-hidden="true" style={{ background: item.color }} />
-                {item.name}
-                <span className="num legend__value">{formatMinutes(item.minutes)}</span>
-              </span>
-            ))}
-            <span className="spacer" />
-            <span className="stat__hint">
-              Zahlen über den Säulen sind Minuten, die Kerben das Tagesziel.
-            </span>
-          </div>
-        ) : (
-          <p className="stat__hint" style={{ marginTop: 12 }}>
-            In dieser Woche ist nichts eingetragen. Tippe einen Tag an und trage nach.
-          </p>
-        )}
+        <div className="daystrip" role="group" aria-label="Woche nach Tagen">
+          {week.days.map((day) => {
+            const classes = ['daystrip__day']
+            if (day.date === selected) classes.push('daystrip__day--on')
+            if (day.date === today) classes.push('daystrip__day--today')
+            if (day.date > today) classes.push('daystrip__day--ahead')
+            return (
+              <button
+                key={day.date}
+                type="button"
+                className={classes.join(' ')}
+                aria-pressed={day.date === selected}
+                onClick={() => setSelected(day.date)}
+                aria-label={`${weekdayShort(day.date)} ${Number(day.date.slice(8))}.: ${formatMinutes(day.total, 'nichts eingetragen')}`}
+              >
+                <span className="daystrip__name" aria-hidden="true">
+                  {weekdayShort(day.date)}
+                </span>
+                <span className="daystrip__date num" aria-hidden="true">
+                  {Number(day.date.slice(8))}
+                </span>
+                <span className="daystrip__value num" aria-hidden="true">
+                  {day.total > 0 ? formatMinutes(day.total) : ''}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <div className="card">

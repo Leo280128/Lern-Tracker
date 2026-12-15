@@ -5,7 +5,6 @@ import { GoalRing } from '../charts/GoalRing'
 import { CountUp } from '../components/CountUp'
 import { DayPeek } from '../components/DayPeek'
 import { useCountUp } from '../lib/useCountUp'
-import { SegmentedBar } from '../charts/SegmentedBar'
 import { PeakLine } from '../charts/PeakLine'
 import { WeekBars } from '../charts/WeekBars'
 import { Icon } from '../components/Icon'
@@ -14,7 +13,7 @@ import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
-import { arrangeSlots, inkOnFill, seriesColor } from '../lib/palette'
+import { seriesColor } from '../lib/palette'
 import {
   dailySeries,
   filterRange,
@@ -125,23 +124,6 @@ export function Today() {
     }
   }, [store.sessions, store.running, store.settings.daily_goals, today])
 
-  // Woraus die heutige Zeit besteht. Nach Palettenreihenfolge angeordnet,
-  // damit nebeneinanderliegende Flächen unterscheidbar bleiben.
-  const todaySegments = useMemo(() => {
-    const byId = new Map<string, number>()
-    for (const s of view.todayCounted) {
-      byId.set(s.subject_id, (byId.get(s.subject_id) ?? 0) + s.minutes)
-    }
-    const used = store.subjects.filter((s) => (byId.get(s.id) ?? 0) > 0)
-    return arrangeSlots(used, (s) => s.color_slot).map((s) => ({
-      id: s.id,
-      name: s.name,
-      minutes: byId.get(s.id) ?? 0,
-      color: seriesColor(s.color_slot),
-      inkOnFill: inkOnFill(s.color_slot),
-    }))
-  }, [view.todayCounted, store.subjects])
-
   // Woraus die Woche besteht — die vier stärksten Fächer stehen in der
   // Kennzahlenzeile unter dem Wochendiagramm.
   const weekSubjects = useMemo(() => {
@@ -195,8 +177,6 @@ export function Today() {
         <div className="card">
           <div className="card__head">
             <span className="card__title">Verlauf</span>
-            <span className="spacer" />
-            <span className="stat__hint">Letzte 14 Tage</span>
           </div>
 
           <div className="greet">
@@ -254,28 +234,13 @@ export function Today() {
             </p>
             {view.runningMinutes > 0 ? (
               <p className="stat__hint">
-                davon {formatMinutes(view.runningMinutes)} aus dem laufenden Timer
+                davon {formatMinutes(view.runningMinutes)} von der laufenden Stoppuhr
               </p>
             ) : null}
           </div>
-
-          <div>
-            {todaySegments.length > 0 ? (
-              <>
-                <p className="stat__label" style={{ marginBottom: 9 }}>
-                  Verteilung heute
-                </p>
-                <SegmentedBar segments={todaySegments} total={view.todayMinutes} />
-              </>
-            ) : (
-              <p className="empty" style={{ margin: 0 }}>
-                Noch nichts eingetragen. Starte den Timer oder trage eine Zeit nach.
-              </p>
-            )}
-          </div>
         </div>
 
-        {/* --- Timer --- */}
+        {/* --- Stoppuhr --- */}
         <Timer />
 
         {/* --- Woche: die breite Kennzahlenkarte --- */}
@@ -306,11 +271,9 @@ export function Today() {
               </>
             ) : null}
             <span className="spacer" />
-            {view.weekTarget > 0 ? (
+            {view.weekTarget > 0 && view.forecast.remainingMinutes <= 0 ? (
               <span className="stat__hint">
-                {view.forecast.remainingMinutes > 0
-                  ? `${formatMinutes(view.forecast.perRemainingDay)} pro Tag an ${view.forecast.daysRemaining} Resttagen`
-                  : `Wochenziel von ${formatMinutes(view.weekTarget)} erreicht`}
+                Wochenziel von {formatMinutes(view.weekTarget)} erreicht
               </span>
             ) : null}
           </div>

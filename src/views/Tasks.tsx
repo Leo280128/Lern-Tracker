@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from '../components/Icon'
+import { Sheet } from '../components/Sheet'
 import { TaskSheet } from '../components/TaskSheet'
 import { addDays, todayKey } from '../lib/date'
 import { seriesColor } from '../lib/palette'
-import { columnTasks, dueLabel, PRIORITY_LABEL, TASK_COLUMNS } from '../lib/tasks'
+import { BOARD_COLUMNS, columnTasks, dueLabel, PRIORITY_LABEL } from '../lib/tasks'
 import type { Task, TaskStatus } from '../data/types'
 
 type Filter = 'all' | 'high' | 'week'
@@ -15,6 +16,12 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'high', label: 'Wichtig' },
   { id: 'week', label: 'Diese Woche' },
 ]
+
+/** "3.12." aus einem Zeitstempel. */
+function formatDoneDay(stamp: string): string {
+  const date = new Date(stamp)
+  return `${date.getDate()}.${date.getMonth() + 1}.`
+}
 
 /** Wie weit der Zeiger wandern muss, bevor aus einem Klick ein Ziehen wird. */
 const DRAG_THRESHOLD = 6
@@ -50,6 +57,7 @@ export function Tasks() {
   const [filter, setFilter] = useState<Filter>('all')
   const [sheet, setSheet] = useState<{ task?: Task; status?: TaskStatus } | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
+  const [archive, setArchive] = useState(false)
 
   const [dragId, setDragId] = useState<string | null>(null)
   const [ghost, setGhost] = useState<Ghost | null>(null)
@@ -67,12 +75,20 @@ export function Tasks() {
 
   const weekEnd = addDays(today, 7)
   const shown = useMemo(() => {
-    if (filter === 'high') return store.tasks.filter((t) => t.priority === 'high')
-    if (filter === 'week') {
-      return store.tasks.filter((t) => t.status !== 'done' && t.due !== null && t.due <= weekEnd)
-    }
-    return store.tasks
+    // Erledigtes steht nicht im Brett, sondern im Archiv.
+    const active = store.tasks.filter((t) => t.status !== 'done')
+    if (filter === 'high') return active.filter((t) => t.priority === 'high')
+    if (filter === 'week') return active.filter((t) => t.due !== null && t.due <= weekEnd)
+    return active
   }, [store.tasks, filter, weekEnd])
+
+  const finished = useMemo(
+    () =>
+      store.tasks
+        .filter((t) => t.status === 'done')
+        .sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? '')),
+    [store.tasks],
+  )
 
   /**
    * Die Spalten, wie sie gerade zu sehen sind — beim Ziehen mit der Karte
@@ -80,7 +96,7 @@ export function Tasks() {
    * eine Datenbankzeile je Mauszentimeter wäre Unsinn.
    */
   const columns = useMemo(() => {
-    return TASK_COLUMNS.map((column) => {
+    return BOARD_COLUMNS.map((column) => {
       let list = columnTasks(shown, column.id)
       if (dragId && slot) {
         const moved = shown.find((t) => t.id === dragId)
@@ -231,9 +247,16 @@ export function Tasks() {
           ))}
         </div>
         <span className="spacer" />
-        <span className="stat__hint">
-          {shown.length} {shown.length === 1 ? 'Karte' : 'Karten'}
-        </span>
+        <button
+          type="button"
+          className="btn btn--sm"
+          aria-haspopup="dialog"
+          onClick={() => setArchive(true)}
+        >
+          <Icon name="check" size={15} />
+          Archiv
+          <span className="num stat__hint">{finished.length}</span>
+        </button>
       </div>
 
       <div className="board" ref={board}>
@@ -279,10 +302,8 @@ export function Tasks() {
                   onPointerDown={(event) => startDrag(event, task)}
                 />
               ))}
-              {column.list.length === 0 ? (
-                <p className="board__empty">
-                  {filter === 'all' ? 'Nichts hier.' : 'Nichts, was zum Filter passt.'}
-                </p>
+              {column.list.length === 0 && filter !== 'all' ? (
+                <p className="board__empty">Nichts, was zum Filter passt.</p>
               ) : null}
             </div>
           </section>
@@ -302,6 +323,47 @@ export function Tasks() {
             subject={dragged.subject_id ? store.subjectById.get(dragged.subject_id) : undefined}
           />
         </div>
+      ) : null}
+
+      {archive ? (
+        <Sheet title="Archiv" onClose={() => setArchive(false)}>
+          {finished.length === 0 ? (
+            <p className="empty" style={{ margin: 0 }}>
+              Noch nichts erledigt.
+            </p>
+          ) : (
+            <ul className="archive">
+              {finished.map((task) => {
+                const subject = task.subject_id ? store.subjectById.get(task.subject_id) : undefined
+                return (
+                  <li key={task.id} className="archive__item">
+                    <button
+                      type="button"
+                      className="archive__body"
+                      onClick={() => {
+                        setArchive(false)
+                        setSheet({ task })
+                      }}
+                    >
+                      <span className="archive__title">{task.title}</span>
+                      <span className="stat__hint">
+                        {subject ? `${subject.name} · ` : ''}
+                        {task.done_at ? `erledigt am ${formatDoneDay(task.done_at)}` : 'erledigt'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => void store.moveTask(task.id, 'open', null)}
+                    >
+                      Wieder öffnen
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Sheet>
       ) : null}
 
       {sheet ? (
@@ -410,18 +472,20 @@ function TaskCard({
       {menuOpen ? (
         <div className="taskcard__moves" role="menu" onPointerDown={(e) => e.stopPropagation()}>
           <p className="taskcard__moves-head">Verschieben nach</p>
-          {TASK_COLUMNS.filter((column) => column.id !== task.status).map((column) => (
-            <button
-              key={column.id}
-              type="button"
-              role="menuitem"
-              className="taskcard__move"
-              onClick={() => onMove(column.id)}
-            >
-              <span className={`board__dot board__dot--${column.id}`} aria-hidden="true" />
-              {column.label}
-            </button>
-          ))}
+          {[...BOARD_COLUMNS, { id: 'done' as const, label: 'Erledigt (ins Archiv)' }]
+            .filter((column) => column.id !== task.status)
+            .map((column) => (
+              <button
+                key={column.id}
+                type="button"
+                role="menuitem"
+                className="taskcard__move"
+                onClick={() => onMove(column.id)}
+              >
+                <span className={`board__dot board__dot--${column.id}`} aria-hidden="true" />
+                {column.label}
+              </button>
+            ))}
         </div>
       ) : null}
     </article>

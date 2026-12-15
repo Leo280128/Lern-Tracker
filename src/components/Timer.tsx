@@ -5,7 +5,6 @@ import { Orb } from './Orb'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
 import { useTimer } from './useTimer'
-import { DurationWheel } from './DurationWheel'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
@@ -36,30 +35,11 @@ export function Timer() {
   const subject = snapshot?.subjectId ? store.subjectById.get(snapshot.subjectId) : undefined
   const minutes = Math.round(timer.workSeconds / 60)
 
-  const target = timer.targetSeconds
-  const stopwatch = snapshot != null && target == null
-  const remaining = target == null ? 0 : Math.max(0, target - timer.workSeconds)
-  const overSeconds = target == null ? 0 : Math.max(0, timer.workSeconds - target)
-
-  // Vor dem Start die eingestellte Länge; danach die Restzeit, bei voller
-  // Zeit die Überzeit mit Vorzeichen — es geht ja nach oben —, und die
-  // Stoppuhr zählt von Anfang an aufwärts.
+  // Nur noch die Stoppuhr: sie zählt von Anfang an aufwärts und läuft ohne
+  // Ziel, bis man sie beendet. Ein Rest aus der Zeit der Fokusblöcke (ein
+  // gespeicherter Lauf mit Ziel) wird ebenso als Stoppuhr gezeigt.
   const clock = (seconds: number) => formatStopwatch(seconds).replace(/^00:/, '')
-  const centerText = !snapshot
-    ? clock(target ?? 0)
-    : stopwatch
-      ? clock(timer.workSeconds)
-      : timer.over
-        ? `+${clock(overSeconds)}`
-        : clock(remaining)
-
-  const centerSub = !snapshot
-    ? 'Fokusblock'
-    : stopwatch
-      ? 'Stoppuhr'
-      : timer.over
-        ? 'Überzeit'
-        : 'Fokus'
+  const centerText = clock(snapshot ? timer.workSeconds : 0)
 
   // Sichtbar, sobald etwas läuft; in der Pause steht er still und tritt
   // zurück, statt ganz zu verschwinden.
@@ -85,7 +65,7 @@ export function Timer() {
   return (
     <div className="card">
       <div className="card__head">
-        <span className="card__title">Timer</span>
+        <span className="card__title">Stoppuhr</span>
       </div>
 
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
@@ -101,17 +81,12 @@ export function Timer() {
             className="timerclock"
             role="img"
             aria-label={
-              !snapshot
-                ? 'Timer bereit'
-                : stopwatch
-                  ? `Stoppuhr, ${formatStopwatch(timer.workSeconds)}`
-                  : timer.over
-                    ? `Block voll, ${formatStopwatch(overSeconds)} darüber`
-                    : `Fokus, noch ${formatStopwatch(remaining)}`
+              snapshot
+                ? `Stoppuhr, ${formatStopwatch(timer.workSeconds)}`
+                : 'Stoppuhr bereit'
             }
           >
             <span className="timerclock__value num">{centerText}</span>
-            <span className="timerclock__label">{centerSub}</span>
           </div>
         </div>
 
@@ -146,38 +121,15 @@ export function Timer() {
             </div>
           </>
         ) : (
-          <>
-            <div style={{ width: '100%' }}>
-              <p className="stat__label" style={{ textAlign: 'center', marginBottom: 8 }}>
-                Wie lange?
-              </p>
-              <DurationWheel
-                minutes={store.settings.pomodoro_work}
-                onChange={(value) => void updateSettings({ pomodoro_work: value })}
-              />
-            </div>
-
-            {/* Keine Fächerauswahl mehr: welches Fach es war, fragt das
-                Eintragsblatt am Ende ohnehin. Vorher stand die Liste hier
-                unten und machte die Karte lang, ohne etwas zu entscheiden,
-                was sich nicht später entscheiden ließe. */}
-            <div className="row row--wrap" style={{ justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => timer.start(null, store.settings.pomodoro_work)}
-              >
-                <Icon name="play" size={15} /> Start
-              </button>
-              <button type="button" className="btn" onClick={() => timer.start(null, null)}>
-                <Icon name="clock" size={15} /> Stoppuhr
-              </button>
-            </div>
-
-            <p className="stat__hint" style={{ textAlign: 'center' }}>
-              Die Stoppuhr läuft ohne Ziel, bis du sie beendest.
-            </p>
-          </>
+          <div className="row row--wrap" style={{ justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => timer.start(null, null)}
+            >
+              <Icon name="play" size={15} /> Start
+            </button>
+          </div>
         )}
       </div>
 

@@ -63,7 +63,7 @@ export function SessionList({
                   {showDate ? `${formatRelativeDay(session.date)} · ` : ''}
                   {span ? `${span} · ` : ''}
                   {session.focus != null ? `Fokus ${session.focus}/5` : 'ohne Bewertung'}
-                  {session.source === 'timer' ? ' · Timer' : ''}
+                  {session.source === 'timer' ? ' · Stoppuhr' : ''}
                   {session.note ? ` · ${session.note}` : ''}
                 </span>
               </span>
