@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
+import { getMeta, putRows, readAll, readEvents, setMeta, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import {
@@ -631,6 +631,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const target = config.writeCalendar
         const entries = readOutbox()
         if (!config.clientId || !target || entries.length === 0) return { sent: 0, failed: 0 }
+        // Die Termine kommen aus dem Speicher, nicht aus dem Zustand dieses
+        // Objekts: Wer direkt nach dem Anlegen schiebt, hält noch den Stand
+        // von davor in der Hand. Dort fehlte der neue Termin, das Postfach
+        // strich seinen Auftrag als „Termin gibt es nicht mehr“, und er
+        // erreichte Google nie.
+        const stored = new Map((await readEvents()).map((event) => [event.id, event]))
         // Ohne Klick kein Google-Fenster: dann wird nur geschoben, wenn das
         // Token ohnehin noch gilt. Der Rest wartet auf den Knopf.
         if (!interactive && !hasToken(config.clientId)) return { sent: 0, failed: entries.length }
@@ -646,7 +652,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         let trouble: Error | null = null
 
         for (const entry of entries) {
-          const row = state.events.find((event) => event.id === entry.id)
+          const row = stored.get(entry.id)
           if (!row) {
             forget(entry.id)
             continue
@@ -687,7 +693,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async importExternalEvents(incoming, calendars, window) {
         // Gegen den vollen Bestand geplant, gelöschte Zeilen eingeschlossen:
         // nur so bleibt ein weggeworfener Termin weggeworfen.
-        const plan = planImport(state.events, incoming, calendars, window, nowStamp())
+        const plan = planImport(await readEvents(), incoming, calendars, window, nowStamp())
         await commitMany('events', plan.rows)
         return { added: plan.added, changed: plan.changed, removed: plan.removed }
       },

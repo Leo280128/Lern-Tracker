@@ -10,7 +10,8 @@ const FRESH_MS = 10 * 60 * 1000
  * Gleicht beim Öffnen der App mit Google ab — und noch einmal, wenn man nach
  * einer Weile zu ihr zurückkehrt.
  *
- * Das läuft still: kein Fenster, keine Fehlermeldung. Sind Konto und
+ * Das läuft still: kein Fenster, keine Fehlermeldung. Erst wird geholt, dann
+ * geschoben, was in der App eingetragen wurde und noch auf Google wartet. Sind Konto und
  * Zustimmung noch gültig, stehen die Termine einfach da. Sonst bleibt alles,
  * wie es war, und der Knopf im Kalender ist der Weg.
  */
@@ -32,6 +33,9 @@ export function useGoogleAutoSync(store: StoreApi): void {
       running.current = true
       try {
         await syncFromGoogle(latest.current, { quiet: true })
+        // Was beim letzten Mal nicht nach Google kam, weil das Token fehlte,
+        // geht jetzt hinterher — gleiche Regel: ohne Token nur warten.
+        await latest.current.pushToGoogle(false)
       } catch {
         // Ruhig bleiben: Wer es wissen will, drückt den Knopf im Kalender.
       } finally {

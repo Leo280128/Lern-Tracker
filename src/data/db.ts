@@ -142,6 +142,12 @@ export async function putRows(table: SyncTable, rows: AnyLocalRow[]): Promise<vo
   for (const row of rows) await db.put(table, row)
 }
 
+/** Alle Termine, so wie sie gerade gespeichert sind — gelöschte eingeschlossen. */
+export async function readEvents(): Promise<LocalEvent[]> {
+  const db = await getDB()
+  return db.getAll('events')
+}
+
 export async function getDirty(table: SyncTable): Promise<AnyLocalRow[]> {
   const db = await loose()
   return db.getAllFromIndex(table, 'by_dirty', 1)
