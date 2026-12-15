@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Datenschutz — Lern-Tracker</title>
+    <style>
+      body {
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+      h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+      h2 { font-size: 1.1rem; margin-top: 2rem; }
+      p, li { margin: 0.5rem 0; }
+      a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <h1>Datenschutz</h1>
+    <p>Lern-Tracker ist eine private Web-App, mit der ich meine Lernzeiten, Aufgaben und Termine festhalte.</p>
+
+    <h2>Welche Daten die App verarbeitet</h2>
+    <ul>
+      <li>Lerneinträge, Fächer, Aufgaben und Termine, die ich selbst eingebe.</li>
+      <li>Einstellungen wie Tagesziele und Farben.</li>
+    </ul>
+    <p>
+      Diese Daten liegen im Speicher des Browsers auf dem jeweiligen Gerät. Richtet man den Abgleich zwischen
+      Geräten ein, liegen sie zusätzlich in einem eigenen Supabase-Projekt, auf das nur das eigene Konto Zugriff hat.
+    </p>
+
+    <h2>Google Kalender</h2>
+    <p>
+      Verbindet man die App mit Google Kalender, fragt sie nach zwei Berechtigungen: Kalender ansehen und Termine
+      bearbeiten. Sie nutzt diese nur dazu, Termine aus dem eigenen Kalender in der App anzuzeigen und in der App
+      angelegte Termine in den gewählten Kalender einzutragen.
+    </p>
+    <p>
+      Die Termine gehen dabei nur zwischen Google, dem eigenen Gerät und dem eigenen Supabase-Projekt hin und her. Sie
+      werden nicht an Dritte weitergegeben, nicht für Werbung genutzt und nicht ausgewertet. Um die Verbindung ohne
+      erneute Anmeldung aufrechtzuerhalten, speichert eine Funktion im eigenen Supabase-Projekt einen Zugangsschlüssel
+      von Google. Er wird nur dazu verwendet, neue Zugriffe auf den eigenen Kalender zu ermöglichen.
+    </p>
+    <p>
+      Die Nutzung und Weitergabe der Daten, die diese App von Google-APIs erhält, entspricht der
+      <a href="https://developers.google.com/terms/api-services-user-data-policy">Nutzerdatenrichtlinie für Google-API-Dienste</a>,
+      einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
+    </p>
+
+    <h2>Verbindung trennen und Daten löschen</h2>
+    <ul>
+      <li>In der App unter Einstellungen → Google Kalender auf „Trennen“ drücken. Der Zugangsschlüssel wird gelöscht und bei Google widerrufen.</li>
+      <li>Oder bei Google unter <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> den Zugriff entziehen.</li>
+      <li>Die Daten in der App lassen sich im Browser löschen; die im eigenen Supabase-Projekt im Supabase-Dashboard.</li>
+    </ul>
+
+    <h2>Kontakt</h2>
+    <p>
+      Fragen zum Datenschutz bitte über das
+      <a href="https://github.com/Leo280128/Lern-Tracker">GitHub-Projekt</a> stellen.
+    </p>
+  </body>
+</html>
