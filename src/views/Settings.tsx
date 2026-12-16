@@ -10,7 +10,14 @@ import { formatMinutes, formatClock } from '../lib/format'
 import { stagger } from '../lib/motion'
 import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
-import { BACKGROUND_DEFAULTS, BACKGROUND_RANGE, colorsFor } from '../lib/background'
+import { Icon } from '../components/Icon'
+import {
+  BACKGROUND_DEFAULTS,
+  BACKGROUND_RANGE,
+  colorsFor,
+  samePreset,
+  type BackgroundPreset,
+} from '../lib/background'
 import { isDarkTheme } from '../lib/theme'
 import { ColorPicker } from '../components/ColorPicker'
 import type { BackgroundColors } from '../lib/background'
@@ -126,9 +133,15 @@ export function Settings() {
 
   const bg = store.background
   const [tuning, setTuning] = useState<keyof BackgroundColors | null>(null)
+  // Die Regler (Tempo, Falten, Schleier, Korn) sind eingeklappt, bis man das
+  // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
+  const [fine, setFine] = useState(false)
   const dark = isDarkTheme(store.settings.theme)
   const mode = dark ? 'dark' : 'light'
   const bgColors = colorsFor(bg, dark)
+  const { backgroundPresets } = store
+  /** Die Farben, wie sie gerade gelten — beider Modi. */
+  const snapshot = (): BackgroundPreset => ({ light: { ...bg.light }, dark: { ...bg.dark } })
 
   const goals = store.settings.daily_goals
   const todayIndex = weekdayIndex(todayKey())
@@ -321,7 +334,6 @@ export function Settings() {
           <div className="card">
             <div className="card__head">
               <span className="card__title">Verlauf</span>
-              <span className="stat__hint">nur dieses Gerät</span>
             </div>
             <ColorPicker
               label="Farbe der Linie"
@@ -336,7 +348,18 @@ export function Settings() {
           <div className="card">
             <div className="card__head">
               <span className="card__title">Hintergrund</span>
-              <span className="stat__hint">nur dieses Gerät</span>
+              <span className="spacer" />
+              {bg.on ? (
+                <button
+                  type="button"
+                  className={fine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
+                  aria-label="Feineinstellungen"
+                  aria-expanded={fine}
+                  onClick={() => setFine((on) => !on)}
+                >
+                  <Icon name="gear" size={17} />
+                </button>
+              ) : null}
             </div>
             <div className="segmented" role="group" aria-label="Bewegter Hintergrund">
               <button
@@ -384,6 +407,53 @@ export function Settings() {
                   </div>
                 </div>
 
+                <div className="field">
+                  <span className="field__label">Meine Kombis</span>
+                  <div className="presets">
+                    {backgroundPresets.map((preset, index) =>
+                      preset ? (
+                        <div className="preset" key={index}>
+                          <button
+                            type="button"
+                            className="preset__tile"
+                            aria-pressed={samePreset(preset, bg)}
+                            aria-label={`Kombi ${index + 1} verwenden`}
+                            onClick={() =>
+                              void store.setBackground({ light: preset.light, dark: preset.dark })
+                            }
+                          >
+                            {(['color2', 'color1', 'color3'] as const).map((key) => (
+                              <span
+                                key={key}
+                                className="preset__swatch"
+                                style={{ background: (dark ? preset.dark : preset.light)[key] }}
+                              />
+                            ))}
+                          </button>
+                          <button
+                            type="button"
+                            className="preset__clear"
+                            aria-label={`Kombi ${index + 1} löschen`}
+                            onClick={() => void store.setBackgroundPreset(index, null)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          key={index}
+                          type="button"
+                          className="preset__empty"
+                          aria-label={`Aktuelle Farben als Kombi ${index + 1} merken`}
+                          onClick={() => void store.setBackgroundPreset(index, snapshot())}
+                        >
+                          <Icon name="plus" size={16} />
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </div>
+
                 {tuning ? (
                   <ColorPicker
                     label={BG_COLORS.find((item) => item.key === tuning)?.label ?? 'Farbe'}
@@ -395,45 +465,49 @@ export function Settings() {
                   />
                 ) : null}
 
-                <Slider
-                  id="bg-speed"
-                  label="Tempo"
-                  value={bg.speed}
-                  range={BACKGROUND_RANGE.speed}
-                  hint={bg.speed === 0 ? 'steht still' : undefined}
-                  onChange={(speed) => void store.setBackground({ speed })}
-                />
-                <Slider
-                  id="bg-scale"
-                  label="Falten"
-                  value={bg.scale}
-                  range={BACKGROUND_RANGE.scale}
-                  onChange={(scale) => void store.setBackground({ scale })}
-                />
-                <Slider
-                  id="bg-veil"
-                  label="Schleier"
-                  value={bg.veil}
-                  range={BACKGROUND_RANGE.veil}
-                  onChange={(veil) => void store.setBackground({ veil })}
-                />
-                <Slider
-                  id="bg-noise"
-                  label="Korn"
-                  value={bg.noise}
-                  range={BACKGROUND_RANGE.noise}
-                  onChange={(noise) => void store.setBackground({ noise })}
-                />
+                {fine ? (
+                  <>
+                    <Slider
+                      id="bg-speed"
+                      label="Tempo"
+                      value={bg.speed}
+                      range={BACKGROUND_RANGE.speed}
+                      hint={bg.speed === 0 ? 'steht still' : undefined}
+                      onChange={(speed) => void store.setBackground({ speed })}
+                    />
+                    <Slider
+                      id="bg-scale"
+                      label="Falten"
+                      value={bg.scale}
+                      range={BACKGROUND_RANGE.scale}
+                      onChange={(scale) => void store.setBackground({ scale })}
+                    />
+                    <Slider
+                      id="bg-veil"
+                      label="Schleier"
+                      value={bg.veil}
+                      range={BACKGROUND_RANGE.veil}
+                      onChange={(veil) => void store.setBackground({ veil })}
+                    />
+                    <Slider
+                      id="bg-noise"
+                      label="Korn"
+                      value={bg.noise}
+                      range={BACKGROUND_RANGE.noise}
+                      onChange={(noise) => void store.setBackground({ noise })}
+                    />
 
-                <div className="row row--wrap">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void store.setBackground(BACKGROUND_DEFAULTS)}
-                  >
-                    Zurücksetzen
-                  </button>
-                </div>
+                    <div className="row row--wrap">
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => void store.setBackground(BACKGROUND_DEFAULTS)}
+                      >
+                        Zurücksetzen
+                      </button>
+                    </div>
+                  </>
+                ) : null}
               </div>
             ) : null}
           </div>

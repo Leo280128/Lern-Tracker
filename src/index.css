@@ -3269,9 +3269,30 @@ textarea {
   }
 }
 
+/* Der Schein atmet leise, sobald der Punkt da ist — ein Glühen, kein
+   Blinken. */
+.peakline__halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: peak-glow 3.4s ease-in-out 1.5s infinite;
+}
+
+@keyframes peak-glow {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .peakline__wipe,
-  .peakline__dot {
+  .peakline__dot,
+  .peakline__halo {
     animation: none;
   }
 
@@ -4473,4 +4494,78 @@ textarea {
   text-decoration: line-through;
   text-decoration-color: var(--ink-muted);
   overflow-wrap: anywhere;
+}
+
+/* Gemerkte Farbkombis des Hintergrunds: vier Plätze nebeneinander. */
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.preset {
+  position: relative;
+}
+
+.preset__tile,
+.preset__empty {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: box-shadow var(--t-quick) ease, transform var(--t-press) var(--ease-out);
+}
+
+.preset__tile:active,
+.preset__empty:active {
+  transform: scale(0.96);
+}
+
+.preset__swatch {
+  flex: 1;
+}
+
+/* Die Kombi, die gerade gilt, trägt einen Ring. */
+.preset__tile[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Ein freier Platz: gestrichelt, mit einem Plus. */
+.preset__empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.preset__empty:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.preset__clear {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.preset__clear:hover {
+  color: var(--ink);
 }

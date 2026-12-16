@@ -7,6 +7,9 @@ import {
   hslToHex,
   mergeBackground,
   normalizeBackground,
+  normalizePresets,
+  PRESET_SLOTS,
+  samePreset,
 } from './background'
 
 describe('cleanColor', () => {
@@ -108,5 +111,29 @@ describe('hexToHsl und hslToHex', () => {
   it('biegt Werte außerhalb der Grenzen zurecht', () => {
     expect(hslToHex({ h: 400, s: 150, l: -20 })).toBe('#000000')
     expect(hslToHex({ h: -60, s: 100, l: 50 })).toBe('#ff00ff')
+  })
+})
+
+describe('Farbkombis', () => {
+  it('liefern immer vier Plätze, leer wenn nichts gespeichert ist', () => {
+    expect(normalizePresets(null)).toEqual([null, null, null, null])
+    expect(normalizePresets('Unsinn')).toHaveLength(PRESET_SLOTS)
+  })
+
+  it('behalten gute Plätze und flicken kaputte Farben', () => {
+    const [first, second] = normalizePresets([
+      { light: { color1: '#112233' }, dark: BACKGROUND_DEFAULTS.dark },
+      null,
+    ])
+    expect(first?.light.color1).toBe('#112233')
+    expect(first?.light.color2).toBe(BACKGROUND_DEFAULTS.light.color2)
+    expect(second).toBeNull()
+  })
+
+  it('erkennen die Kombi, die gerade gilt', () => {
+    const preset = { light: BACKGROUND_DEFAULTS.light, dark: BACKGROUND_DEFAULTS.dark }
+    expect(samePreset(preset, BACKGROUND_DEFAULTS)).toBe(true)
+    const changed = mergeBackground(BACKGROUND_DEFAULTS, { dark: { color1: '#000000' } })
+    expect(samePreset(preset, changed)).toBe(false)
   })
 })

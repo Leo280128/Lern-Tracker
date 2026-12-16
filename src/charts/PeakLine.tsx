@@ -22,6 +22,8 @@ const HEIGHT = 158
 const TOP = 34
 const BOTTOM = 26
 const EDGE = 14
+/** Rechts mehr Rand: dort sitzt der Punkt von heute samt Schein. */
+const EDGE_END = 22
 /** Stützstellen des Lichtbands entlang der Linie. */
 const STOPS = 26
 /** Über welchen Anteil der Breite das Licht abfällt. */
@@ -62,7 +64,7 @@ export function PeakLine({ points, color, today }: Props) {
     () =>
       buildCurve(points.map((point) => point.minutes), {
         x0: EDGE,
-        x1: Math.max(EDGE + 1, width - EDGE),
+        x1: Math.max(EDGE + 1, width - EDGE_END),
         top: TOP,
         bottom: HEIGHT - BOTTOM,
       }),
@@ -81,7 +83,9 @@ export function PeakLine({ points, color, today }: Props) {
     })
   }, [width, curve.peakX])
 
-  const marked = hover ?? curve.peakIndex
+  // Der Punkt sitzt am Ende der Linie, bei heute — nicht am höchsten Tag.
+  // Unter dem Zeiger wandert er mit.
+  const marked = hover ?? Math.max(0, points.length - 1)
   const dotX = curve.xs[marked] ?? curve.peakX
   const dotY = curve.at(dotX)
   const total = points.reduce((sum, point) => sum + point.minutes, 0)
@@ -120,6 +124,7 @@ export function PeakLine({ points, color, today }: Props) {
       <Tooltip state={tip} />
       <svg
         className="chart"
+        style={{ overflow: 'visible' }}
         width={width}
         height={HEIGHT}
         viewBox={`0 0 ${Math.max(width, 1)} ${HEIGHT}`}
@@ -173,7 +178,7 @@ export function PeakLine({ points, color, today }: Props) {
             Bildfolge die Verschiebung überschreiben würde. */}
         <g className="peakline__move" style={{ transform: `translate(${dotX}px, ${dotY}px)` }}>
           <g className="peakline__dot">
-            <circle r={HALO_R} fill={`url(#peak-halo-${id})`} />
+            <circle className="peakline__halo" r={HALO_R} fill={`url(#peak-halo-${id})`} />
             <circle r={DOT_R} fill={`url(#peak-dot-${id})`} />
           </g>
         </g>

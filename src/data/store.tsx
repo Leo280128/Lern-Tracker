@@ -31,6 +31,8 @@ import {
   cleanColor,
   mergeBackground,
   normalizeBackground,
+  normalizePresets,
+  type BackgroundPreset,
   type BackgroundPatch,
   type BackgroundPrefs,
 } from '../lib/background'
@@ -102,6 +104,8 @@ interface StoreState {
   background: BackgroundPrefs
   /** Die Farbe des Verlaufs auf der Startseite. Ebenfalls Sache des Geräts. */
   graphColor: string
+  /** Gemerkte Farbkombis des Hintergrunds, vier Plätze. Ebenfalls Sache des Geräts. */
+  backgroundPresets: (BackgroundPreset | null)[]
 }
 
 /** Schlüssel im `meta`-Speicher für den Hintergrund dieses Geräts. */
@@ -109,6 +113,7 @@ const BACKGROUND_KEY = 'background'
 
 /** Schlüssel und Werksfarbe für die Linie auf der Startseite. */
 const GRAPH_KEY = 'graphColor'
+const PRESETS_KEY = 'backgroundPresets'
 export const GRAPH_DEFAULT = '#2f7dff'
 
 /** Merkt sich, welche Standardaufgaben dieses Gerät schon bekommen hat. */
@@ -206,6 +211,9 @@ export interface StoreApi {
   setBackground: (patch: BackgroundPatch) => Promise<void>
   graphColor: string
   setGraphColor: (hex: string) => Promise<void>
+  backgroundPresets: (BackgroundPreset | null)[]
+  /** Einen Platz belegen oder (mit null) leeren. */
+  setBackgroundPreset: (index: number, preset: BackgroundPreset | null) => Promise<void>
 
   exportBundle: () => ExportBundle
   importBundle: (bundle: ExportBundle, mode: 'replace' | 'merge') => Promise<void>
@@ -267,6 +275,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     events: [],
     background: BACKGROUND_DEFAULTS,
     graphColor: GRAPH_DEFAULT,
+    backgroundPresets: normalizePresets(null),
   }))
   const load = useCallback(async () => {
     // Ein gemeinsames Versprechen für parallele Aufrufe: im StrictMode läuft
@@ -277,6 +286,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const data = await readAll()
         const background = normalizeBackground(await getMeta<unknown>(BACKGROUND_KEY))
         const graphColor = cleanColor(await getMeta<unknown>(GRAPH_KEY), GRAPH_DEFAULT)
+        const backgroundPresets = normalizePresets(await getMeta<unknown>(PRESETS_KEY))
 
         if (data.subjects.length === 0 && !data.settings) {
           const subjects = seedSubjects()
@@ -292,6 +302,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             events: [],
             background,
             graphColor,
+            backgroundPresets,
           }
         }
 
@@ -333,6 +344,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           events: data.events,
           background,
           graphColor,
+          backgroundPresets,
         }
       })().finally(() => {
         loading = null
@@ -770,6 +782,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const next = cleanColor(hex, GRAPH_DEFAULT)
         setState((current) => ({ ...current, graphColor: next }))
         await setMeta(GRAPH_KEY, next)
+      },
+
+      backgroundPresets: state.backgroundPresets,
+      setBackgroundPreset: async (index, preset) => {
+        const next = state.backgroundPresets.map((slot, i) => (i === index ? preset : slot))
+        setState((current) => ({ ...current, backgroundPresets: next }))
+        await setMeta(PRESETS_KEY, next)
       },
 
       reload: load,

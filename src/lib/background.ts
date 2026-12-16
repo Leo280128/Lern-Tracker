@@ -121,6 +121,38 @@ export function normalizeBackground(value: unknown): BackgroundPrefs {
   }
 }
 
+/**
+ * Eine gemerkte Farbkombi: die drei Farben für beide Modi. Tempo, Falten
+ * und Co. gehören nicht dazu — gemerkt wird nur, wie es aussieht.
+ */
+export interface BackgroundPreset {
+  light: BackgroundColors
+  dark: BackgroundColors
+}
+
+/** Wie viele Plätze es für Farbkombis gibt. */
+export const PRESET_SLOTS = 4
+
+/** Aus dem Speicher wieder vier verlässliche Plätze machen. */
+export function normalizePresets(value: unknown): (BackgroundPreset | null)[] {
+  const list = Array.isArray(value) ? value : []
+  return Array.from({ length: PRESET_SLOTS }, (_, index) => {
+    const entry = list[index] as Partial<BackgroundPreset> | null | undefined
+    if (!entry || typeof entry !== 'object') return null
+    return {
+      light: colors(entry.light, BACKGROUND_DEFAULTS.light),
+      dark: colors(entry.dark, BACKGROUND_DEFAULTS.dark),
+    }
+  })
+}
+
+/** Gleiche Farben? Für die Markierung des Platzes, der gerade gilt. */
+export function samePreset(a: BackgroundPreset, prefs: BackgroundPrefs): boolean {
+  const same = (x: BackgroundColors, y: BackgroundColors) =>
+    x.color1 === y.color1 && x.color2 === y.color2 && x.color3 === y.color3
+  return same(a.light, prefs.light) && same(a.dark, prefs.dark)
+}
+
 /** Was eine Änderung enthalten darf: Farben auch einzeln. */
 export type BackgroundPatch = Partial<Omit<BackgroundPrefs, 'light' | 'dark'>> & {
   light?: Partial<BackgroundColors>
