@@ -240,11 +240,24 @@ const FRAGMENT = `
     return clamp(sum, 0.0, 1.0);
   }
 
-  // Ein Tropfen auf der Scheibe je Zelle. Er wächst, steht und verdunstet;
-  // die großen gleiten dabei ein Stück nach unten. Zurück kommen: wohin der
-  // Blick durch ihn fällt (kopfstehend und zusammengedrängt wie bei jeder
-  // Wasserlinse), wie viel von ihm da ist und Glanz oder Schatten.
-  void dropLayer(vec2 s, float cells, float seed, float slide, float size,
+  // Wie ein Wassertropfen auf Glas aussieht, aus seinem Ort d im Tropfen
+  // (Länge 0 in der Mitte, 1 am Rand): Das Bild dahinter erscheint
+  // kopfstehend und zusammengedrängt (lens), oben liegt ein dunkler Rand, weil
+  // die Kante dort das Licht wegbricht, unten sammelt sich eine helle Kaustik,
+  // und ein scharfer Glanzpunkt zeigt, woher das Licht kommt.
+  void dropLight(vec2 d, float len, float r, out vec2 lens, out float shade) {
+    lens = -d * r * 3.6;
+    float spec = smoothstep(0.3, 0.0, length(d - vec2(-0.36, 0.42)));
+    float glint = smoothstep(0.16, 0.0, length(d - vec2(0.42, -0.5))) * 0.35;
+    float rim = smoothstep(0.6, 1.0, len);
+    float up = smoothstep(-0.2, 0.8, d.y);
+    float low = smoothstep(0.2, -0.8, d.y);
+    shade = spec * 0.7 + glint + rim * low * 0.24 - rim * up * 0.34 - 0.04;
+  }
+
+  // Ein Tropfen auf der Scheibe je Zelle. Er wächst, steht und verdunstet.
+  // Dahinter fällt ein weicher Schatten aufs Glas.
+  void dropLayer(vec2 s, float cells, float seed, float dens, float size,
                  out vec2 lens, out float mask, out float shade) {
     lens = vec2(0.0);
     mask = 0.0;
@@ -256,29 +269,34 @@ const FRAGMENT = `
     float h2 = hash(id + seed + 11.7);
     float h3 = hash(id + seed + 23.1);
     float h4 = hash(id + seed + 41.3);
-    if (h1 > u_rain * 0.12) return;
+    if (h1 > u_rain * dens) return;
 
     float life = fract(u_rtime * 0.03 * (0.6 + h4) + h4 * 5.0);
     float grow = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.72, 1.0, life));
-    vec2 c = vec2(0.28 + 0.44 * h2, 0.3 + 0.4 * h3);
-    c.y = mix(c.y + 0.2 * slide, c.y - 0.2 * slide, life);
-    c.x += 0.03 * slide * sin(life * 24.0 + h2 * 6.0);
+    vec2 c = vec2(0.3 + 0.4 * h2, 0.3 + 0.4 * h3);
 
     float r = size * (0.55 + 0.45 * fract(h1 * 37.0)) * grow;
     if (r < 0.01) return;
     vec2 d = (f - c) / r;
+    d.y *= 0.94;
     float len = length(d);
-    if (len >= 1.0) return;
+    if (len >= 1.0) {
+      float sh = length(d - vec2(0.1, -0.16));
+      if (sh < 1.25) {
+        mask = smoothstep(1.25, 1.0, sh) * 0.28;
+        shade = -0.2;
+      }
+      return;
+    }
 
-    mask = smoothstep(1.0, 0.88, len);
-    lens = -d * r / cells * 3.2;
-    float spec = smoothstep(0.45, 0.0, length(d - vec2(-0.4, 0.45)));
-    shade = spec * 0.5 - smoothstep(0.55, 1.0, len) * 0.3;
+    mask = smoothstep(1.0, 0.9, len);
+    dropLight(d, len, r / cells, lens, shade);
   }
 
-  // Läufer: ein Tropfen pro Spalte, der in Absätzen die Scheibe hinunterrollt
-  // und eine feuchte Spur hinter sich lässt. Der Weg pendelt leicht, die
-  // Spur reicht nur ein Stück zurück und trocknet dann ab.
+  // Läufer: ein Tropfen pro Spalte, der in Absätzen die Scheibe hinunterrollt.
+  // Unten ist er rund, oben zieht er sich zur Spur aus. Hinter ihm bleibt ein
+  // schmaler, geklärter Streifen und eine Kette kleiner Perlen, die nach und
+  // nach verdunsten. Der Weg pendelt leicht.
   void runLayer(vec2 s, float cols, float seed,
                 out vec2 lens, out float mask, out float shade) {
     lens = vec2(0.0);
@@ -287,64 +305,112 @@ const FRAGMENT = `
     float id = floor(s.x * cols);
     if (hash(vec2(id, seed)) > u_rain * 0.5) return;
 
-    float period = 9.0 + 8.0 * hash(vec2(id, seed + 5.0));
+    float period = 15.0 + 8.0 * hash(vec2(id, seed + 5.0));
     float ph = u_rtime / period + hash(vec2(id, seed + 9.0));
     float cyc = floor(ph);
     float t = fract(ph);
+    float tau = t * period;
     float h2 = hash(vec2(id + cyc * 7.31, seed + 13.0));
     float h3 = hash(vec2(id - cyc * 3.17, seed + 29.0));
 
-    // Von einer zufälligen Höhe bis unten, mit Halt und Ruck unterwegs.
+    // Der Weg besteht aus Rucken: Der Tropfen klebt, reißt los, beschleunigt,
+    // bleibt wieder hängen. Große Tropfen kommen weiter als kleine.
     float y0 = 0.3 + 0.7 * h2;
-    float tt = t + 0.02 * sin(t * 36.0 + h3 * 6.28);
-    float headY = y0 - (y0 + 0.08) * tt;
+    float far = 0.7 + 0.8 * h3;
+    float headY = y0;
+    float tcur = 0.9;
+    float bump = 0.0;
+    float travelled = 0.0;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      float gap = 0.35 + 1.7 * hash(vec2(id + cyc * 5.13 + fi * 1.9, seed + 41.0));
+      float dur = 0.3 + 0.55 * hash(vec2(id - cyc * 2.71 + fi * 3.3, seed + 53.0));
+      float dist = (0.05 + 0.13 * hash(vec2(id + cyc * 1.37 + fi * 2.2, seed + 67.0))) * far;
+      float start = tcur + gap;
+      float u = clamp((tau - start) / dur, 0.0, 1.0);
+      // Langsam anreißen, schnell werden, zum Schluss abbremsen.
+      float e = mix(u * u, u * u * (3.0 - 2.0 * u), 0.55);
+      headY -= dist * e;
+      travelled += dist * e;
+      if (u > 0.0 && u < 1.0) bump = sin(u * 3.14159);
+      tcur = start + dur;
+    }
     float cell = 1.0 / cols;
     float phase = h3 * 6.28;
-    float xc = (id + 0.5 + 0.16 * sin(s.y * 11.0 + phase)) * cell;
-    float xh = (id + 0.5 + 0.16 * sin(headY * 11.0 + phase)) * cell;
+    float xh = (id + 0.5 + 0.16 * sin(headY * 11.0 + phase)) * cell
+             + 0.1 * cell * sin(tau * 31.0 + h2 * 6.0) * bump;
 
-    float alive = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.88, 1.0, t));
-    float R = (0.011 + 0.007 * h2) * smoothstep(0.0, 0.08, t);
+    float alive = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.85, 1.0, t));
+    // Er wird kleiner, je mehr Wasser er in der Spur lässt.
+    float R = (0.011 + 0.007 * h2) * smoothstep(0.0, 0.06, t)
+            * (1.0 - 0.35 * clamp(travelled / 0.8, 0.0, 1.0));
 
-    // Kopf: oval, wie ein Tropfen, der am Glas hängt.
-    vec2 d = vec2(s.x - xh, (s.y - headY) * 0.78) / max(R, 0.0001);
+    // Kopf: Im Stillstand fast rund, in Fahrt gestreckt mit spitzem Oberteil.
+    vec2 d = vec2(s.x - xh, (s.y - headY) * mix(0.92, 0.66, bump)) / max(R, 0.0001);
+    d.x *= 1.0 + mix(0.15, 0.7, bump) * max(d.y, 0.0);
     float len = length(d);
-    if (len < 1.0 && R > 0.002) {
-      mask = smoothstep(1.0, 0.85, len) * alive;
-      lens = -d * R * 3.0;
-      float spec = smoothstep(0.45, 0.0, length(d - vec2(-0.4, 0.45)));
-      shade = spec * 0.5 - smoothstep(0.55, 1.0, len) * 0.3;
-      return;
+    if (R > 0.002) {
+      if (len < 1.0) {
+        mask = smoothstep(1.0, 0.9, len) * alive;
+        dropLight(d, len, R, lens, shade);
+        return;
+      }
+      float sh = length(d - vec2(0.1, -0.16));
+      if (sh < 1.25) {
+        mask = smoothstep(1.25, 1.0, sh) * 0.28 * alive;
+        shade = -0.2;
+      }
     }
 
-    // Spur: schmal, oben ausgetrocknet, direkt hinter dem Kopf am deutlichsten.
     float above = s.y - headY;
-    float trailLen = min(0.32 + 0.25 * h3, y0 - headY);
-    if (above > 0.0 && above < trailLen) {
-      float along = above / trailLen;
-      float w = R * (0.55 - 0.3 * along);
-      float across = abs(s.x - xc) / max(w, 0.0001);
-      if (across < 1.0) {
-        mask = smoothstep(1.0, 0.0, along * 0.85) * smoothstep(1.0, 0.7, across) * alive;
-        lens = vec2((s.x - xc) * 0.9, 0.0);
-        shade = 0.22 - across * across * 0.5;
+    float path = y0 - headY;
+    if (above <= 0.0 || above >= path) return;
+
+    // Perlen am Weg: kleine Tropfen, die der große zurückgelassen hat.
+    float spacing = 0.05;
+    float k = floor(above / spacing);
+    float hb = hash(vec2(id * 3.1 + cyc * 5.7 + k, seed + 77.0));
+    if (hb < 0.5) {
+      float by = headY + (k + 0.25 + 0.5 * hash(vec2(k, id + seed))) * spacing;
+      float bx = (id + 0.5 + 0.16 * sin(by * 11.0 + phase)) * cell
+               + (hash(vec2(k + 9.0, id + seed)) - 0.5) * cell * 0.4;
+      float br = R * (0.2 + 0.3 * hash(vec2(k - 4.0, id)));
+      vec2 db = vec2(s.x - bx, s.y - by) / br;
+      float lb = length(db);
+      float fade = 1.0 - smoothstep(0.1, 0.55, above);
+      if (lb < 1.0 && fade > 0.0) {
+        mask = smoothstep(1.0, 0.8, lb) * fade * alive;
+        dropLight(db, lb, br, lens, shade);
+        return;
       }
+    }
+
+    // Streifen: dünn, klar, oben ausgetrocknet.
+    float xc = (id + 0.5 + 0.16 * sin(s.y * 11.0 + phase)) * cell;
+    float w = R * (0.5 - 0.3 * smoothstep(0.0, 0.4, above));
+    float across = abs(s.x - xc) / max(w, 0.0001);
+    if (across < 1.0) {
+      mask = smoothstep(1.0, 0.55, across) * (1.0 - smoothstep(0.0, 0.5, above)) * 0.5 * alive;
+      lens = vec2((s.x - xc) * 0.8, 0.0);
+      shade = 0.1 - across * across * 0.3;
     }
   }
 
   vec3 glassDrops(vec3 color, vec2 uv, float aspect) {
     vec2 s = vec2(uv.x * aspect, uv.y);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
       float cells = 24.0;
       float seed = 3.0;
-      float slide = 0.0;
+      float dens = 0.12;
       float size = 0.2;
       if (i == 1) { cells = 12.0; seed = 71.0; size = 0.22; }
       if (i == 2) { cells = 7.0; seed = 149.0; size = 0.17; }
+      // Feiner Beschlag: sehr viele winzige Tropfen.
+      if (i == 3) { cells = 52.0; seed = 233.0; dens = 0.3; size = 0.16; }
       vec2 lens;
       float mask;
       float shade;
-      dropLayer(s, cells, seed, slide, size, lens, mask, shade);
+      dropLayer(s, cells, seed, dens, size, lens, mask, shade);
       if (mask > 0.0) {
         vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
         seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
