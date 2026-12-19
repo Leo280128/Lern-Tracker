@@ -28,14 +28,40 @@ export interface WeatherPlace {
   longitude: number
 }
 
+/**
+ * Welches Wetter der Wolkenhimmel zeigt: das echte am Ort, keins (ein paar
+ * Wolken auf Blau) oder eins, das man selbst wählt.
+ */
+export type SkyChoice = 'live' | 'off' | SkyKind
+
+export const SKY_KINDS: readonly SkyKind[] = [
+  'clear',
+  'partly',
+  'cloudy',
+  'fog',
+  'drizzle',
+  'rain',
+  'snow',
+  'storm',
+]
+
 export interface WeatherPrefs {
   /** Ohne Ort gibt es kein Wetter. Nichts ist voreingestellt: das Repo ist öffentlich. */
   place: WeatherPlace | null
-  /** Ob der Wolkenhimmel dem Wetter folgt (Bewölkung, Regen, Schnee). */
-  sky: boolean
+  /** Was der Wolkenhimmel zeigt. */
+  sky: SkyChoice
 }
 
-export const WEATHER_DEFAULTS: WeatherPrefs = { place: null, sky: true }
+export const WEATHER_DEFAULTS: WeatherPrefs = { place: null, sky: 'live' }
+
+function normalizeSky(value: unknown): SkyChoice {
+  // Früher gab es nur einen Schalter „Himmel folgt dem Wetter“.
+  if (value === true) return 'live'
+  if (value === false) return 'off'
+  if (value === 'live' || value === 'off') return value
+  if (SKY_KINDS.includes(value as SkyKind)) return value as SkyKind
+  return WEATHER_DEFAULTS.sky
+}
 
 /** Das Wetter in diesem Augenblick. */
 export interface WeatherNow {
@@ -85,7 +111,7 @@ export function normalizeWeather(value: unknown): WeatherPrefs {
   const source = (value ?? {}) as Partial<WeatherPrefs>
   return {
     place: normalizePlace(source.place),
-    sky: typeof source.sky === 'boolean' ? source.sky : WEATHER_DEFAULTS.sky,
+    sky: normalizeSky(source.sky),
   }
 }
 
@@ -314,4 +340,36 @@ export function skyMood(now: WeatherNow | null): SkyMood {
     case 'storm':
       return { cover: 1, gloom: 1, fog: 0, rain, snow: 0 }
   }
+}
+
+/**
+ * Ein selbst gewähltes Wetter. Sonnig heißt hier: fast wolkenlos, viel Blau.
+ * Regen und Schnee fallen kräftig genug, dass man sie sieht.
+ */
+export function manualMood(kind: SkyKind): SkyMood {
+  switch (kind) {
+    case 'clear':
+      return { cover: 0.05, gloom: 0, fog: 0, rain: 0, snow: 0 }
+    case 'partly':
+      return { cover: 0.55, gloom: 0.12, fog: 0, rain: 0, snow: 0 }
+    case 'cloudy':
+      return { cover: 1, gloom: 0.55, fog: 0, rain: 0, snow: 0 }
+    case 'fog':
+      return { cover: 0.9, gloom: 0.45, fog: 0.8, rain: 0, snow: 0 }
+    case 'drizzle':
+      return { cover: 1, gloom: 0.6, fog: 0, rain: 0.3, snow: 0 }
+    case 'rain':
+      return { cover: 1, gloom: 0.8, fog: 0, rain: 0.75, snow: 0 }
+    case 'snow':
+      return { cover: 1, gloom: 0.62, fog: 0, rain: 0, snow: 0.7 }
+    case 'storm':
+      return { cover: 1, gloom: 1, fog: 0, rain: 1, snow: 0 }
+  }
+}
+
+/** Die Stimmung, die der Himmel nach der Wahl zeigt. Ohne Wetter: der neutrale Himmel. */
+export function chosenMood(sky: SkyChoice, now: WeatherNow | null): SkyMood {
+  if (sky === 'off') return NEUTRAL_MOOD
+  if (sky === 'live') return skyMood(now)
+  return manualMood(sky)
 }

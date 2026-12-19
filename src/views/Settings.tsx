@@ -145,7 +145,7 @@ export function Settings() {
 
   const bg = store.background
   const [tuning, setTuning] = useState<keyof BackgroundColors | null>(null)
-  // Die Regler (Tempo, Falten, Schleier, Korn) sind eingeklappt, bis man das
+  // Die Regler (Tempo, Falten, Schleier) sind eingeklappt, bis man das
   // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
   const [fine, setFine] = useState(false)
   const dark = isDarkTheme(store.settings.theme)
@@ -525,13 +525,6 @@ export function Settings() {
                       value={tune.veil}
                       range={BACKGROUND_RANGE.veil}
                       onChange={(veil) => setTune({ veil })}
-                    />
-                    <Slider
-                      id="bg-noise"
-                      label="Korn"
-                      value={tune.noise}
-                      range={BACKGROUND_RANGE.noise}
-                      onChange={(noise) => setTune({ noise })}
                     />
 
                     <div className="row row--wrap">

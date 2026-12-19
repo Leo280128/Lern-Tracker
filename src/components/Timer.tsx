@@ -4,17 +4,12 @@ import { Icon } from './Icon'
 import { Orb } from './Orb'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
+import { ORB_HUE } from '../lib/orbColors'
+import { flashScreen } from '../lib/screenFlash'
 import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
-
-/**
- * Farbdrehung für den wabernden Ring. Die Vorlage kommt in Violett und
- * Türkis; gedreht liegt sie auf dem Blau der App, damit der Timer nicht
- * aussieht wie aus einer anderen Anwendung.
- */
-const ORB_HUE = -42
 
 export function Timer() {
   const store = useStore()
@@ -125,7 +120,10 @@ export function Timer() {
             <button
               type="button"
               className="btn btn--primary"
-              onClick={() => timer.start(null, null)}
+              onClick={() => {
+                timer.start(null, null)
+                flashScreen()
+              }}
             >
               <Icon name="play" size={15} /> Start
             </button>

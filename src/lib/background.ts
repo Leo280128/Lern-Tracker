@@ -34,8 +34,6 @@ export interface BackgroundTuning {
    * kleinere. Bei den Wolken: wie groß sie sind.
    */
   scale: number
-  /** Filmkorn. */
-  noise: number
   /**
    * Wie stark der Grund hinter die Oberfläche tritt. 0 heißt: volle
    * Farbe. Darüber liegt ein Schleier in der Farbe des ruhenden
@@ -50,7 +48,7 @@ export interface BackgroundPrefs {
   kind: BackgroundKind
   /**
    * Jedes Bild hat seine eigenen Regler. Was die Scheiben ruhig macht —
-   * ein dichter Schleier, etwas Korn —, macht die Wolken milchig.
+   * ein dichter Schleier —, macht die Wolken milchig.
    */
   tuning: Record<BackgroundKind, BackgroundTuning>
   light: BackgroundColors
@@ -61,20 +59,20 @@ export const BACKGROUND_DEFAULTS: BackgroundPrefs = {
   on: true,
   kind: 'glass',
   tuning: {
-    glass: { speed: 0.5, scale: 1, noise: 0.12, veil: 0.55 },
-    // Wolken sollen klar stehen: kaum Schleier, kein Korn.
-    clouds: { speed: 0.5, scale: 1, noise: 0, veil: 0.1 },
+    glass: { speed: 0.5, scale: 1, veil: 0.55 },
+    // Wolken sollen klar stehen: kaum Schleier.
+    clouds: { speed: 0.5, scale: 1, veil: 0.1 },
   },
   // Hell: ein heller Grund, sonst stünde die dunkle Schrift auf Nacht.
   light: { color1: '#aeb8cc', color2: '#eef0f4', color3: '#ffffff' },
   dark: { color1: '#1e3cc8', color2: '#06081e', color3: '#96d7ff' },
 }
 
+/** Die Regler laufen stufenlos: `step` ist nur so fein, dass man keine Stufe spürt. */
 export const BACKGROUND_RANGE = {
-  speed: { min: 0, max: 1.5, step: 0.05 },
-  scale: { min: 0.4, max: 2.5, step: 0.05 },
-  noise: { min: 0, max: 0.5, step: 0.01 },
-  veil: { min: 0, max: 0.9, step: 0.05 },
+  speed: { min: 0, max: 1.5, step: 0.001 },
+  scale: { min: 0.4, max: 2.5, step: 0.001 },
+  veil: { min: 0, max: 0.9, step: 0.001 },
 } as const
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -112,7 +110,6 @@ function tuning(value: unknown, fallback: BackgroundTuning): BackgroundTuning {
   return {
     speed: clamp(source.speed, fallback.speed, R.speed.min, R.speed.max),
     scale: clamp(source.scale, fallback.scale, R.scale.min, R.scale.max),
-    noise: clamp(source.noise, fallback.noise, R.noise.min, R.noise.max),
     veil: clamp(source.veil, fallback.veil, R.veil.min, R.veil.max),
   }
 }

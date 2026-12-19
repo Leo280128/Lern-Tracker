@@ -15,10 +15,11 @@ import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
 import { Sheet } from './components/Sheet'
 import { GlassFold } from './components/GlassFold'
+import { StartFlash } from './components/StartFlash'
 import { CloudSky } from './components/CloudSky'
 import { activeTuning, colorsFor } from './lib/background'
 import { isDarkTheme, useSystemDark } from './lib/theme'
-import { skyMood } from './lib/weather'
+import { chosenMood } from './lib/weather'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
@@ -148,10 +149,12 @@ export function App() {
   const [pillMoves, setPillMoves] = useState(false)
   useTheme(store.settings.theme)
   const systemDark = useSystemDark()
-  // Das Wetter stellt den Wolkenhimmel ein. Aus Wahl oder ohne Ort bleibt
-  // er, wie er ohne Wetter aussieht.
+  // Das Wetter stellt den Wolkenhimmel ein: das echte am Ort oder eins,
+  // das man selbst wählt. Ohne Wetter oder ohne Ort bleibt er, wie er ohne
+  // Wetter aussieht.
   const wx = useWeather()
-  const weatherMood = useMemo(() => skyMood(wx.now), [wx.now])
+  const skyChoice = store.weather.sky
+  const weatherMood = useMemo(() => chosenMood(skyChoice, wx.now), [skyChoice, wx.now])
 
   useEffect(() => {
     if (!sidePill || pillMoves) return
@@ -210,6 +213,7 @@ export function App() {
       {/* Der bewegte Grund liegt hinter allem, auch hinter der Leiste.
           Dass er fest im Fenster steht statt mitzuscrollen, ist Absicht:
           die Scheiben sollen am Bild vorbeiziehen, nicht mit ihm. */}
+      <StartFlash />
       {bg.on ? (
         <div
           className={bg.kind === 'clouds' ? 'backdrop backdrop--clouds' : 'backdrop'}
@@ -221,8 +225,7 @@ export function App() {
               dark={isDark}
               speed={tune.speed}
               scale={tune.scale}
-              noise={tune.noise}
-              mood={store.weather.sky ? weatherMood : undefined}
+              mood={weatherMood}
             />
           ) : (
             <GlassFold
@@ -231,7 +234,6 @@ export function App() {
               color3={bgColors.color3}
               speed={tune.speed}
               scale={tune.scale}
-              noise={tune.noise}
             />
           )}
         </div>

@@ -6,16 +6,25 @@ import {
   formatTemperature,
   geocodeUrl,
   parseGeocoding,
+  SKY_KINDS,
   weatherLabel,
   type PlaceHit,
+  type SkyChoice,
 } from '../lib/weather'
+
+/** Die Wahl für den Himmel: das echte Wetter, keins, oder ein festes. */
+const SKY_OPTIONS: { value: SkyChoice; label: string }[] = [
+  { value: 'live', label: 'Echtes Wetter' },
+  { value: 'off', label: 'Ohne Wetter' },
+  ...SKY_KINDS.map((kind) => ({ value: kind, label: weatherLabel(kind, true) })),
+]
 
 /** Länger wartet niemand auf eine Ortssuche. */
 const SEARCH_TIMEOUT = 10_000
 
 /**
- * Die Karte „Wetter“ in den Einstellungen: für welchen Ort, und ob der
- * Himmel im Hintergrund dem Wetter folgt.
+ * Die Karte „Wetter“ in den Einstellungen: für welchen Ort, und welches
+ * Wetter der Himmel im Hintergrund zeigt — das echte oder ein gewähltes.
  *
  * Den Ort sagt man ihm auf zwei Wegen: Stadt suchen, oder das Gerät fragen,
  * wo es ist. Beides landet nur auf diesem Gerät, auf einen Kilometer
@@ -101,6 +110,12 @@ export function WeatherPanel() {
   const background = store.background
   const skyShown = background.on && background.kind === 'clouds'
 
+  // Wer ein Wetter wählt, will es auch sehen: Dann kommt der Wolkenhimmel.
+  const chooseSky = (sky: SkyChoice) => {
+    void store.setWeather({ sky })
+    if (!skyShown && sky !== 'off') void store.setBackground({ on: true, kind: 'clouds' })
+  }
+
   return (
     <div className="card">
       <div className="card__head">
@@ -170,36 +185,31 @@ export function WeatherPanel() {
         </button>
       </div>
 
-      {place ? (
-        <div className="field" style={{ marginTop: 16 }}>
-          <span className="field__label" id="wx-sky-label">
-            Himmel folgt dem Wetter
-          </span>
-          <div className="segmented" role="group" aria-labelledby="wx-sky-label">
+      <div className="field" style={{ marginTop: 16 }}>
+        <span className="field__label" id="wx-sky-label">
+          Wetter am Himmel
+        </span>
+        <div className="row row--wrap" role="group" aria-labelledby="wx-sky-label">
+          {SKY_OPTIONS.map((option) => (
             <button
+              key={option.value}
               type="button"
-              className="segmented__btn"
-              aria-pressed={store.weather.sky}
-              onClick={() => void store.setWeather({ sky: true })}
+              className="chip"
+              aria-pressed={store.weather.sky === option.value}
+              onClick={() => chooseSky(option.value)}
             >
-              An
+              {option.label}
             </button>
-            <button
-              type="button"
-              className="segmented__btn"
-              aria-pressed={!store.weather.sky}
-              onClick={() => void store.setWeather({ sky: false })}
-            >
-              Aus
-            </button>
-          </div>
-          <span className="stat__hint">
-            {skyShown
-              ? 'Bewölkung, Regen und Schnee im Wolkenhimmel.'
-              : 'Wirkt beim Hintergrund „Wolken“.'}
-          </span>
+          ))}
         </div>
-      ) : null}
+        <span className="stat__hint">
+          {store.weather.sky === 'live' && !place
+            ? 'Für das echte Wetter fehlt noch ein Ort.'
+            : skyShown
+              ? 'Der Himmel geht weich ins neue Wetter über.'
+              : 'Wirkt beim Hintergrund „Wolken“.'}
+        </span>
+      </div>
 
       {error ? (
         <p role="alert" style={{ marginTop: 10, color: 'var(--critical)', fontSize: '0.86rem' }}>

@@ -41,7 +41,8 @@ describe('normalizeBackground', () => {
     })
     expect(prefs.tuning.glass.speed).toBe(1.5)
     expect(prefs.tuning.glass.scale).toBe(0.4)
-    expect(prefs.tuning.glass.noise).toBe(0.5)
+    // Korn gibt es nicht mehr: ein alter Wert fällt still weg.
+    expect('noise' in prefs.tuning.glass).toBe(false)
     expect(prefs.tuning.clouds.veil).toBe(0.9)
   })
 
@@ -71,7 +72,7 @@ describe('normalizeBackground', () => {
 
   it('übernimmt die alten Regler ganz oben als die der Scheiben', () => {
     const prefs = normalizeBackground({ on: true, speed: 0.8, scale: 2, noise: 0.3, veil: 0.2 })
-    expect(prefs.tuning.glass).toEqual({ speed: 0.8, scale: 2, noise: 0.3, veil: 0.2 })
+    expect(prefs.tuning.glass).toEqual({ speed: 0.8, scale: 2, veil: 0.2 })
     expect(prefs.tuning.clouds).toEqual(BACKGROUND_DEFAULTS.tuning.clouds)
   })
 })

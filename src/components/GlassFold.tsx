@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
+import { approach, approachVec3, sameVec3 } from '../lib/ease'
 
 /*
  * Gefaltete Glasscheiben als bewegter Hintergrund.
@@ -21,8 +22,6 @@ export interface GlassFoldProps {
   speed: number
   /** Wie dicht die Falten liegen. */
   scale: number
-  /** Filmkorn. */
-  noise: number
   className?: string
 }
 
@@ -43,13 +42,8 @@ const FRAGMENT = `
   uniform vec3 u_color2;
   uniform vec3 u_color3;
   uniform float u_scale;
-  uniform float u_noise;
   uniform vec2 u_resolution;
   varying vec2 vUv;
-
-  float grain(vec2 st) {
-    return fract(sin(dot(st, vec2(12.9898, 78.233))) * 43758.5453);
-  }
 
   // Mittig gelegte Koordinaten, y in [-0.5, 0.5], x im Seitenverhältnis.
   vec2 centered(vec2 uv) {
@@ -106,10 +100,6 @@ const FRAGMENT = `
 
   void main() {
     vec3 color = shade(vUv, u_time);
-    if (u_noise > 0.001) {
-      float g = grain(vUv * 200.0 + u_time * 0.1);
-      color *= 1.0 - u_noise * 0.4 + u_noise * g * 0.4;
-    }
     gl_FragColor = vec4(color, 1.0);
   }
 `
@@ -120,14 +110,15 @@ export function GlassFold({
   color3,
   speed,
   scale,
-  noise,
   className,
 }: GlassFoldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Die Schleife liest die Werte von hier, damit eine Änderung nie das
   // WebGL-Programm neu baut.
-  const props = useRef({ color1, color2, color3, speed, scale, noise })
-  props.current = { color1, color2, color3, speed, scale, noise }
+  const props = useRef({ color1, color2, color3, speed, scale })
+  useEffect(() => {
+    props.current = { color1, color2, color3, speed, scale }
+  })
   /** Weckt die Schleife, wenn sie steht und sich etwas geändert hat. */
   const wake = useRef<(() => void) | null>(null)
 
@@ -165,7 +156,6 @@ export function GlassFold({
       color2: uniform('u_color2'),
       color3: uniform('u_color3'),
       scale: uniform('u_scale'),
-      noise: uniform('u_noise'),
       resolution: uniform('u_resolution'),
     }
 
@@ -182,32 +172,69 @@ export function GlassFold({
       gl.viewport(0, 0, width, height)
     }
 
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    /** Die Ziele, wie die Regler sie gerade setzen. */
+    const target = () => {
+      const p = props.current
+      return {
+        speed: p.speed,
+        scale: p.scale,
+        color1: hexToVec3(p.color1),
+        color2: hexToVec3(p.color2),
+        color3: hexToVec3(p.color3),
+      }
+    }
+    /** Was gerade zu sehen ist. Es läuft den Zielen weich nach. */
+    let shown = target()
+
+    const settled = () => {
+      const t = target()
+      return (
+        shown.speed === t.speed &&
+        shown.scale === t.scale &&
+        sameVec3(shown.color1, t.color1) &&
+        sameVec3(shown.color2, t.color2) &&
+        sameVec3(shown.color3, t.color3)
+      )
+    }
+
     let elapsed = 0
     let last: number | null = null
     let frame = 0
     let running = false
 
     const draw = (now: number) => {
-      const p = props.current
-      // Das Tempo wird aufaddiert, damit eine Änderung das Muster nicht springen lässt.
-      if (last !== null) elapsed += Math.min((now - last) / 1000, 0.1) * p.speed
+      const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.1)
       last = now
+      const t = target()
+      shown = still
+        ? t
+        : {
+            speed: approach(shown.speed, t.speed, dt),
+            scale: approach(shown.scale, t.scale, dt),
+            color1: approachVec3(shown.color1, t.color1, dt),
+            color2: approachVec3(shown.color2, t.color2, dt),
+            color3: approachVec3(shown.color3, t.color3, dt),
+          }
+      // Das Tempo wird aufaddiert, damit eine Änderung das Muster nicht springen lässt.
+      elapsed += dt * shown.speed
 
       resize()
       gl.uniform1f(u.time, elapsed)
-      gl.uniform3fv(u.color1, hexToVec3(p.color1))
-      gl.uniform3fv(u.color2, hexToVec3(p.color2))
-      gl.uniform3fv(u.color3, hexToVec3(p.color3))
-      gl.uniform1f(u.scale, p.scale)
-      gl.uniform1f(u.noise, p.noise)
+      gl.uniform3fv(u.color1, shown.color1)
+      gl.uniform3fv(u.color2, shown.color2)
+      gl.uniform3fv(u.color3, shown.color3)
+      gl.uniform1f(u.scale, shown.scale)
       gl.uniform2f(u.resolution, canvas.width, canvas.height)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    /** Steht das Bild, läuft keine Schleife — ein Standbild kostet nichts. */
-    const frozen = () => still || props.current.speed <= 0 || document.hidden
+    /**
+     * Steht das Bild, läuft keine Schleife — ein Standbild kostet nichts.
+     * Solange ein Übergang läuft, steht es noch nicht.
+     */
+    const frozen = () => still || document.hidden || (props.current.speed <= 0 && settled())
 
     const loop = (now: number) => {
       draw(now)
@@ -250,7 +277,7 @@ export function GlassFold({
   // Ein geänderter Regler muss das Standbild neu zeichnen lassen.
   useEffect(() => {
     wake.current?.()
-  }, [color1, color2, color3, speed, scale, noise])
+  }, [color1, color2, color3, speed, scale])
 
   return (
     <canvas

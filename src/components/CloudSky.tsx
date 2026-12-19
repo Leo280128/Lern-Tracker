@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
 import { NEUTRAL_MOOD, type SkyMood } from '../lib/weather'
+import { approach, mixVec3 } from '../lib/ease'
 import { DROP_K, DropCanvas } from '../lib/dropCanvas'
 import { RainSim } from '../lib/raindrops'
 
@@ -31,8 +32,6 @@ export interface CloudSkyProps {
   speed: number
   /** Wie groß die Wolken sind. Größer heißt größer. */
   scale: number
-  /** Filmkorn. */
-  noise: number
   /** Das Wetter. Ohne Angabe: der Himmel, wie er ohne Wetter aussieht. */
   mood?: SkyMood
   className?: string
@@ -93,7 +92,6 @@ const FRAGMENT = `
   uniform vec3 u_cloud;
   uniform vec3 u_shade;
   uniform float u_scale;
-  uniform float u_noise;
   // Das Wetter. Mit 0 überall ist es der Himmel von früher.
   uniform float u_shift;
   uniform float u_gloom;
@@ -138,10 +136,6 @@ const FRAGMENT = `
       amp *= 0.5;
     }
     return sum;
-  }
-
-  float grain(vec2 st) {
-    return fract(sin(dot(st, vec2(12.9898, 78.233))) * 43758.5453);
   }
 
   float aspectOf() {
@@ -327,11 +321,6 @@ const FRAGMENT = `
       vec3 snowC = mix(u_cloud, vec3(1.0), 0.7);
       color = mix(color, snowC, snowFall(vUv, aspect) * 0.9);
     }
-
-    if (u_noise > 0.001) {
-      float g = grain(vUv * 200.0 + u_time * 0.1);
-      color *= 1.0 - u_noise * 0.4 + u_noise * g * 0.4;
-    }
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
   }
 `
@@ -349,15 +338,16 @@ export function CloudSky({
   dark,
   speed,
   scale,
-  noise,
   mood = NEUTRAL_MOOD,
   className,
 }: CloudSkyProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Die Schleife liest die Werte von hier, damit eine Änderung nie das
   // WebGL-Programm neu baut.
-  const props = useRef({ dark, speed, scale, noise, mood })
-  props.current = { dark, speed, scale, noise, mood }
+  const props = useRef({ dark, speed, scale, mood })
+  useEffect(() => {
+    props.current = { dark, speed, scale, mood }
+  })
   /** Weckt die Schleife, wenn sie steht und sich etwas geändert hat. */
   const wake = useRef<(() => void) | null>(null)
 
@@ -399,7 +389,6 @@ export function CloudSky({
       cloud: uniform('u_cloud'),
       shade: uniform('u_shade'),
       scale: uniform('u_scale'),
-      noise: uniform('u_noise'),
       shift: uniform('u_shift'),
       gloom: uniform('u_gloom'),
       fog: uniform('u_fog'),
@@ -425,7 +414,7 @@ export function CloudSky({
     const resize = () => {
       const dpr =
         Math.min(window.devicePixelRatio || 1, 1) *
-        (props.current.mood.rain > 0.001 ? RAIN_DENSITY : DENSITY)
+        (shown.rain > 0.001 ? RAIN_DENSITY : DENSITY)
       const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
       const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
       if (canvas.width !== width || canvas.height !== height) {
@@ -433,6 +422,22 @@ export function CloudSky({
         canvas.height = height
       }
       gl.viewport(0, 0, width, height)
+    }
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    /** Die Ziele, wie Regler, Modus und Wetter sie gerade setzen. */
+    const target = () => {
+      const p = props.current
+      return { speed: p.speed, scale: p.scale, night: p.dark ? 1 : 0, ...p.mood }
+    }
+    type Shown = ReturnType<typeof target>
+    /** Was gerade zu sehen ist. Es läuft den Zielen weich nach. */
+    let shown: Shown = target()
+    const KEYS = Object.keys(shown) as (keyof Shown)[]
+    const settled = () => {
+      const t = target()
+      return KEYS.every((key) => shown[key] === t[key])
     }
 
     let elapsed = 0
@@ -443,36 +448,39 @@ export function CloudSky({
     let running = false
 
     const draw = (now: number) => {
-      const p = props.current
-      let frameDt = 0
-      // Das Tempo wird aufaddiert, damit eine Änderung die Wolken nicht springen lässt.
-      if (last !== null) {
-        const dt = Math.min((now - last) / 1000, 0.1)
-        frameDt = dt
-        elapsed += dt * p.speed
-        weatherTime += dt
-      }
+      const frameDt = last === null ? 0 : Math.min((now - last) / 1000, 0.1)
       last = now
+      const t = target()
+      if (still) shown = t
+      else {
+        const next = { ...shown }
+        for (const key of KEYS) next[key] = approach(shown[key], t[key], frameDt)
+        shown = next
+      }
+      // Das Tempo wird aufaddiert, damit eine Änderung die Wolken nicht springen lässt.
+      elapsed += frameDt * shown.speed
+      weatherTime += frameDt
 
-      const sky = p.dark ? SKY.dark : SKY.light
+      // Tag und Nacht gehen ineinander über, statt umzuschalten.
+      const tone = (key: keyof typeof SKY.light) =>
+        mixVec3(hexToVec3(SKY.light[key]), hexToVec3(SKY.dark[key]), shown.night)
       resize()
       gl.uniform1f(u.time, elapsed)
       gl.uniform1f(u.rtime, weatherTime)
       gl.uniform2f(u.resolution, canvas.width, canvas.height)
-      gl.uniform3fv(u.zenith, hexToVec3(sky.zenith))
-      gl.uniform3fv(u.horizon, hexToVec3(sky.horizon))
-      gl.uniform3fv(u.sun, hexToVec3(sky.sun))
-      gl.uniform3fv(u.cloud, hexToVec3(sky.cloud))
-      gl.uniform3fv(u.shade, hexToVec3(sky.shade))
-      gl.uniform1f(u.scale, p.scale)
-      gl.uniform1f(u.noise, p.noise)
-      gl.uniform1f(u.shift, shiftFor(p.mood.cover))
-      gl.uniform1f(u.gloom, p.mood.gloom)
-      gl.uniform1f(u.fog, p.mood.fog)
-      gl.uniform1f(u.rain, p.mood.rain)
-      gl.uniform1f(u.snow, p.mood.snow)
+      gl.uniform3fv(u.zenith, tone('zenith'))
+      gl.uniform3fv(u.horizon, tone('horizon'))
+      gl.uniform3fv(u.sun, tone('sun'))
+      gl.uniform3fv(u.cloud, tone('cloud'))
+      gl.uniform3fv(u.shade, tone('shade'))
+      gl.uniform1f(u.scale, shown.scale)
+      gl.uniform1f(u.shift, shiftFor(shown.cover))
+      gl.uniform1f(u.gloom, shown.gloom)
+      gl.uniform1f(u.fog, shown.fog)
+      gl.uniform1f(u.rain, shown.rain)
+      gl.uniform1f(u.snow, shown.snow)
 
-      if (p.mood.rain > 0.001) {
+      if (shown.rain > 0.001) {
         // Die Tropfenfläche ist halb so fein wie das Bild: Die Brechung ist
         // weich, und die Tropfen sind trotzdem scharf genug.
         const tw = Math.max(8, Math.round(canvas.width * DROP_SCALE))
@@ -480,10 +488,10 @@ export function CloudSky({
         if (!rainSim) {
           rainSim = new RainSim(tw, th, 1)
           // Die Scheibe ist schon eine Weile nass, wenn man hinsieht.
-          rainSim.warm(p.mood.rain, 45)
+          rainSim.warm(shown.rain, 45)
         }
         rainSim.resize(tw, th)
-        rainSim.step(frameDt, p.mood.rain)
+        rainSim.step(frameDt, shown.rain)
         dropCanvas.resize(tw, th)
         dropCanvas.render(rainSim.drops)
         gl.bindTexture(gl.TEXTURE_2D, dropTexture)
@@ -496,10 +504,11 @@ export function CloudSky({
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    /** Steht das Bild, läuft keine Schleife — ein Standbild kostet nichts. */
-    const frozen = () => still || props.current.speed <= 0 || document.hidden
+    /**
+     * Steht das Bild, läuft keine Schleife — ein Standbild kostet nichts.
+     * Solange ein Übergang läuft, steht es noch nicht.
+     */
+    const frozen = () => still || document.hidden || (props.current.speed <= 0 && settled())
 
     // Etwas Luft unter dem Abstand zweier Bilder, sonst fällt bei 60 Hz
     // jedes zweite Bild knapp durch und es werden 20 statt 30.
@@ -549,7 +558,7 @@ export function CloudSky({
   const { cover, gloom, fog, rain, snow } = mood
   useEffect(() => {
     wake.current?.()
-  }, [dark, speed, scale, noise, cover, gloom, fog, rain, snow])
+  }, [dark, speed, scale, cover, gloom, fog, rain, snow])
 
   return (
     <canvas

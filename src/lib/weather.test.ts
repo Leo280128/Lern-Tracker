@@ -107,10 +107,15 @@ describe('normalizeWeather', () => {
   it('behält Ort und Schalter', () => {
     const prefs = normalizeWeather({
       place: { name: 'Köln', latitude: 50.94, longitude: 6.96 },
-      sky: false,
+      sky: 'rain',
     })
     expect(prefs.place?.name).toBe('Köln')
-    expect(prefs.sky).toBe(false)
+    expect(prefs.sky).toBe('rain')
+  })
+
+  it('übernimmt den alten An/Aus-Schalter', () => {
+    expect(normalizeWeather({ sky: true }).sky).toBe('live')
+    expect(normalizeWeather({ sky: false }).sky).toBe('off')
   })
 })
 
@@ -118,10 +123,10 @@ describe('mergeWeather', () => {
   it('lässt den Rest stehen und kann den Ort entfernen', () => {
     const base = mergeWeather(WEATHER_DEFAULTS, {
       place: { name: 'Köln', latitude: 50.94, longitude: 6.96 },
-      sky: false,
+      sky: 'off',
     })
-    expect(mergeWeather(base, { place: null })).toEqual({ place: null, sky: false })
-    expect(mergeWeather(base, { sky: true }).place?.name).toBe('Köln')
+    expect(mergeWeather(base, { place: null })).toEqual({ place: null, sky: 'off' })
+    expect(mergeWeather(base, { sky: 'clear' }).place?.name).toBe('Köln')
   })
 })
 
