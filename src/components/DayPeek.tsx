@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '../data/store'
 import { StreakFlame } from '../charts/StreakFlame'
-import { WeatherBadge } from './WeatherBadge'
 import { eventsByDay, KIND_LABEL, timeLabel } from '../lib/agenda'
 import { addDays, parseKey, todayKey } from '../lib/date'
 import type { CalEvent } from '../data/types'
@@ -69,15 +68,9 @@ export function DayPeek({ now, streak }: Props) {
     <div className="card card--fill peek">
       <div className="peek__cols">
         <div className="peek__col">
-          {/* Das Wetter steht rechts neben dem Datum, wo die Spalte leer war. */}
-          <div className="peek__head">
-            <div className="peek__date">
-              <p className="peek__label peek__label--now">{WEEKDAYS[date.getDay()]}</p>
-              <p className="peek__day num">{date.getDate()}</p>
-              <p className="peek__month">{MONTHS[date.getMonth()]}</p>
-            </div>
-            <WeatherBadge />
-          </div>
+          <p className="peek__label peek__label--now">{WEEKDAYS[date.getDay()]}</p>
+          <p className="peek__day num">{date.getDate()}</p>
+          <p className="peek__month">{MONTHS[date.getMonth()]}</p>
           <EventList events={todayEvents} past={past} empty="Heute nichts im Kalender." />
         </div>
 

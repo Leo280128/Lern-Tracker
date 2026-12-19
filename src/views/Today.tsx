@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
+import { WeatherBadge } from '../components/WeatherBadge'
 import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import { seriesColor } from '../lib/palette'
@@ -178,6 +179,9 @@ export function Today() {
           <div className="card__head">
             <span className="card__title">Verlauf</span>
           </div>
+
+          {/* Das Wetter sitzt oben rechts, wo die Karte sonst leer bleibt. */}
+          <WeatherBadge />
 
           <div className="greet">
             <h1 className="greet__title">

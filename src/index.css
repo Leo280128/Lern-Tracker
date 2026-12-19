@@ -2548,43 +2548,36 @@ textarea {
   border-left: 1px solid var(--border);
 }
 
-/* Datum links, Wetter rechts. Die Zeilen des Datums halten ihren Abstand
-   wie zuvor als Kinder der Spalte. */
-.peek__head {
+/* Das Wetter oben rechts in der Begrüßungskarte: Symbol links, daneben
+   Grad und Wort. Die Karte lässt dort Platz, der Gruß steht links. */
+.wxbadge {
+  position: absolute;
+  top: 18px;
+  right: 22px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
 }
 
-.peek__date {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.wxbadge__text {
+  display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
-.wxbadge {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  flex: none;
-  margin-top: -2px;
-  color: var(--ink);
-  text-decoration: none;
-  text-align: center;
-}
-
 .wxbadge__temp {
-  font-size: 1.12rem;
+  font-size: 1.5rem;
   font-weight: 650;
-  line-height: 1.15;
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
 .wxbadge__label {
-  max-width: 78px;
-  font-size: 0.7rem;
+  max-width: 120px;
+  font-size: 0.8rem;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2598,6 +2591,14 @@ textarea {
 
 a.wxbadge--quiet:hover {
   opacity: 1;
+}
+
+/* Auf dem Handy reicht das Symbol bis in die Zeile des Grußes; der Gruß
+   rückt darunter, statt sich mit ihm zu überlappen. */
+@media (max-width: 520px) {
+  .wxbadge ~ .greet {
+    margin-top: 22px;
+  }
 }
 
 .peek__label {

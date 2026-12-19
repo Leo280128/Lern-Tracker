@@ -276,6 +276,62 @@ const FRAGMENT = `
     shade = spec * 0.5 - smoothstep(0.55, 1.0, len) * 0.3;
   }
 
+  // Läufer: ein Tropfen pro Spalte, der in Absätzen die Scheibe hinunterrollt
+  // und eine feuchte Spur hinter sich lässt. Der Weg pendelt leicht, die
+  // Spur reicht nur ein Stück zurück und trocknet dann ab.
+  void runLayer(vec2 s, float cols, float seed,
+                out vec2 lens, out float mask, out float shade) {
+    lens = vec2(0.0);
+    mask = 0.0;
+    shade = 0.0;
+    float id = floor(s.x * cols);
+    if (hash(vec2(id, seed)) > u_rain * 0.5) return;
+
+    float period = 9.0 + 8.0 * hash(vec2(id, seed + 5.0));
+    float ph = u_rtime / period + hash(vec2(id, seed + 9.0));
+    float cyc = floor(ph);
+    float t = fract(ph);
+    float h2 = hash(vec2(id + cyc * 7.31, seed + 13.0));
+    float h3 = hash(vec2(id - cyc * 3.17, seed + 29.0));
+
+    // Von einer zufälligen Höhe bis unten, mit Halt und Ruck unterwegs.
+    float y0 = 0.3 + 0.7 * h2;
+    float tt = t + 0.02 * sin(t * 36.0 + h3 * 6.28);
+    float headY = y0 - (y0 + 0.08) * tt;
+    float cell = 1.0 / cols;
+    float phase = h3 * 6.28;
+    float xc = (id + 0.5 + 0.16 * sin(s.y * 11.0 + phase)) * cell;
+    float xh = (id + 0.5 + 0.16 * sin(headY * 11.0 + phase)) * cell;
+
+    float alive = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.88, 1.0, t));
+    float R = (0.011 + 0.007 * h2) * smoothstep(0.0, 0.08, t);
+
+    // Kopf: oval, wie ein Tropfen, der am Glas hängt.
+    vec2 d = vec2(s.x - xh, (s.y - headY) * 0.78) / max(R, 0.0001);
+    float len = length(d);
+    if (len < 1.0 && R > 0.002) {
+      mask = smoothstep(1.0, 0.85, len) * alive;
+      lens = -d * R * 3.0;
+      float spec = smoothstep(0.45, 0.0, length(d - vec2(-0.4, 0.45)));
+      shade = spec * 0.5 - smoothstep(0.55, 1.0, len) * 0.3;
+      return;
+    }
+
+    // Spur: schmal, oben ausgetrocknet, direkt hinter dem Kopf am deutlichsten.
+    float above = s.y - headY;
+    float trailLen = min(0.32 + 0.25 * h3, y0 - headY);
+    if (above > 0.0 && above < trailLen) {
+      float along = above / trailLen;
+      float w = R * (0.55 - 0.3 * along);
+      float across = abs(s.x - xc) / max(w, 0.0001);
+      if (across < 1.0) {
+        mask = smoothstep(1.0, 0.0, along * 0.85) * smoothstep(1.0, 0.7, across) * alive;
+        lens = vec2((s.x - xc) * 0.9, 0.0);
+        shade = 0.22 - across * across * 0.5;
+      }
+    }
+  }
+
   vec3 glassDrops(vec3 color, vec2 uv, float aspect) {
     vec2 s = vec2(uv.x * aspect, uv.y);
     for (int i = 0; i < 3; i++) {
@@ -284,11 +340,24 @@ const FRAGMENT = `
       float slide = 0.0;
       float size = 0.2;
       if (i == 1) { cells = 12.0; seed = 71.0; size = 0.22; }
-      if (i == 2) { cells = 7.0; seed = 149.0; slide = 1.0; size = 0.17; }
+      if (i == 2) { cells = 7.0; seed = 149.0; size = 0.17; }
       vec2 lens;
       float mask;
       float shade;
       dropLayer(s, cells, seed, slide, size, lens, mask, shade);
+      if (mask > 0.0) {
+        vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
+        seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
+        color = mix(color, seen, mask);
+      }
+    }
+    for (int j = 0; j < 2; j++) {
+      float cols = j == 0 ? 7.0 : 12.0;
+      float seed = j == 0 ? 211.0 : 307.0;
+      vec2 lens;
+      float mask;
+      float shade;
+      runLayer(s, cols, seed, lens, mask, shade);
       if (mask > 0.0) {
         vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
         seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);

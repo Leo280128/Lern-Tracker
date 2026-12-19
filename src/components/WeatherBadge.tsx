@@ -12,7 +12,7 @@ function clock(ms: number): string {
 }
 
 /**
- * Das Wetter in der Karte „Heute und morgen“: Symbol, Grad und ein Wort.
+ * Das Wetter oben rechts in der Begrüßungskarte: Symbol, Grad und ein Wort.
  *
  * Ohne Ort führt es in die Einstellungen, statt leer zu bleiben — sonst
  * fände niemand, wo man ihn einträgt.
@@ -25,8 +25,10 @@ export function WeatherBadge() {
   if (!place) {
     return (
       <a className="wxbadge wxbadge--quiet" href="#/einstellungen" title="Ort für das Wetter wählen">
-        <WeatherIcon kind="partly" size={54} />
-        <span className="wxbadge__label">Ort wählen</span>
+        <WeatherIcon kind="partly" size={72} />
+        <span className="wxbadge__text">
+          <span className="wxbadge__label">Ort wählen</span>
+        </span>
       </a>
     )
   }
@@ -35,8 +37,10 @@ export function WeatherBadge() {
     const failed = wx.status === 'error'
     return (
       <div className="wxbadge wxbadge--quiet" title={place.name}>
-        <WeatherIcon kind="cloudy" size={54} />
-        <span className="wxbadge__label">{failed ? 'Kein Wetter' : '…'}</span>
+        <WeatherIcon kind="cloudy" size={72} />
+        <span className="wxbadge__text">
+          <span className="wxbadge__label">{failed ? 'Kein Wetter' : '…'}</span>
+        </span>
       </div>
     )
   }
@@ -47,9 +51,11 @@ export function WeatherBadge() {
 
   return (
     <div className="wxbadge" title={title}>
-      <WeatherIcon kind={wx.now.kind} isDay={wx.now.isDay} size={54} />
-      <span className="wxbadge__temp num">{formatTemperature(wx.now.temperature)}</span>
-      <span className="wxbadge__label">{label}</span>
+      <WeatherIcon kind={wx.now.kind} isDay={wx.now.isDay} size={72} />
+      <span className="wxbadge__text">
+        <span className="wxbadge__temp num">{formatTemperature(wx.now.temperature)}</span>
+        <span className="wxbadge__label">{label}</span>
+      </span>
     </div>
   )
 }
