@@ -1,5 +1,5 @@
 import { formatMinutes, formatPercent } from '../lib/format'
-import { seriesColor } from '../lib/palette'
+import { SUBJECT_COLOR } from '../lib/palette'
 import type { SubjectStat } from '../lib/stats'
 
 interface Props {
@@ -33,12 +33,11 @@ export function SubjectRanking({ stats, onSelect }: Props) {
       </thead>
       <tbody>
         {stats.map((stat) => {
-          const color = seriesColor(stat.subject.color_slot)
+          const color = SUBJECT_COLOR
           return (
             <tr key={stat.subject.id}>
               <th scope="row" style={{ fontWeight: 600, textTransform: 'none', letterSpacing: 0, fontSize: '0.88rem', color: 'var(--ink)', borderBottom: 0, padding: '9px 8px 9px 0' }}>
                 <span className="row" style={{ gap: 7 }}>
-                  <span className="swatch" aria-hidden="true" style={{ background: color }} />
                   {onSelect ? (
                     <button
                       type="button"

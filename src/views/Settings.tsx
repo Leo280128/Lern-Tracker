@@ -148,6 +148,7 @@ export function Settings() {
   // Die Regler (Tempo, Falten, Schleier) sind eingeklappt, bis man das
   // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
   const [fine, setFine] = useState(false)
+  const [lineFine, setLineFine] = useState(false)
   const dark = isDarkTheme(store.settings.theme)
   const mode = dark ? 'dark' : 'light'
   const bgColors = colorsFor(bg, dark)
@@ -362,13 +363,35 @@ export function Settings() {
           <div className="card">
             <div className="card__head">
               <span className="card__title">Verlauf</span>
+              <span className="spacer" />
+              <button
+                type="button"
+                className={lineFine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
+                aria-label="Farbe einstellen"
+                aria-expanded={lineFine}
+                onClick={() => setLineFine((on) => !on)}
+              >
+                <Icon name="gear" size={17} />
+              </button>
             </div>
-            <ColorPicker
-              label="Farbe der Linie"
-              value={store.graphColor}
-              onChange={(hex) => void store.setGraphColor(hex)}
-              swatches={[{ hex: GRAPH_DEFAULT, label: 'Farbe ab Werk' }]}
+            <div
+              aria-hidden="true"
+              style={{
+                height: 4,
+                borderRadius: 2,
+                background: `linear-gradient(90deg, transparent, ${store.graphColor})`,
+              }}
             />
+            {lineFine ? (
+              <div className="bgpanel">
+                <ColorPicker
+                  label="Farbe der Linie"
+                  value={store.graphColor}
+                  onChange={(hex) => void store.setGraphColor(hex)}
+                  swatches={[{ hex: GRAPH_DEFAULT, label: 'Farbe ab Werk' }]}
+                />
+              </div>
+            ) : null}
           </div>
 
           {/* Der bewegte Grund. Die Werte gehören dem Gerät: auf dem iPad

@@ -22,7 +22,7 @@ import {
   weekdayShort,
 } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
-import { arrangeSlots, inkOnFill, MAX_SERIES, OTHER_COLOR, seriesColor } from '../lib/palette'
+import { MAX_SEGMENTS, OTHER_COLOR, SUBJECT_COLOR, SUBJECT_INK } from '../lib/palette'
 import {
   activeDays,
   bucketSeries,
@@ -188,17 +188,16 @@ export function Stats() {
 
   const segments = useMemo(() => {
     const withTime = data.subjects.filter((s) => s.minutes > 0)
-    const head = withTime.slice(0, MAX_SERIES)
-    const tail = withTime.slice(MAX_SERIES)
-    // Nach Palettenreihenfolge anordnen: nebeneinanderliegende Flächen müssen
-    // unterscheidbar bleiben, und die Größensortierung übernimmt die Rangliste
-    // direkt darunter.
-    const list = arrangeSlots(head, (stat) => stat.subject.color_slot).map((stat) => ({
+    const head = withTime.slice(0, MAX_SEGMENTS)
+    const tail = withTime.slice(MAX_SEGMENTS)
+    // Alle Fächer in einer Farbe: unterschieden werden die Flächen durch
+    // den Zwischenraum, die Beschriftung und die Reihenfolge nach Größe.
+    const list = head.map((stat) => ({
       id: stat.subject.id,
       name: stat.subject.name,
       minutes: stat.minutes,
-      color: seriesColor(stat.subject.color_slot),
-      inkOnFill: inkOnFill(stat.subject.color_slot),
+      color: SUBJECT_COLOR,
+      inkOnFill: SUBJECT_INK,
     }))
     if (tail.length > 0) {
       list.push({
@@ -301,11 +300,6 @@ export function Stats() {
                   background: subjectFilter === subject.id ? 'var(--accent-wash)' : undefined,
                 }}
               >
-                <span
-                  className="swatch"
-                  aria-hidden="true"
-                  style={{ background: seriesColor(subject.color_slot) }}
-                />
                 {subject.name}
               </button>
             ))}

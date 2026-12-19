@@ -3,7 +3,6 @@ import { useStore } from '../data/store'
 import { Icon } from './Icon'
 import { dateHaystack, formatDateLong } from '../lib/date'
 import { formatMinutes } from '../lib/format'
-import { seriesColor } from '../lib/palette'
 import type { Session } from '../data/types'
 
 interface Props {
@@ -86,11 +85,6 @@ export function SearchBar({ onPick }: Props) {
                     onPick(session)
                   }}
                 >
-                  <span
-                    className="swatch"
-                    aria-hidden="true"
-                    style={{ background: seriesColor(subject?.color_slot ?? 0) }}
-                  />
                   <span className="search__hit-text">
                     <span className="search__hit-title">
                       {session.topic.trim() || subject?.name || 'Eintrag'}

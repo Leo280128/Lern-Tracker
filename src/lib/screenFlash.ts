@@ -6,13 +6,13 @@
  * zeitliche Kurve und der Draht zwischen Auslöser und Anzeige; gezeichnet
  * wird in `StartFlash`.
  *
- * Absichtlich nur ein einziger, weicher Anstieg und Abfall über knapp zwei
- * Sekunden, kein Flackern: Das ist angenehmer und für lichtempfindliche
+ * Absichtlich nur ein einziger, weicher Anstieg und Abfall über gut eine
+ * Sekunde, kein Flackern: Das ist angenehmer und für lichtempfindliche
  * Menschen unbedenklich.
  */
 
 /** Wie lange der Blitz insgesamt dauert, in Sekunden. */
-export const FLASH_SECONDS = 2
+export const FLASH_SECONDS = 1.4
 
 export interface FlashLevels {
   /** Wie weit der Schein gelaufen ist: 0 in der Ecke, über 1 ist alles erreicht. */
@@ -33,12 +33,12 @@ function smoothstep(from: number, to: number, value: number): number {
 /** Der Zustand des Blitzes `seconds` Sekunden nach dem Start. */
 export function flashLevels(seconds: number): FlashLevels {
   const t = Math.max(0, seconds)
-  const run = clamp01(t / 0.9)
+  const run = clamp01(t / 0.5)
   return {
     // Schnell los, am Ende langsam: der Schein läuft aus.
     front: (1 - Math.pow(1 - run, 2)) * 1.3,
-    fill: smoothstep(0, 0.3, t) * (1 - smoothstep(0.55, 1.3, t)),
-    edge: smoothstep(0.1, 0.6, t) * (1 - smoothstep(1.0, FLASH_SECONDS, t)),
+    fill: smoothstep(0, 0.18, t) * (1 - smoothstep(0.3, 0.8, t)),
+    edge: smoothstep(0.05, 0.3, t) * (1 - smoothstep(0.6, FLASH_SECONDS, t)),
   }
 }
 

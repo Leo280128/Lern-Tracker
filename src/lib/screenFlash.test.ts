@@ -30,8 +30,8 @@ describe('flashLevels', () => {
   })
 
   it('füllt zuerst die Fläche und lässt dann nur den Rand leuchten', () => {
-    const early = flashLevels(0.35)
-    const late = flashLevels(1.3)
+    const early = flashLevels(0.28)
+    const late = flashLevels(0.9)
     expect(early.fill).toBeGreaterThan(0.5)
     expect(late.fill).toBe(0)
     expect(late.edge).toBeGreaterThan(0.1)

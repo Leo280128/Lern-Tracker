@@ -27,7 +27,6 @@ import {
   todayKey,
 } from '../lib/date'
 import { formatMinutes } from '../lib/format'
-import { seriesColor } from '../lib/palette'
 import { sumMinutes } from '../lib/stats'
 import type { ISODate } from '../data/types'
 
@@ -407,11 +406,6 @@ export function Calendar() {
                             {subject ? (
                               <>
                                 {' · '}
-                                <span
-                                  className="swatch"
-                                  aria-hidden="true"
-                                  style={{ background: seriesColor(subject.color_slot) }}
-                                />
                                 {subject.name}
                               </>
                             ) : null}

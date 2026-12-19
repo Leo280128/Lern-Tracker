@@ -1,39 +1,13 @@
 import { useState } from 'react'
 import { useStore } from '../data/store'
 import { formatMinutes, parseDuration } from '../lib/format'
-import { SERIES_SLOTS, seriesColor } from '../lib/palette'
 import type { Subject } from '../data/types'
-
-function SlotPicker({ value, onChange }: { value: number; onChange: (slot: number) => void }) {
-  return (
-    <div className="row row--wrap" role="group" aria-label="Farbe">
-      {SERIES_SLOTS.map((slot) => (
-        <button
-          key={slot.slot}
-          type="button"
-          aria-label={slot.label}
-          aria-pressed={value === slot.slot}
-          onClick={() => onChange(slot.slot)}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            border: value === slot.slot ? '2px solid var(--ink)' : '1px solid var(--border)',
-            background: seriesColor(slot.slot),
-            cursor: 'pointer',
-          }}
-        />
-      ))}
-    </div>
-  )
-}
 
 function SubjectRow({ subject }: { subject: Subject }) {
   const store = useStore()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(subject.name)
   const [goal, setGoal] = useState(String(subject.weekly_goal_minutes))
-  const [slot, setSlot] = useState(subject.color_slot)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const parsedGoal = parseDuration(goal)
@@ -42,7 +16,6 @@ function SubjectRow({ subject }: { subject: Subject }) {
     await store.updateSubject(subject.id, {
       name: name.trim() || subject.name,
       weekly_goal_minutes: parsedGoal ?? subject.weekly_goal_minutes,
-      color_slot: slot,
     })
     setOpen(false)
   }
@@ -50,11 +23,6 @@ function SubjectRow({ subject }: { subject: Subject }) {
   return (
     <li style={{ borderBottom: '1px solid var(--grid)', padding: '10px 0' }}>
       <div className="row row--wrap">
-        <span
-          className="swatch"
-          aria-hidden="true"
-          style={{ background: seriesColor(subject.color_slot), height: 20, width: 4, borderRadius: 2 }}
-        />
         <span style={{ fontWeight: 650 }}>{subject.name}</span>
         {subject.archived ? <span className="badge">archiviert</span> : null}
         <span className="spacer" />
@@ -97,11 +65,6 @@ function SubjectRow({ subject }: { subject: Subject }) {
             <span className="stat__hint">
               {parsedGoal != null ? `${formatMinutes(parsedGoal)} pro Woche` : 'Minuten oder z. B. 3,5h'}
             </span>
-          </div>
-
-          <div className="field">
-            <span className="field__label">Farbe</span>
-            <SlotPicker value={slot} onChange={setSlot} />
           </div>
 
           <div className="row row--wrap">

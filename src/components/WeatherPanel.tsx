@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useStore } from '../data/store'
 import { useWeather } from '../data/weather'
+import { Icon } from './Icon'
 import {
   formatTemperature,
   geocodeUrl,
@@ -35,6 +36,7 @@ export function WeatherPanel() {
   const wx = useWeather()
   const place = store.weather.place
 
+  const [fine, setFine] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<PlaceHit[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -125,67 +127,19 @@ export function WeatherPanel() {
             {formatTemperature(wx.now.temperature)} · {weatherLabel(wx.now.kind, wx.now.isDay)}
           </span>
         ) : null}
-      </div>
-
-      {place ? (
-        <div className="row" style={{ marginBottom: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <p className="field__label">Ort</p>
-            <p style={{ margin: 0, fontWeight: 600 }}>{place.name}</p>
-          </div>
-          <span className="spacer" />
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => void store.setWeather({ place: null })}
-          >
-            Entfernen
-          </button>
-        </div>
-      ) : (
-        <p className="stat__hint" style={{ marginBottom: 12 }}>
-          Mit einem Ort zeigt die Heute-Seite das Wetter, und der Wolkenhimmel zieht mit.
-        </p>
-      )}
-
-      <form className="row" onSubmit={find} role="search">
-        <input
-          className="input"
-          style={{ flex: 1, minWidth: 0 }}
-          placeholder={place ? 'Anderen Ort suchen' : 'Stadt suchen'}
-          aria-label="Stadt suchen"
-          autoComplete="off"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button type="submit" className="btn btn--primary" disabled={busy || query.trim().length < 2}>
-          Suchen
-        </button>
-      </form>
-
-      {hits && hits.length > 0 ? (
-        <div className="wxhits">
-          {hits.map((hit) => (
-            <button
-              key={`${hit.latitude},${hit.longitude},${hit.name}`}
-              type="button"
-              className="btn wxhit"
-              onClick={() => choose(hit)}
-            >
-              <span className="wxhit__name">{hit.name}</span>
-              {hit.detail ? <span className="wxhit__detail">{hit.detail}</span> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="row row--wrap" style={{ marginTop: 10 }}>
-        <button type="button" className="btn btn--sm" onClick={locate} disabled={busy}>
-          Standort verwenden
+        <span className="spacer" />
+        <button
+          type="button"
+          className={fine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
+          aria-label="Ort wählen und Hinweise"
+          aria-expanded={fine}
+          onClick={() => setFine((on) => !on)}
+        >
+          <Icon name="gear" size={17} />
         </button>
       </div>
 
-      <div className="field" style={{ marginTop: 16 }}>
+      <div className="field">
         <span className="field__label" id="wx-sky-label">
           Wetter am Himmel
         </span>
@@ -204,27 +158,90 @@ export function WeatherPanel() {
         </div>
         <span className="stat__hint">
           {store.weather.sky === 'live' && !place
-            ? 'Für das echte Wetter fehlt noch ein Ort.'
+            ? 'Für das echte Wetter fehlt noch ein Ort. Über das Zahnrad wählst du einen.'
             : skyShown
               ? 'Der Himmel geht weich ins neue Wetter über.'
               : 'Wirkt beim Hintergrund „Wolken“.'}
         </span>
       </div>
 
-      {error ? (
-        <p role="alert" style={{ marginTop: 10, color: 'var(--critical)', fontSize: '0.86rem' }}>
-          {error}
-        </p>
-      ) : null}
 
-      <p className="stat__hint" style={{ marginTop: 14 }}>
-        Der Ort bleibt auf diesem Gerät und fährt nicht mit dem Sync. Für das Wetter geht er auf
-        etwa einen Kilometer gerundet an Open-Meteo. Wetterdaten von{' '}
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Open-Meteo.com
-        </a>{' '}
-        (CC BY 4.0).
-      </p>
+      {fine ? (
+        <div className="bgpanel">
+        {place ? (
+          <div className="row" style={{ marginBottom: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <p className="field__label">Ort</p>
+              <p style={{ margin: 0, fontWeight: 600 }}>{place.name}</p>
+            </div>
+            <span className="spacer" />
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => void store.setWeather({ place: null })}
+            >
+              Entfernen
+            </button>
+          </div>
+        ) : (
+          <p className="stat__hint" style={{ marginBottom: 12 }}>
+            Mit einem Ort zeigt die Heute-Seite das Wetter, und der Wolkenhimmel zieht mit.
+          </p>
+        )}
+
+        <form className="row" onSubmit={find} role="search">
+          <input
+            className="input"
+            style={{ flex: 1, minWidth: 0 }}
+            placeholder={place ? 'Anderen Ort suchen' : 'Stadt suchen'}
+            aria-label="Stadt suchen"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button type="submit" className="btn btn--primary" disabled={busy || query.trim().length < 2}>
+            Suchen
+          </button>
+        </form>
+
+        {hits && hits.length > 0 ? (
+          <div className="wxhits">
+            {hits.map((hit) => (
+              <button
+                key={`${hit.latitude},${hit.longitude},${hit.name}`}
+                type="button"
+                className="btn wxhit"
+                onClick={() => choose(hit)}
+              >
+                <span className="wxhit__name">{hit.name}</span>
+                {hit.detail ? <span className="wxhit__detail">{hit.detail}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="row row--wrap" style={{ marginTop: 10 }}>
+          <button type="button" className="btn btn--sm" onClick={locate} disabled={busy}>
+            Standort verwenden
+          </button>
+        </div>
+
+        {error ? (
+          <p role="alert" style={{ marginTop: 10, color: 'var(--critical)', fontSize: '0.86rem' }}>
+            {error}
+          </p>
+        ) : null}
+
+        <p className="stat__hint" style={{ marginTop: 14 }}>
+          Der Ort bleibt auf diesem Gerät und fährt nicht mit dem Sync. Für das Wetter geht er auf
+          etwa einen Kilometer gerundet an Open-Meteo. Wetterdaten von{' '}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo.com
+          </a>{' '}
+          (CC BY 4.0).
+        </p>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -14,7 +14,6 @@ import { Timer } from '../components/Timer'
 import { WeatherBadge } from '../components/WeatherBadge'
 import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
-import { seriesColor } from '../lib/palette'
 import {
   dailySeries,
   filterRange,
@@ -139,7 +138,6 @@ export function Today() {
         id: subject.id,
         name: subject.name,
         minutes: byId.get(subject.id) ?? 0,
-        color: seriesColor(subject.color_slot),
       }))
       .filter((item) => item.minutes > 0)
       .sort((a, b) => b.minutes - a.minutes)
@@ -291,11 +289,6 @@ export function Today() {
               {weekSubjects.map((item) => (
                 <div key={item.id} className="metrics__item">
                   <p className="metrics__label">
-                    <span
-                      className="swatch"
-                      aria-hidden="true"
-                      style={{ background: item.color }}
-                    />
                     {item.name}
                   </p>
                   <p className="metrics__value num">{formatMinutes(item.minutes)}</p>

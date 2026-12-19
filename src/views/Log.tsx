@@ -16,7 +16,6 @@ import {
   todayKey,
 } from '../lib/date'
 import { formatMinutes } from '../lib/format'
-import { seriesColor } from '../lib/palette'
 import { goalForDate, sumMinutes } from '../lib/stats'
 import type { ISODate, Session } from '../data/types'
 
@@ -204,11 +203,6 @@ export function Log() {
                   className="chip"
                   onClick={() => setSheet({ initial: { subject_id: subject.id, date: selected } })}
                 >
-                  <span
-                    className="swatch"
-                    aria-hidden="true"
-                    style={{ background: seriesColor(subject.color_slot) }}
-                  />
                   {subject.name}
                   <Icon name="plus" size={14} />
                 </button>

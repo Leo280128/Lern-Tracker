@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
 import { stagger } from '../lib/motion'
 import { clockSpan, formatRelativeDay } from '../lib/date'
-import { seriesColor } from '../lib/palette'
 import type { Session, Subject } from '../data/types'
 
 interface Props {
@@ -44,16 +43,6 @@ export function SessionList({
               className="btn btn--ghost srow"
               onClick={() => onEdit(session)}
             >
-              <span
-                className="swatch"
-                aria-hidden="true"
-                style={{
-                  background: subject ? seriesColor(subject.color_slot) : 'var(--ink-muted)',
-                  height: 26,
-                  width: 4,
-                  borderRadius: 2,
-                }}
-              />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontWeight: 650 }}>{subject?.name ?? 'Gelöschtes Fach'}</span>
                 {session.topic ? (

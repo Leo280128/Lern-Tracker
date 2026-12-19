@@ -123,7 +123,6 @@ export function SegmentedBar({ segments, total }: Props) {
       <div className="legend">
         {blocks.map(({ segment }) => (
           <span className="legend__item" key={segment.id}>
-            <span className="swatch" aria-hidden="true" style={{ background: segment.color }} />
             {segment.name}
           </span>
         ))}

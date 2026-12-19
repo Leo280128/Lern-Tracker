@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { formatMinutes } from '../lib/format'
 import { clockSpan, clockValue, formatDateLong, stampFrom, stampPlus, todayKey } from '../lib/date'
-import { seriesColor } from '../lib/palette'
 import type { Session } from '../data/types'
 import { DurationWheel } from './DurationWheel'
 import { FocusPicker } from './FocusPicker'
@@ -82,11 +81,6 @@ export function SessionSheet({ session, initial, onClose }: Props) {
                   background: subject.id === subjectId ? 'var(--accent-wash)' : undefined,
                 }}
               >
-                <span
-                  className="swatch"
-                  aria-hidden="true"
-                  style={{ background: seriesColor(subject.color_slot) }}
-                />
                 {subject.name}
               </button>
             ))}

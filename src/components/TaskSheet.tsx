@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useStore, type TaskInput } from '../data/store'
 import { formatDateLong } from '../lib/date'
-import { seriesColor } from '../lib/palette'
 import { PRIORITY_LABEL, TASK_COLUMNS } from '../lib/tasks'
 import type { Task, TaskPriority, TaskStatus } from '../data/types'
 import { Sheet } from './Sheet'
@@ -94,11 +93,6 @@ export function TaskSheet({ task, initialStatus, onClose }: Props) {
                   background: subject.id === subjectId ? 'var(--accent-wash)' : undefined,
                 }}
               >
-                <span
-                  className="swatch"
-                  aria-hidden="true"
-                  style={{ background: seriesColor(subject.color_slot) }}
-                />
                 {subject.name}
               </button>
             ))}

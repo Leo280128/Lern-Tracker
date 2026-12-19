@@ -2168,11 +2168,15 @@ textarea {
   display: grid;
   place-items: center;
   width: 100%;
-  transition: min-height var(--t-move, 0.42s) var(--ease-out, ease);
+  /* Gleich hoch, ob die Zeit läuft oder nicht: Die Karte soll beim Start
+     nicht springen. */
+  min-height: 232px;
 }
 
-.timerstage--on {
-  min-height: 232px;
+.timerrow {
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
 }
 
 .orb {
@@ -2183,8 +2187,33 @@ textarea {
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  opacity: 0;
+  opacity: 0.34;
   transition: opacity 0.8s var(--ease-out, ease);
+}
+
+/* Bereit: Der Ring ruht blass im Hintergrund und atmet langsam, damit die
+   Fläche nicht leer wirkt. Das Atmen ist reine CSS-Deckkraft, der Shader
+   steht dabei. */
+.orb--idle {
+  animation: orb-rest 5.2s ease-in-out infinite;
+}
+
+@keyframes orb-rest {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  50% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb--idle {
+    animation: none;
+  }
 }
 
 .orb--on {

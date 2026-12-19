@@ -5,7 +5,6 @@ import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { TaskSheet } from '../components/TaskSheet'
 import { addDays, todayKey } from '../lib/date'
-import { seriesColor } from '../lib/palette'
 import { BOARD_COLUMNS, columnTasks, dueLabel, PRIORITY_LABEL } from '../lib/tasks'
 import type { Task, TaskStatus } from '../data/types'
 
@@ -387,11 +386,6 @@ function TaskFace({ task, today, subject }: FaceProps) {
       <div className="taskcard__top">
         {subject ? (
           <span className="taskcard__subject">
-            <span
-              className="swatch"
-              aria-hidden="true"
-              style={{ background: seriesColor(subject.color_slot) }}
-            />
             {subject.name}
           </span>
         ) : (

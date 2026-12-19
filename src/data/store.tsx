@@ -18,7 +18,6 @@ import {
   STANDARD_TASKS_VERSION,
 } from './seed'
 import { emitLocalChange, onRemoteChange } from './bus'
-import { nextFreeSlot } from '../lib/palette'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
 import { planMove, topOf } from '../lib/tasks'
@@ -491,11 +490,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       async addSubject(input) {
         const now = nowStamp()
-        const used = state.subjects.filter((s) => !s.deleted_at).map((s) => s.color_slot)
         const row: LocalSubject = {
           id: newId(),
           name: input.name.trim(),
-          color_slot: input.color_slot ?? nextFreeSlot(used),
+          // Fächer haben keine eigene Farbe mehr; das Feld bleibt für ältere Stände.
+          color_slot: input.color_slot ?? 1,
           weekly_goal_minutes: Math.max(0, Math.round(input.weekly_goal_minutes ?? 180)),
           sort_order: visibleSubjects.length,
           archived: false,

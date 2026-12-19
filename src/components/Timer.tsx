@@ -39,7 +39,7 @@ export function Timer() {
   // Sichtbar, sobald etwas läuft; in der Pause steht er still und tritt
   // zurück, statt ganz zu verschwinden.
   const orbClass = !snapshot
-    ? 'orb'
+    ? 'orb orb--idle'
     : snapshot.running
       ? 'orb orb--on'
       : 'orb orb--on orb--dim'
@@ -68,7 +68,7 @@ export function Timer() {
             gezeichnete Fortschrittsring davor ist weg: zwei Ringe um
             dieselbe Zahl waren einer zu viel. Die verbleibende Zeit
             steht ohnehin in der Mitte. */}
-        <div className={snapshot ? 'timerstage timerstage--on' : 'timerstage'}>
+        <div className="timerstage">
           <span className={orbClass} aria-hidden="true">
             <Orb active={snapshot != null} running={snapshot?.running ?? false} hue={ORB_HUE} />
           </span>
@@ -92,7 +92,7 @@ export function Timer() {
               {formatMinutes(minutes)} gezählt
             </p>
 
-            <div className="row row--wrap" style={{ justifyContent: 'center' }}>
+            <div className="row row--wrap timerrow">
               {snapshot.running ? (
                 <button type="button" className="btn btn--sm" onClick={timer.pause}>
                   <Icon name="pause" size={16} /> Pause
@@ -116,25 +116,27 @@ export function Timer() {
             </div>
           </>
         ) : (
-          <div className="row row--wrap" style={{ justifyContent: 'center' }}>
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={(event) => {
-                timer.start(null, null)
-                // Der Schein geht vom Knopf aus, auf den man gerade getippt hat.
-                flashScreen(
-                  flashOriginOf(
-                    event.currentTarget.getBoundingClientRect(),
-                    window.innerWidth,
-                    window.innerHeight,
-                  ),
-                )
-              }}
-            >
-              <Icon name="play" size={15} /> Start
-            </button>
-          </div>
+          <>
+            <div className="row row--wrap timerrow">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={(event) => {
+                  timer.start(null, null)
+                  // Der Schein geht vom Knopf aus, auf den man gerade getippt hat.
+                  flashScreen(
+                    flashOriginOf(
+                      event.currentTarget.getBoundingClientRect(),
+                      window.innerWidth,
+                      window.innerHeight,
+                    ),
+                  )
+                }}
+              >
+                <Icon name="play" size={15} /> Start
+              </button>
+            </div>
+          </>
         )}
       </div>
 
