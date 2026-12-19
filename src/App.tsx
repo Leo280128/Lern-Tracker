@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useStore } from './data/store'
+import { useWeather } from './data/weather'
 import { useGoogleAutoSync } from './data/google/auto'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
@@ -17,6 +18,7 @@ import { GlassFold } from './components/GlassFold'
 import { CloudSky } from './components/CloudSky'
 import { activeTuning, colorsFor } from './lib/background'
 import { isDarkTheme, useSystemDark } from './lib/theme'
+import { skyMood } from './lib/weather'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
@@ -146,6 +148,10 @@ export function App() {
   const [pillMoves, setPillMoves] = useState(false)
   useTheme(store.settings.theme)
   const systemDark = useSystemDark()
+  // Das Wetter stellt den Wolkenhimmel ein. Aus Wahl oder ohne Ort bleibt
+  // er, wie er ohne Wetter aussieht.
+  const wx = useWeather()
+  const weatherMood = useMemo(() => skyMood(wx.now), [wx.now])
 
   useEffect(() => {
     if (!sidePill || pillMoves) return
@@ -211,7 +217,13 @@ export function App() {
           style={{ '--veil': tune.veil } as CSSProperties}
         >
           {bg.kind === 'clouds' ? (
-            <CloudSky dark={isDark} speed={tune.speed} scale={tune.scale} noise={tune.noise} />
+            <CloudSky
+              dark={isDark}
+              speed={tune.speed}
+              scale={tune.scale}
+              noise={tune.noise}
+              mood={store.weather.sky ? weatherMood : undefined}
+            />
           ) : (
             <GlassFold
               color1={bgColors.color1}

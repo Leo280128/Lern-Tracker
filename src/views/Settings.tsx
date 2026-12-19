@@ -4,6 +4,7 @@ import { GRAPH_DEFAULT, useStore } from '../data/store'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
 import { GooglePanel } from '../components/GooglePanel'
+import { WeatherPanel } from '../components/WeatherPanel'
 import { CountUp } from '../components/CountUp'
 import { DurationWheel } from '../components/DurationWheel'
 import { formatMinutes, formatClock } from '../lib/format'
@@ -547,6 +548,10 @@ export function Settings() {
               </div>
             ) : null}
           </div>
+
+          {/* Das Wetter am Ort dieses Geräts: für die Karte auf der Heute-Seite
+              und für den Wolkenhimmel. */}
+          <WeatherPanel />
 
           <div className="card">
             <div className="card__head">

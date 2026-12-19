@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
+import { NEUTRAL_MOOD, type SkyMood } from '../lib/weather'
 
 /*
  * Wolken, die über einen blauen Himmel ziehen — der zweite bewegte
@@ -9,6 +10,11 @@ import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
  * große, die schneller ziehen und von oben rechts Licht bekommen. Die
  * feineren Lagen des Rauschens treiben ein wenig anders als die groben,
  * darum ändern die Wolken beim Ziehen langsam ihre Form.
+ *
+ * Das Wetter greift in dasselbe Bild: mehr oder weniger Wolken, graue
+ * statt weißer, Nebel, dazu Streifen von Regen, Flocken von Schnee und bei
+ * Regen Tropfen auf einer Scheibe, durch die man den Himmel verkleinert und
+ * auf dem Kopf sieht. Ohne `mood` ist es der Himmel ohne Wetter.
  *
  * Die Schleife ist dieselbe wie bei den Scheiben: Sie steht, wenn das Bild
  * steht oder das Fenster im Hintergrund liegt. Weil Wolken weich sind und
@@ -25,6 +31,8 @@ export interface CloudSkyProps {
   scale: number
   /** Filmkorn. */
   noise: number
+  /** Das Wetter. Ohne Angabe: der Himmel, wie er ohne Wetter aussieht. */
+  mood?: SkyMood
   className?: string
 }
 
@@ -68,6 +76,10 @@ const FRAGMENT = `
   precision highp float;
 
   uniform float u_time;
+  // Die Uhr für Regen und Schnee. Sie läuft im Takt der Zeit, nicht des
+  // Windes: Wer die Wolken langsam ziehen lässt, will deshalb keinen
+  // Regen in Zeitlupe.
+  uniform float u_rtime;
   uniform vec2 u_resolution;
   uniform vec3 u_zenith;
   uniform vec3 u_horizon;
@@ -76,6 +88,12 @@ const FRAGMENT = `
   uniform vec3 u_shade;
   uniform float u_scale;
   uniform float u_noise;
+  // Das Wetter. Mit 0 überall ist es der Himmel von früher.
+  uniform float u_shift;
+  uniform float u_gloom;
+  uniform float u_fog;
+  uniform float u_rain;
+  uniform float u_snow;
   varying vec2 vUv;
 
   // Zufall ohne Sinus — der läuft auf manchen Grafikchips bei großen
@@ -115,53 +133,215 @@ const FRAGMENT = `
     return fract(sin(dot(st, vec2(12.9898, 78.233))) * 43758.5453);
   }
 
-  void main() {
-    float aspect = u_resolution.x / max(u_resolution.y, 1.0);
-    vec2 p = vUv - 0.5;
+  float aspectOf() {
+    return u_resolution.x / max(u_resolution.y, 1.0);
+  }
+
+  // Der Himmel mit seinen Wolken, ohne Niederschlag und Korn. Als Funktion,
+  // weil die Tropfen auf der Scheibe ihn an einer anderen Stelle noch
+  // einmal ansehen.
+  vec3 sky(vec2 uv) {
+    float aspect = aspectOf();
+    vec2 p = uv - 0.5;
     p.x *= aspect;
     float t = u_time;
 
     // Der Himmel: oben tief, zum Horizont heller, oben rechts ein Hauch Sonne.
-    vec3 color = mix(u_horizon, u_zenith, smoothstep(0.0, 1.0, vUv.y));
+    vec3 color = mix(u_horizon, u_zenith, smoothstep(0.0, 1.0, uv.y));
+    // Bei Grau verliert er Blau und Licht.
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    color = mix(color, vec3(luma) * vec3(0.94, 0.97, 1.0), u_gloom * 0.7);
     vec2 sunAt = vec2(aspect * 0.38, 0.46);
-    color += u_sun * exp(-length(p - sunAt) * 2.4) * 0.32;
+    color += u_sun * exp(-length(p - sunAt) * 2.4) * 0.32 * (1.0 - u_gloom);
+
+    // Graue Wolken sind dunkler und haben weniger Blau.
+    vec3 cloudC = u_cloud * (1.0 - 0.4 * u_gloom);
+    vec3 shadeC = mix(u_shade, vec3(dot(u_shade, vec3(0.299, 0.587, 0.114))), u_gloom * 0.6)
+      * (1.0 - 0.45 * u_gloom);
 
     float size = 2.4 / u_scale;
 
     // Hinten: klein, blass, langsam.
     vec2 far = p * size * 1.8 + vec2(17.3 - t * 0.05, 5.9);
-    float back = smoothstep(0.54, 0.7, fbm(far, t));
-    color = mix(color, mix(color, u_cloud, 0.7), back * 0.6);
+    float back = smoothstep(0.54 - u_shift, 0.7 - u_shift, fbm(far, t));
+    color = mix(color, mix(color, cloudC, 0.7), back * 0.6);
 
     // Vorn: groß und schneller.
     vec2 near = p * size + vec2(-t * 0.085, 0.0);
     float body = fbm(near, t);
-    float mask = smoothstep(0.5, 0.64, body);
+    float mask = smoothstep(0.5 - u_shift, 0.64 - u_shift, body);
 
     if (mask > 0.001) {
       // Licht von oben rechts: Nimmt die Wolke zur Sonne hin ab, liegt
       // hier ihre beleuchtete Seite; nimmt sie zu, ist es die Unterseite.
       float toward = fbm(near + vec2(0.07, 0.1), t);
       float lit = clamp(0.55 + (body - toward) * 6.0, 0.0, 1.0);
-      float thick = smoothstep(0.56, 0.8, body);
-      vec3 cloud = mix(u_shade, u_cloud, clamp(lit * 0.75 + (1.0 - thick) * 0.45, 0.0, 1.0));
+      float thick = smoothstep(0.56 - u_shift * 0.7, 0.8 - u_shift * 0.7, body);
+      vec3 cloud = mix(shadeC, cloudC, clamp(lit * 0.75 + (1.0 - thick) * 0.45, 0.0, 1.0));
       color = mix(color, cloud, mask);
     }
 
+    // Nebel hüllt alles in dasselbe milchige Grau.
+    vec3 fogC = mix(u_horizon, u_cloud, 0.6) * (1.0 - 0.3 * u_gloom);
+    color = mix(color, fogC, u_fog * 0.75);
+    return color;
+  }
+
+  // Regenstreifen: drei Lagen, die schräg und verschieden schnell fallen.
+  float rainStreaks(vec2 uv, float aspect) {
+    vec2 s = vec2(uv.x * aspect, uv.y);
+    float sum = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float cols = 38.0 + fi * 32.0;
+      float speed = 1.5 + fi * 0.8;
+      vec2 q = s;
+      q.x += q.y * 0.2;
+      float c = q.x * cols;
+      float id = floor(c);
+      float fx = fract(c) - 0.5;
+      float h = hash(vec2(id, 3.7 + fi * 19.0));
+      float h2 = hash(vec2(id + 0.5, 11.0 + fi * 7.0));
+
+      // Jede Spalte fällt für sich, in Stücken, von denen nicht jedes da ist.
+      float v = q.y * (2.0 + fi * 0.7) + u_rtime * speed * (0.75 + 0.5 * h) + h2 * 20.0;
+      float seg = floor(v);
+      float f = fract(v);
+      float present = step(hash(vec2(id * 1.7, seg + fi * 31.0)), u_rain * 0.5);
+
+      // Vorn hell, hinten verlaufend; so breit wie ein Bildpunkt.
+      float length_ = 0.22 + 0.2 * h2;
+      float a = smoothstep(0.0, 0.015, f) * (1.0 - smoothstep(0.0, length_, f));
+      float thin = 1.3 * cols / u_resolution.y;
+      float w = smoothstep(thin, 0.0, abs(fx - (h - 0.5) * 0.5));
+      sum += a * w * present * (0.62 - fi * 0.14);
+    }
+    return clamp(sum, 0.0, 1.0);
+  }
+
+  // Schnee: runde Flocken, die schaukelnd sinken.
+  float snowFall(vec2 uv, float aspect) {
+    vec2 s = vec2(uv.x * aspect, uv.y);
+    float sum = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float cells = 9.0 + fi * 7.0;
+      vec2 q = s * cells;
+      q.y += u_rtime * (0.6 + fi * 0.3);
+      q.x += sin(q.y * 0.6 + fi * 2.0 + u_rtime * 0.4) * 0.4;
+      vec2 id = floor(q);
+      vec2 f = fract(q);
+      if (hash(id + fi * 17.0) < u_snow * 0.5) {
+        vec2 c = vec2(0.2 + 0.6 * hash(id + 3.1 + fi), 0.2 + 0.6 * hash(id + 7.7 + fi));
+        float r = 0.1 + 0.08 * hash(id + 9.3);
+        sum += smoothstep(r, r * 0.3, length(f - c)) * (0.95 - fi * 0.18);
+      }
+    }
+    return clamp(sum, 0.0, 1.0);
+  }
+
+  // Ein Tropfen auf der Scheibe je Zelle. Er wächst, steht und verdunstet;
+  // die großen gleiten dabei ein Stück nach unten. Zurück kommen: wohin der
+  // Blick durch ihn fällt (kopfstehend und zusammengedrängt wie bei jeder
+  // Wasserlinse), wie viel von ihm da ist und Glanz oder Schatten.
+  void dropLayer(vec2 s, float cells, float seed, float slide, float size,
+                 out vec2 lens, out float mask, out float shade) {
+    lens = vec2(0.0);
+    mask = 0.0;
+    shade = 0.0;
+    vec2 q = s * cells;
+    vec2 id = floor(q);
+    vec2 f = fract(q);
+    float h1 = hash(id + seed);
+    float h2 = hash(id + seed + 11.7);
+    float h3 = hash(id + seed + 23.1);
+    float h4 = hash(id + seed + 41.3);
+    if (h1 > u_rain * 0.12) return;
+
+    float life = fract(u_rtime * 0.03 * (0.6 + h4) + h4 * 5.0);
+    float grow = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.72, 1.0, life));
+    vec2 c = vec2(0.28 + 0.44 * h2, 0.3 + 0.4 * h3);
+    c.y = mix(c.y + 0.2 * slide, c.y - 0.2 * slide, life);
+    c.x += 0.03 * slide * sin(life * 24.0 + h2 * 6.0);
+
+    float r = size * (0.55 + 0.45 * fract(h1 * 37.0)) * grow;
+    if (r < 0.01) return;
+    vec2 d = (f - c) / r;
+    float len = length(d);
+    if (len >= 1.0) return;
+
+    mask = smoothstep(1.0, 0.88, len);
+    lens = -d * r / cells * 3.2;
+    float spec = smoothstep(0.45, 0.0, length(d - vec2(-0.4, 0.45)));
+    shade = spec * 0.5 - smoothstep(0.55, 1.0, len) * 0.3;
+  }
+
+  vec3 glassDrops(vec3 color, vec2 uv, float aspect) {
+    vec2 s = vec2(uv.x * aspect, uv.y);
+    for (int i = 0; i < 3; i++) {
+      float cells = 24.0;
+      float seed = 3.0;
+      float slide = 0.0;
+      float size = 0.2;
+      if (i == 1) { cells = 12.0; seed = 71.0; size = 0.22; }
+      if (i == 2) { cells = 7.0; seed = 149.0; slide = 1.0; size = 0.17; }
+      vec2 lens;
+      float mask;
+      float shade;
+      dropLayer(s, cells, seed, slide, size, lens, mask, shade);
+      if (mask > 0.0) {
+        vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
+        seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
+        color = mix(color, seen, mask);
+      }
+    }
+    return color;
+  }
+
+  void main() {
+    float aspect = aspectOf();
+    vec3 color = sky(vUv);
+
+    if (u_rain > 0.001) {
+      vec3 rainC = mix(u_cloud, vec3(0.88, 0.94, 1.0), 0.6);
+      color = mix(color, rainC, rainStreaks(vUv, aspect) * 0.5);
+      color = glassDrops(color, vUv, aspect);
+    }
+    if (u_snow > 0.001) {
+      vec3 snowC = mix(u_cloud, vec3(1.0), 0.7);
+      color = mix(color, snowC, snowFall(vUv, aspect) * 0.9);
+    }
+
     if (u_noise > 0.001) {
-      float g = grain(vUv * 200.0 + t * 0.1);
+      float g = grain(vUv * 200.0 + u_time * 0.1);
       color *= 1.0 - u_noise * 0.4 + u_noise * g * 0.4;
     }
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
   }
 `
 
-export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps) {
+/**
+ * Wie weit die Wolken ihre Schwelle verschieben: bei der neutralen
+ * Bedeckung gar nicht, darüber werden es mehr, darunter weniger. Ab neun
+ * Zehnteln schiebt es stärker, damit eine geschlossene Decke auch die
+ * letzte dünne Stelle schließt.
+ */
+const shiftFor = (cover: number) =>
+  (cover - NEUTRAL_MOOD.cover) * 0.75 + Math.max(0, cover - 0.9) * 2
+
+export function CloudSky({
+  dark,
+  speed,
+  scale,
+  noise,
+  mood = NEUTRAL_MOOD,
+  className,
+}: CloudSkyProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Die Schleife liest die Werte von hier, damit eine Änderung nie das
   // WebGL-Programm neu baut.
-  const props = useRef({ dark, speed, scale, noise })
-  props.current = { dark, speed, scale, noise }
+  const props = useRef({ dark, speed, scale, noise, mood })
+  props.current = { dark, speed, scale, noise, mood }
   /** Weckt die Schleife, wenn sie steht und sich etwas geändert hat. */
   const wake = useRef<(() => void) | null>(null)
 
@@ -195,6 +375,7 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
     const uniform = (name: string) => gl.getUniformLocation(program, name)
     const u = {
       time: uniform('u_time'),
+      rtime: uniform('u_rtime'),
       resolution: uniform('u_resolution'),
       zenith: uniform('u_zenith'),
       horizon: uniform('u_horizon'),
@@ -203,6 +384,11 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
       shade: uniform('u_shade'),
       scale: uniform('u_scale'),
       noise: uniform('u_noise'),
+      shift: uniform('u_shift'),
+      gloom: uniform('u_gloom'),
+      fog: uniform('u_fog'),
+      rain: uniform('u_rain'),
+      snow: uniform('u_snow'),
     }
 
     const resize = () => {
@@ -217,6 +403,8 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
     }
 
     let elapsed = 0
+    /** Läuft im Takt der Zeit, nicht des Windes — für Regen und Schnee. */
+    let weatherTime = 0
     let last: number | null = null
     let frame = 0
     let running = false
@@ -224,12 +412,17 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
     const draw = (now: number) => {
       const p = props.current
       // Das Tempo wird aufaddiert, damit eine Änderung die Wolken nicht springen lässt.
-      if (last !== null) elapsed += Math.min((now - last) / 1000, 0.1) * p.speed
+      if (last !== null) {
+        const dt = Math.min((now - last) / 1000, 0.1)
+        elapsed += dt * p.speed
+        weatherTime += dt
+      }
       last = now
 
       const sky = p.dark ? SKY.dark : SKY.light
       resize()
       gl.uniform1f(u.time, elapsed)
+      gl.uniform1f(u.rtime, weatherTime)
       gl.uniform2f(u.resolution, canvas.width, canvas.height)
       gl.uniform3fv(u.zenith, hexToVec3(sky.zenith))
       gl.uniform3fv(u.horizon, hexToVec3(sky.horizon))
@@ -238,6 +431,11 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
       gl.uniform3fv(u.shade, hexToVec3(sky.shade))
       gl.uniform1f(u.scale, p.scale)
       gl.uniform1f(u.noise, p.noise)
+      gl.uniform1f(u.shift, shiftFor(p.mood.cover))
+      gl.uniform1f(u.gloom, p.mood.gloom)
+      gl.uniform1f(u.fog, p.mood.fog)
+      gl.uniform1f(u.rain, p.mood.rain)
+      gl.uniform1f(u.snow, p.mood.snow)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
@@ -289,10 +487,12 @@ export function CloudSky({ dark, speed, scale, noise, className }: CloudSkyProps
     }
   }, [])
 
-  // Ein geänderter Regler oder Moduswechsel muss das Standbild neu zeichnen lassen.
+  // Ein geänderter Regler, ein Moduswechsel oder anderes Wetter muss das
+  // Standbild neu zeichnen lassen.
+  const { cover, gloom, fog, rain, snow } = mood
   useEffect(() => {
     wake.current?.()
-  }, [dark, speed, scale, noise])
+  }, [dark, speed, scale, noise, cover, gloom, fog, rain, snow])
 
   return (
     <canvas

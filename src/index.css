@@ -15,6 +15,14 @@
   /* Der Schleier über dem Wolkenhimmel. Grau wie --plane würde den
      Himmel stumpf machen; ein heller Himmelston lässt ihn blau. */
   --sky-veil: #eef5fd;
+  /* Die grauen Wolken des Wetter-Symbols: auf hellem Glas dunkler, auf
+     dunklem heller, sonst verschwinden sie im Grund. */
+  --wx-cloudy: #7f93ad;
+  --wx-fog: #8d9db2;
+  --wx-drizzle: #7389a4;
+  --wx-rain: #5f7690;
+  --wx-snow: #8ea3bd;
+  --wx-storm: #4b5870;
   --glow-a: rgba(118, 128, 148, 0.22);
   --glow-b: rgba(138, 132, 148, 0.18);
 
@@ -127,6 +135,12 @@
     --plane: #08090b;
     --plane-2: #1d1e23;
     --sky-veil: #050b19;
+    --wx-cloudy: #9fb2cc;
+    --wx-fog: #aebdd1;
+    --wx-drizzle: #94a9c4;
+    --wx-rain: #8097b6;
+    --wx-snow: #b4c4da;
+    --wx-storm: #7a89a6;
     --glow-a: rgba(132, 140, 158, 0.26);
     --glow-b: rgba(124, 120, 134, 0.22);
 
@@ -204,6 +218,12 @@
   --plane: #08090b;
   --plane-2: #1d1e23;
   --sky-veil: #050b19;
+  --wx-cloudy: #9fb2cc;
+  --wx-fog: #aebdd1;
+  --wx-drizzle: #94a9c4;
+  --wx-rain: #8097b6;
+  --wx-snow: #b4c4da;
+  --wx-storm: #7a89a6;
   --glow-a: rgba(132, 140, 158, 0.26);
   --glow-b: rgba(124, 120, 134, 0.22);
 
@@ -2528,6 +2548,58 @@ textarea {
   border-left: 1px solid var(--border);
 }
 
+/* Datum links, Wetter rechts. Die Zeilen des Datums halten ihren Abstand
+   wie zuvor als Kinder der Spalte. */
+.peek__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.peek__date {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.wxbadge {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  flex: none;
+  margin-top: -2px;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+}
+
+.wxbadge__temp {
+  font-size: 1.12rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.wxbadge__label {
+  max-width: 78px;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Noch ohne Stand oder ohne Ort: leiser, damit es nicht um Aufmerksamkeit bettelt. */
+.wxbadge--quiet {
+  opacity: 0.7;
+}
+
+a.wxbadge--quiet:hover {
+  opacity: 1;
+}
+
 .peek__label {
   margin: 0;
   font-size: 0.68rem;
@@ -4577,4 +4649,384 @@ textarea {
 
 .preset__clear:hover {
   color: var(--ink);
+}
+
+/* =====================================================================
+   Wetter-Symbol
+   Sonne und zwei Wolken nach dem Lader von Uiverse; die Regeln der
+   Vorlage stehen unverändert da, nur die Klassen tragen den Präfix
+   `wx-`, und die Keyframes heißen anders, weil sie global sind.
+   Darunter, was das Wetter dazu braucht: Mond, Tropfen, Flocken,
+   Schleier und Blitz.
+
+   From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/weak-bobcat-68
+   MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
+   ===================================================================== */
+
+/* Der Rahmen hat die Größe des fertigen Bildes. Die 250 Pixel der Vorlage
+   liegen darin, verkleinert und so verschoben, dass ihr leerer Rand
+   draußen bleibt. */
+.wx-frame {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  /* Grau am Himmel, graue Wolken. Ohne Wetter bleibt es das Blau der Vorlage. */
+  --wx-cloud: #4c9beb;
+}
+
+.wx-frame > .wx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--wx-s)) translate(var(--wx-x), var(--wx-y));
+}
+
+.wx-frame--cloudy {
+  --wx-cloud: var(--wx-cloudy);
+}
+.wx-frame--fog {
+  --wx-cloud: var(--wx-fog);
+}
+.wx-frame--drizzle {
+  --wx-cloud: var(--wx-drizzle);
+}
+.wx-frame--rain {
+  --wx-cloud: var(--wx-rain);
+}
+.wx-frame--snow {
+  --wx-cloud: var(--wx-snow);
+}
+.wx-frame--storm {
+  --wx-cloud: var(--wx-storm);
+}
+
+.wx {
+  width: 250px;
+  height: 250px;
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Die Vorlage wurde ohne die Grundregeln der App gebaut: Maße ohne Rand,
+   Text links, 16 Pixel. Die Wolken sitzen in Zeilen, und die Zeile
+   hängt an der Schrift — ohne das rutschen sie. */
+.wx,
+.wx * {
+  box-sizing: content-box;
+}
+
+.wx {
+  text-align: left;
+  font: 16px / normal sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  color: initial;
+}
+
+.wx-cloud {
+  width: 250px;
+}
+
+.wx-front {
+  padding-top: 45px;
+  margin-left: 25px;
+  display: inline;
+  position: absolute;
+  z-index: 11;
+  animation: wx-clouds 8s infinite;
+  animation-timing-function: ease-in-out;
+}
+
+.wx-back {
+  margin-top: -30px;
+  margin-left: 150px;
+  z-index: 12;
+  animation: wx-clouds 12s infinite;
+  animation-timing-function: ease-in-out;
+}
+
+.wx-right-front {
+  width: 45px;
+  height: 45px;
+  border-radius: 50% 50% 50% 0%;
+  background-color: var(--wx-cloud);
+  display: inline-block;
+  margin-left: -25px;
+  z-index: 5;
+}
+
+.wx-left-front {
+  width: 65px;
+  height: 65px;
+  border-radius: 50% 50% 0% 50%;
+  background-color: var(--wx-cloud);
+  display: inline-block;
+  z-index: 5;
+}
+
+.wx-right-back {
+  width: 50px;
+  height: 50px;
+  border-radius: 50% 50% 50% 0%;
+  background-color: var(--wx-cloud);
+  display: inline-block;
+  margin-left: -20px;
+  z-index: 5;
+}
+
+.wx-left-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 0% 50%;
+  background-color: var(--wx-cloud);
+  display: inline-block;
+  z-index: 5;
+}
+
+.wx-sun {
+  width: 120px;
+  height: 120px;
+  background: linear-gradient(to right, #fcbb04, #fffc00);
+  border-radius: 60px;
+  display: inline;
+  position: absolute;
+}
+
+.wx-sunshine {
+  animation: wx-sunshines 2s infinite;
+}
+
+@keyframes wx-sunshines {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@keyframes wx-clouds {
+  0% {
+    transform: translateX(15px);
+  }
+
+  50% {
+    transform: translateX(0px);
+  }
+
+  100% {
+    transform: translateX(15px);
+  }
+}
+
+/* ----- Was die Vorlage nicht hat ------------------------------------- */
+
+/* Nachts: derselbe Platz, dieselbe Größe, ein Mond statt der Sonne. Die
+   Sichel entsteht aus einem Innenschatten, damit hinter ihr kein
+   Hintergrund erraten werden muss. */
+.wx-moon {
+  width: 120px;
+  height: 120px;
+  border-radius: 60px;
+  display: inline;
+  position: absolute;
+  box-shadow: inset 34px 14px 0 0 #f1d67c;
+}
+
+.wx-moon.wx-sunshine {
+  background: #f1d67c;
+  box-shadow: none;
+}
+
+.wx-drop,
+.wx-flake,
+.wx-bolt,
+.wx-mist {
+  position: absolute;
+  z-index: 13;
+}
+
+/* Tropfen und Flocken fallen unter der vorderen Wolke durch. */
+.wx-drop {
+  width: 9px;
+  height: 20px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: #5aaaf5;
+  opacity: 0;
+  animation: wx-fall 1.1s linear infinite;
+}
+
+.wx-drop--0 {
+  left: 52px;
+  top: 190px;
+  animation-delay: 0s;
+}
+.wx-drop--1 {
+  left: 66px;
+  top: 190px;
+  animation-delay: 0.45s;
+}
+.wx-drop--2 {
+  left: 80px;
+  top: 190px;
+  animation-delay: 0.2s;
+}
+.wx-drop--3 {
+  left: 94px;
+  top: 190px;
+  animation-delay: 0.7s;
+}
+.wx-drop--4 {
+  left: 108px;
+  top: 190px;
+  animation-delay: 0.05s;
+}
+
+@keyframes wx-fall {
+  0% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(46px);
+    opacity: 0;
+  }
+}
+
+.wx-flake {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(76, 155, 235, 0.5);
+  opacity: 0;
+  animation: wx-drift 3.2s linear infinite;
+}
+
+.wx-flake--0 {
+  left: 52px;
+  top: 190px;
+  animation-delay: 0s;
+}
+.wx-flake--1 {
+  left: 66px;
+  top: 190px;
+  animation-delay: 1.3s;
+}
+.wx-flake--2 {
+  left: 80px;
+  top: 190px;
+  animation-delay: 0.6s;
+}
+.wx-flake--3 {
+  left: 94px;
+  top: 190px;
+  animation-delay: 2.1s;
+}
+.wx-flake--4 {
+  left: 108px;
+  top: 190px;
+  animation-delay: 1.8s;
+}
+
+@keyframes wx-drift {
+  0% {
+    transform: translate(0, -6px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(8px, 22px);
+  }
+  100% {
+    transform: translate(-4px, 50px);
+    opacity: 0;
+  }
+}
+
+/* Der Blitz leuchtet, blitzt aber nicht: Er atmet langsam. Ein hartes
+   Flackern wäre für manche Augen mehr als unangenehm. */
+.wx-bolt {
+  left: 62px;
+  top: 176px;
+  width: 34px;
+  height: 58px;
+  background: #ffd23d;
+  clip-path: polygon(58% 0, 12% 56%, 44% 56%, 28% 100%, 88% 38%, 54% 38%);
+  animation: wx-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes wx-glow {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Nebel: drei Schleier, die gegeneinander treiben. */
+.wx-mist {
+  height: 13px;
+  border-radius: 7px;
+  background: #aebccd;
+  opacity: 0.85;
+  animation: wx-clouds 7s infinite ease-in-out;
+}
+
+.wx-mist--0 {
+  left: 34px;
+  top: 200px;
+  width: 150px;
+}
+.wx-mist--1 {
+  left: 62px;
+  top: 218px;
+  width: 140px;
+  animation-delay: -2s;
+}
+.wx-mist--2 {
+  left: 46px;
+  top: 236px;
+  width: 110px;
+  animation-delay: -4s;
+}
+
+/* ----- Treffer der Ortssuche (Einstellungen) ------------------------- */
+.wxhits {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.wxhit {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.wxhit__name {
+  font-weight: 600;
+}
+
+.wxhit__detail {
+  font-size: 0.78rem;
+  font-weight: 450;
+  color: var(--ink-muted);
 }

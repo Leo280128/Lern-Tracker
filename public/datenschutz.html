@@ -50,6 +50,21 @@
       einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
     </p>
 
+    <h2>Wetter</h2>
+    <p>
+      Wer in den Einstellungen einen Ort einträgt, sieht auf der Startseite das aktuelle Wetter, und der Wolkenhimmel im
+      Hintergrund richtet sich danach. Dafür fragt die App den Wetterdienst
+      <a href="https://open-meteo.com/en/terms">Open-Meteo</a> nach den Werten für diesen Ort. Open-Meteo erhält dabei
+      die Koordinaten des Ortes, auf etwa einen Kilometer gerundet, und wie bei jeder Anfrage im Netz die Adresse des
+      Geräts. Ein Konto und ein Schlüssel sind dafür nicht nötig.
+    </p>
+    <ul>
+      <li>Der Ort besteht aus einem Namen und den gerundeten Koordinaten. Er wird nur im Speicher des Browsers auf diesem Gerät abgelegt, nicht im eigenen Supabase-Projekt und nicht beim Abgleich zwischen Geräten.</li>
+      <li>Der Standort des Geräts wird nur abgefragt, wenn man in den Einstellungen auf „Standort verwenden“ drückt, und der Browser fragt vorher um Erlaubnis. Ohne diesen Knopf greift die App nie darauf zu.</li>
+      <li>Wer keinen Ort einträgt, löst keine Wetteranfrage aus.</li>
+      <li>Den Ort entfernt man in den Einstellungen unter Wetter mit „Entfernen“.</li>
+    </ul>
+
     <h2>Verbindung trennen und Daten löschen</h2>
     <ul>
       <li>In der App unter Einstellungen → Google Kalender auf „Trennen“ drücken. Der Zugangsschlüssel wird gelöscht und bei Google widerrufen.</li>

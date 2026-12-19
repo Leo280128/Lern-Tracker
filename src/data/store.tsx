@@ -36,6 +36,12 @@ import {
   type BackgroundPatch,
   type BackgroundPrefs,
 } from '../lib/background'
+import {
+  WEATHER_DEFAULTS,
+  mergeWeather,
+  normalizeWeather,
+  type WeatherPrefs,
+} from '../lib/weather'
 import type { SessionLike } from '../lib/stats'
 import type {
   CalEvent,
@@ -106,10 +112,15 @@ interface StoreState {
   graphColor: string
   /** Gemerkte Farbkombis des Hintergrunds, vier Plätze. Ebenfalls Sache des Geräts. */
   backgroundPresets: (BackgroundPreset | null)[]
+  /** Der Ort für das Wetter. Gehört dem Gerät, fährt nicht im Sync mit. */
+  weather: WeatherPrefs
 }
 
 /** Schlüssel im `meta`-Speicher für den Hintergrund dieses Geräts. */
 const BACKGROUND_KEY = 'background'
+
+/** Der Ort und die Wetter-Wahl dieses Geräts. */
+const WEATHER_KEY = 'weather'
 
 /** Schlüssel und Werksfarbe für die Linie auf der Startseite. */
 const GRAPH_KEY = 'graphColor'
@@ -215,6 +226,10 @@ export interface StoreApi {
   /** Einen Platz belegen oder (mit null) leeren. */
   setBackgroundPreset: (index: number, preset: BackgroundPreset | null) => Promise<void>
 
+  /** Der Ort für das Wetter und ob der Himmel ihm folgt — nur auf diesem Gerät. */
+  weather: WeatherPrefs
+  setWeather: (patch: Partial<WeatherPrefs>) => Promise<void>
+
   exportBundle: () => ExportBundle
   importBundle: (bundle: ExportBundle, mode: 'replace' | 'merge') => Promise<void>
   reload: () => Promise<void>
@@ -276,6 +291,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     background: BACKGROUND_DEFAULTS,
     graphColor: GRAPH_DEFAULT,
     backgroundPresets: normalizePresets(null),
+    weather: WEATHER_DEFAULTS,
   }))
   const load = useCallback(async () => {
     // Ein gemeinsames Versprechen für parallele Aufrufe: im StrictMode läuft
@@ -287,6 +303,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const background = normalizeBackground(await getMeta<unknown>(BACKGROUND_KEY))
         const graphColor = cleanColor(await getMeta<unknown>(GRAPH_KEY), GRAPH_DEFAULT)
         const backgroundPresets = normalizePresets(await getMeta<unknown>(PRESETS_KEY))
+        const weather = normalizeWeather(await getMeta<unknown>(WEATHER_KEY))
 
         if (data.subjects.length === 0 && !data.settings) {
           const subjects = seedSubjects()
@@ -303,6 +320,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             background,
             graphColor,
             backgroundPresets,
+            weather,
           }
         }
 
@@ -345,6 +363,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           background,
           graphColor,
           backgroundPresets,
+          weather,
         }
       })().finally(() => {
         loading = null
@@ -789,6 +808,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const next = state.backgroundPresets.map((slot, i) => (i === index ? preset : slot))
         setState((current) => ({ ...current, backgroundPresets: next }))
         await setMeta(PRESETS_KEY, next)
+      },
+
+      weather: state.weather,
+      setWeather: async (patch) => {
+        const next = mergeWeather(state.weather, patch)
+        setState((current) => ({ ...current, weather: next }))
+        await setMeta(WEATHER_KEY, next)
       },
 
       reload: load,

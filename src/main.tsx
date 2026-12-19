@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { StoreProvider } from './data/store'
+import { WeatherProvider } from './data/weather'
 import './index.css'
 
 const container = document.getElementById('root')
@@ -36,7 +37,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 createRoot(container).render(
   <StrictMode>
     <StoreProvider>
-      <App />
+      <WeatherProvider>
+        <App />
+      </WeatherProvider>
     </StoreProvider>
   </StrictMode>,
 )
