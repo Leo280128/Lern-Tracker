@@ -4,6 +4,7 @@ import { Icon } from './Icon'
 import { Orb } from './Orb'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
+import { enterFocus } from '../lib/focusMode'
 import { ORB_HUE } from '../lib/orbColors'
 import { flashOriginOf, flashScreen } from '../lib/screenFlash'
 import { useTimer } from './useTimer'
@@ -61,6 +62,20 @@ export function Timer() {
     <div className="card">
       <div className="card__head">
         <span className="card__title">Stoppuhr</span>
+        <span className="spacer" />
+        {/* Immer da, damit die Kopfzeile ihre Höhe behält; nur sichtbar, solange
+            etwas läuft. */}
+        <button
+          type="button"
+          className="btn btn--sm btn--icon"
+          aria-label="Konzentrationsmodus"
+          onClick={enterFocus}
+          disabled={!snapshot}
+          tabIndex={snapshot ? 0 : -1}
+          style={{ visibility: snapshot ? 'visible' : 'hidden' }}
+        >
+          <Icon name="expand" size={17} />
+        </button>
       </div>
 
       <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
@@ -117,6 +132,11 @@ export function Timer() {
           </>
         ) : (
           <>
+            {/* Leer, aber so hoch wie die Zeile „gezählt“ beim laufenden Timer,
+                damit die Karte beim Start nicht in der Höhe springt. */}
+            <p className="stat__hint" aria-hidden="true" style={{ visibility: 'hidden' }}>
+              &nbsp;
+            </p>
             <div className="row row--wrap timerrow">
               <button
                 type="button"

@@ -30,6 +30,8 @@ type IconName =
   | 'pipette'
   | 'swap'
   | 'gear'
+  | 'expand'
+  | 'shrink'
 
 interface Props {
   name: IconName
@@ -72,6 +74,16 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <path d="M6 21V4" />
       <path d="M6 4.6h9.6l-1.8 3.6 1.8 3.6H6" />
+    </>
+  ),
+  expand: (
+    <>
+      <path d="M4 9.2V4h5.2M20 9.2V4h-5.2M4 14.8V20h5.2M20 14.8V20h-5.2" />
+    </>
+  ),
+  shrink: (
+    <>
+      <path d="M9.2 4v5.2H4M14.8 4v5.2H20M9.2 20v-5.2H4M14.8 20v-5.2H20" />
     </>
   ),
   gear: (

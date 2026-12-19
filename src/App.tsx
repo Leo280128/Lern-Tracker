@@ -16,11 +16,13 @@ import { Settings } from './views/Settings'
 import { Sheet } from './components/Sheet'
 import { GlassFold } from './components/GlassFold'
 import { StartFlash } from './components/StartFlash'
+import { FocusMode } from './components/FocusMode'
 import { CloudSky } from './components/CloudSky'
 import { activeTuning, colorsFor } from './lib/background'
 import { isDarkTheme, useSystemDark } from './lib/theme'
 import { chosenMood } from './lib/weather'
 import { startPointerMagnet } from './lib/pointerMagnet'
+import { useFocusMode } from './lib/focusMode'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
 import type { Session } from './data/types'
@@ -148,6 +150,7 @@ export function App() {
   // ihrer Stelle liegen, statt von ganz oben hereinzufahren.
   const [pillMoves, setPillMoves] = useState(false)
   useTheme(store.settings.theme)
+  const focus = useFocusMode()
   const systemDark = useSystemDark()
   // Das Wetter stellt den Wolkenhimmel ein: das echte am Ort oder eins,
   // das man selbst wählt. Ohne Wetter oder ohne Ort bleibt er, wie er ohne
@@ -209,11 +212,12 @@ export function App() {
   const tune = activeTuning(bg)
 
   return (
-    <div className="app">
+    <div className={focus ? 'app app--focus' : 'app'}>
       {/* Der bewegte Grund liegt hinter allem, auch hinter der Leiste.
           Dass er fest im Fenster steht statt mitzuscrollen, ist Absicht:
           die Scheiben sollen am Bild vorbeiziehen, nicht mit ihm. */}
       <StartFlash />
+      <FocusMode />
       {bg.on ? (
         <div
           className={bg.kind === 'clouds' ? 'backdrop backdrop--clouds' : 'backdrop'}
@@ -316,7 +320,9 @@ export function App() {
         {/* Die Route als Schlüssel: React baut den Block bei jedem Wechsel
             neu auf, und nur deshalb läuft die Einblendung erneut. */}
         <div className="view" key={route}>
-          <View />
+          {/* Im Konzentrationsmodus steht die Seite nicht mehr da: ausgeblendet
+              wäre sie noch da und rechnete weiter (Ring, Tropfen). */}
+          {focus ? null : <View />}
         </div>
       </main>
 

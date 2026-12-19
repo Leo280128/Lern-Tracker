@@ -5070,3 +5070,97 @@ a.wxbadge--quiet:hover {
   pointer-events: none;
   z-index: 200;
 }
+
+
+/* ===== Konzentrationsmodus ==========================================
+   Nur der Hintergrund und die laufende Uhr. Die App blendet sich aus,
+   die Uhr steht klein in der Mitte, ohne Ring. */
+.app--focus .side,
+.app--focus .nav,
+.app--focus .app__main {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app .side,
+.app .nav,
+.app .app__main {
+  transition: opacity 0.5s var(--ease-out, ease), visibility 0s linear 0.5s;
+}
+
+.app--focus .side,
+.app--focus .nav,
+.app--focus .app__main {
+  transition: opacity 0.5s var(--ease-out, ease), visibility 0s;
+}
+
+.focus {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  cursor: none;
+  animation: focus-in 0.7s var(--ease-out, ease) both;
+}
+
+.focus--controls {
+  cursor: default;
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.focus__clock {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.focus__value {
+  font-size: clamp(1.6rem, 4.2vmin, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus__subject {
+  font-size: clamp(0.8rem, 1.9vmin, 1rem);
+  color: var(--ink-muted);
+}
+
+/* Die Knöpfe stehen unten und sind meist unsichtbar. */
+.focus__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out, ease);
+  pointer-events: none;
+}
+
+.focus--controls .focus__bar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus {
+    animation: none;
+  }
+}

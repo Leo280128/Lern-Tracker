@@ -224,25 +224,72 @@ const FRAGMENT = `
     return clamp(sum, 0.0, 1.0);
   }
 
-  // Schnee: runde Flocken, die schaukelnd sinken.
+  // Schnee in fünf Tiefen. Hinten sind die Flocken klein, scharf und langsam,
+  // vorn groß, unscharf und schnell, wie ein Foto mit offener Blende; die
+  // mittleren sind weich und unregelmäßig geformt. Jede Flocke schwebt auf ihre Weise:
+  // eigene Größe, eigener Schwung, eigenes Taumeln. Damit kein Raster
+  // durchscheint, ist das Feld schräg gestellt, und jede Spalte fällt ein
+  // wenig schneller oder langsamer als ihre Nachbarin.
   float snowFall(vec2 uv, float aspect) {
-    vec2 s = vec2(uv.x * aspect, uv.y);
-    float sum = 0.0;
-    for (int i = 0; i < 3; i++) {
+    vec2 s0 = vec2(uv.x * aspect, uv.y);
+    // Der Wind weht in Schüben und neigt den Fall mal mehr, mal weniger.
+    float lean = 0.16 + 0.08 * sin(u_rtime * 0.11);
+    float alpha = 0.0;
+    for (int i = 0; i < 5; i++) {
       float fi = float(i);
-      float cells = 9.0 + fi * 7.0;
+      float depth = fi / 4.0;
+      float cells = 34.0 * exp(-1.82 * depth);
+      float speed = mix(0.26, 1.2, depth);
+      float tilt = lean * mix(0.7, 1.3, depth) + fi * 0.07;
+      vec2 s = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * s0;
       vec2 q = s * cells;
-      q.y += u_rtime * (0.6 + fi * 0.3);
-      q.x += sin(q.y * 0.6 + fi * 2.0 + u_rtime * 0.4) * 0.4;
+      float col = floor(q.x);
+      // Jede Spalte hat ihr eigenes Tempo.
+      q.y += u_rtime * speed * (0.8 + 0.4 * hash(vec2(col, fi * 13.0 + 2.0)));
       vec2 id = floor(q);
       vec2 f = fract(q);
-      if (hash(id + fi * 17.0) < u_snow * 0.5) {
-        vec2 c = vec2(0.2 + 0.6 * hash(id + 3.1 + fi), 0.2 + 0.6 * hash(id + 7.7 + fi));
-        float r = 0.1 + 0.08 * hash(id + 9.3);
-        sum += smoothstep(r, r * 0.3, length(f - c)) * (0.95 - fi * 0.18);
-      }
+
+      float prob = u_snow * mix(0.5, 0.16, depth);
+      if (hash(id + fi * 17.0) >= prob) continue;
+      float h1 = hash(id + 3.1 + fi);
+      float h2 = hash(id + 7.7 + fi);
+      float h3 = hash(id + 9.3 + fi);
+      float h4 = hash(id + 13.9 + fi);
+
+      // Schwung und Taumeln: eigene Frequenz und Phase je Flocke.
+      float ph = 6.2832 * h3;
+      float fq = 0.7 + 1.1 * h4;
+      vec2 c = vec2(0.5 + 0.18 * (h1 - 0.5), 0.5 + 0.32 * (h2 - 0.5));
+      c.x += 0.1 * sin(u_rtime * fq + ph);
+      c.y += 0.05 * sin(u_rtime * fq * 1.7 + ph * 2.0);
+
+      float rb = mix(0.09, 0.22, depth);
+      float r = rb * (0.5 + 0.5 * h2 * h2 + 0.2 * h1);
+      r = min(r, 0.235);
+      vec2 d = f - c;
+      // Eine Flocke ist ein weicher, leicht unregelmäßiger Klumpen, kein
+      // Kreis: Der Rand schwankt mit der Richtung, und sie ist ein wenig
+      // länglich, je nach Flocke in eine andere Richtung.
+      float tilt2 = 6.2832 * h1;
+      vec2 dd = vec2(cos(tilt2) * d.x + sin(tilt2) * d.y, -sin(tilt2) * d.x + cos(tilt2) * d.y);
+      dd.y *= 1.0 + 0.3 * h3 * (1.0 - depth);
+      float ang = atan(dd.y, dd.x);
+      float wob = u_rtime * (h3 - 0.5) * 0.4;
+      float ragged = 1.0 + (1.0 - depth) * (
+        0.07 * sin(ang * 2.0 + 6.2832 * h2 + wob)
+        + 0.06 * sin(ang * 5.0 + 6.2832 * h4 - wob)
+        + 0.04 * sin(ang * 7.0 + 6.2832 * h1));
+      float rr = length(dd) / (r * ragged);
+      float e = mix(0.55, 0.95, depth * depth);
+      float a = 1.0 - smoothstep(1.0 - e, 1.0, rr);
+      // Unscharfe Flocken haben einen helleren Rand wie Bokeh.
+      a *= mix(1.0, 0.7 + 0.3 * smoothstep(0.3, 0.95, rr), smoothstep(0.55, 1.0, depth));
+      a *= mix(0.95, 0.55, depth);
+      // Ferne Flocken sind blasser (Dunst).
+      a *= mix(0.65, 1.0, depth);
+      alpha = 1.0 - (1.0 - alpha) * (1.0 - a);
     }
-    return clamp(sum, 0.0, 1.0);
+    return clamp(alpha, 0.0, 1.0);
   }
 
   // Die Tropfen kommen aus einer Simulation und liegen als Höhenkarte in
