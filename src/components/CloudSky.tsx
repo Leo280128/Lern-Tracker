@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
 import { NEUTRAL_MOOD, type SkyMood } from '../lib/weather'
+import { DROP_K, DropCanvas } from '../lib/dropCanvas'
+import { RainSim } from '../lib/raindrops'
 
 /*
  * Wolken, die über einen blauen Himmel ziehen — der zweite bewegte
@@ -60,8 +62,12 @@ const SKY = {
 
 /** Wolken sind weich: weniger als ein Pixel je Bildpunkt reicht. */
 const DENSITY = 0.75
+/** Bei Regen volle Auflösung: Tropfenränder und Glanzlichter brauchen jeden Bildpunkt. */
+const RAIN_DENSITY = 1
 /** Höchstens so viele Bilder in der Sekunde. */
 const FPS = 30
+/** Die Tropfenfläche im Verhältnis zum Bild. */
+const DROP_SCALE = 0.5
 
 const VERTEX = `
   attribute vec2 position;
@@ -94,7 +100,12 @@ const FRAGMENT = `
   uniform float u_fog;
   uniform float u_rain;
   uniform float u_snow;
+  // Die Tropfen als Höhenkarte und ihre Größe in Bildpunkten.
+  uniform sampler2D u_drops;
+  uniform vec2 u_dropRes;
   varying vec2 vUv;
+
+  const float DROP_K = ${DROP_K.toFixed(6)};
 
   // Zufall ohne Sinus — der läuft auf manchen Grafikchips bei großen
   // Zahlen aus dem Ruder, und die Zeit wird mit jeder Minute größer.
@@ -240,197 +251,62 @@ const FRAGMENT = `
     return clamp(sum, 0.0, 1.0);
   }
 
-  // Wie ein Wassertropfen auf Glas aussieht, aus seinem Ort d im Tropfen
-  // (Länge 0 in der Mitte, 1 am Rand): Das Bild dahinter erscheint
-  // kopfstehend und zusammengedrängt (lens), oben liegt ein dunkler Rand, weil
-  // die Kante dort das Licht wegbricht, unten sammelt sich eine helle Kaustik,
-  // und ein scharfer Glanzpunkt zeigt, woher das Licht kommt.
-  void dropLight(vec2 d, float len, float r, out vec2 lens, out float shade) {
-    lens = -d * r * 3.6;
-    float spec = smoothstep(0.3, 0.0, length(d - vec2(-0.36, 0.42)));
-    float glint = smoothstep(0.16, 0.0, length(d - vec2(0.42, -0.5))) * 0.35;
-    float rim = smoothstep(0.6, 1.0, len);
-    float up = smoothstep(-0.2, 0.8, d.y);
-    float low = smoothstep(0.2, -0.8, d.y);
-    shade = spec * 0.7 + glint + rim * low * 0.24 - rim * up * 0.34 - 0.04;
-  }
-
-  // Ein Tropfen auf der Scheibe je Zelle. Er wächst, steht und verdunstet.
-  // Dahinter fällt ein weicher Schatten aufs Glas.
-  void dropLayer(vec2 s, float cells, float seed, float dens, float size,
-                 out vec2 lens, out float mask, out float shade) {
-    lens = vec2(0.0);
-    mask = 0.0;
-    shade = 0.0;
-    vec2 q = s * cells;
-    vec2 id = floor(q);
-    vec2 f = fract(q);
-    float h1 = hash(id + seed);
-    float h2 = hash(id + seed + 11.7);
-    float h3 = hash(id + seed + 23.1);
-    float h4 = hash(id + seed + 41.3);
-    if (h1 > u_rain * dens) return;
-
-    float life = fract(u_rtime * 0.03 * (0.6 + h4) + h4 * 5.0);
-    float grow = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.72, 1.0, life));
-    vec2 c = vec2(0.3 + 0.4 * h2, 0.3 + 0.4 * h3);
-
-    float r = size * (0.55 + 0.45 * fract(h1 * 37.0)) * grow;
-    if (r < 0.01) return;
-    vec2 d = (f - c) / r;
-    d.y *= 0.94;
-    float len = length(d);
-    if (len >= 1.0) {
-      float sh = length(d - vec2(0.1, -0.16));
-      if (sh < 1.25) {
-        mask = smoothstep(1.25, 1.0, sh) * 0.28;
-        shade = -0.2;
-      }
-      return;
-    }
-
-    mask = smoothstep(1.0, 0.9, len);
-    dropLight(d, len, r / cells, lens, shade);
-  }
-
-  // Läufer: ein Tropfen pro Spalte, der in Absätzen die Scheibe hinunterrollt.
-  // Unten ist er rund, oben zieht er sich zur Spur aus. Hinter ihm bleibt ein
-  // schmaler, geklärter Streifen und eine Kette kleiner Perlen, die nach und
-  // nach verdunsten. Der Weg pendelt leicht.
-  void runLayer(vec2 s, float cols, float seed,
-                out vec2 lens, out float mask, out float shade) {
-    lens = vec2(0.0);
-    mask = 0.0;
-    shade = 0.0;
-    float id = floor(s.x * cols);
-    if (hash(vec2(id, seed)) > u_rain * 0.5) return;
-
-    float period = 15.0 + 8.0 * hash(vec2(id, seed + 5.0));
-    float ph = u_rtime / period + hash(vec2(id, seed + 9.0));
-    float cyc = floor(ph);
-    float t = fract(ph);
-    float tau = t * period;
-    float h2 = hash(vec2(id + cyc * 7.31, seed + 13.0));
-    float h3 = hash(vec2(id - cyc * 3.17, seed + 29.0));
-
-    // Der Weg besteht aus Rucken: Der Tropfen klebt, reißt los, beschleunigt,
-    // bleibt wieder hängen. Große Tropfen kommen weiter als kleine.
-    float y0 = 0.3 + 0.7 * h2;
-    float far = 0.7 + 0.8 * h3;
-    float headY = y0;
-    float tcur = 0.9;
-    float bump = 0.0;
-    float travelled = 0.0;
-    for (int i = 0; i < 6; i++) {
-      float fi = float(i);
-      float gap = 0.35 + 1.7 * hash(vec2(id + cyc * 5.13 + fi * 1.9, seed + 41.0));
-      float dur = 0.3 + 0.55 * hash(vec2(id - cyc * 2.71 + fi * 3.3, seed + 53.0));
-      float dist = (0.05 + 0.13 * hash(vec2(id + cyc * 1.37 + fi * 2.2, seed + 67.0))) * far;
-      float start = tcur + gap;
-      float u = clamp((tau - start) / dur, 0.0, 1.0);
-      // Langsam anreißen, schnell werden, zum Schluss abbremsen.
-      float e = mix(u * u, u * u * (3.0 - 2.0 * u), 0.55);
-      headY -= dist * e;
-      travelled += dist * e;
-      if (u > 0.0 && u < 1.0) bump = sin(u * 3.14159);
-      tcur = start + dur;
-    }
-    float cell = 1.0 / cols;
-    float phase = h3 * 6.28;
-    float xh = (id + 0.5 + 0.16 * sin(headY * 11.0 + phase)) * cell
-             + 0.1 * cell * sin(tau * 31.0 + h2 * 6.0) * bump;
-
-    float alive = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.85, 1.0, t));
-    // Er wird kleiner, je mehr Wasser er in der Spur lässt.
-    float R = (0.011 + 0.007 * h2) * smoothstep(0.0, 0.06, t)
-            * (1.0 - 0.35 * clamp(travelled / 0.8, 0.0, 1.0));
-
-    // Kopf: Im Stillstand fast rund, in Fahrt gestreckt mit spitzem Oberteil.
-    vec2 d = vec2(s.x - xh, (s.y - headY) * mix(0.92, 0.66, bump)) / max(R, 0.0001);
-    d.x *= 1.0 + mix(0.15, 0.7, bump) * max(d.y, 0.0);
-    float len = length(d);
-    if (R > 0.002) {
-      if (len < 1.0) {
-        mask = smoothstep(1.0, 0.9, len) * alive;
-        dropLight(d, len, R, lens, shade);
-        return;
-      }
-      float sh = length(d - vec2(0.1, -0.16));
-      if (sh < 1.25) {
-        mask = smoothstep(1.25, 1.0, sh) * 0.28 * alive;
-        shade = -0.2;
-      }
-    }
-
-    float above = s.y - headY;
-    float path = y0 - headY;
-    if (above <= 0.0 || above >= path) return;
-
-    // Perlen am Weg: kleine Tropfen, die der große zurückgelassen hat.
-    float spacing = 0.05;
-    float k = floor(above / spacing);
-    float hb = hash(vec2(id * 3.1 + cyc * 5.7 + k, seed + 77.0));
-    if (hb < 0.5) {
-      float by = headY + (k + 0.25 + 0.5 * hash(vec2(k, id + seed))) * spacing;
-      float bx = (id + 0.5 + 0.16 * sin(by * 11.0 + phase)) * cell
-               + (hash(vec2(k + 9.0, id + seed)) - 0.5) * cell * 0.4;
-      float br = R * (0.2 + 0.3 * hash(vec2(k - 4.0, id)));
-      vec2 db = vec2(s.x - bx, s.y - by) / br;
-      float lb = length(db);
-      float fade = 1.0 - smoothstep(0.1, 0.55, above);
-      if (lb < 1.0 && fade > 0.0) {
-        mask = smoothstep(1.0, 0.8, lb) * fade * alive;
-        dropLight(db, lb, br, lens, shade);
-        return;
-      }
-    }
-
-    // Streifen: dünn, klar, oben ausgetrocknet.
-    float xc = (id + 0.5 + 0.16 * sin(s.y * 11.0 + phase)) * cell;
-    float w = R * (0.5 - 0.3 * smoothstep(0.0, 0.4, above));
-    float across = abs(s.x - xc) / max(w, 0.0001);
-    if (across < 1.0) {
-      mask = smoothstep(1.0, 0.55, across) * (1.0 - smoothstep(0.0, 0.5, above)) * 0.5 * alive;
-      lens = vec2((s.x - xc) * 0.8, 0.0);
-      shade = 0.1 - across * across * 0.3;
-    }
-  }
-
+  // Die Tropfen kommen aus einer Simulation und liegen als Höhenkarte in
+  // u_drops: schwarz ist trockenes Glas, hell dicke Flüssigkeit. Aus der Höhe
+  // und ihrem Gefälle wird hier die Optik: Das Bild hinter dem Tropfen
+  // erscheint kopfstehend und zusammengedrängt, oben liegt ein dunkler Rand,
+  // unten sammelt sich helles Licht, dazu ein scharfer Glanzpunkt.
   vec3 glassDrops(vec3 color, vec2 uv, float aspect) {
-    vec2 s = vec2(uv.x * aspect, uv.y);
-    for (int i = 0; i < 4; i++) {
-      float cells = 24.0;
-      float seed = 3.0;
-      float dens = 0.12;
-      float size = 0.2;
-      if (i == 1) { cells = 12.0; seed = 71.0; size = 0.22; }
-      if (i == 2) { cells = 7.0; seed = 149.0; size = 0.17; }
-      // Feiner Beschlag: sehr viele winzige Tropfen.
-      if (i == 3) { cells = 52.0; seed = 233.0; dens = 0.3; size = 0.16; }
-      vec2 lens;
-      float mask;
-      float shade;
-      dropLayer(s, cells, seed, dens, size, lens, mask, shade);
-      if (mask > 0.0) {
-        vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
-        seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
-        color = mix(color, seen, mask);
-      }
-    }
-    for (int j = 0; j < 2; j++) {
-      float cols = j == 0 ? 7.0 : 12.0;
-      float seed = j == 0 ? 211.0 : 307.0;
-      vec2 lens;
-      float mask;
-      float shade;
-      runLayer(s, cols, seed, lens, mask, shade);
-      if (mask > 0.0) {
-        vec3 seen = sky(clamp(uv + vec2(lens.x / aspect, lens.y), 0.0, 1.0));
-        seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
-        color = mix(color, seen, mask);
-      }
-    }
-    return color;
+    vec2 e = 1.0 / u_dropRes;
+    vec2 hs = texture2D(u_drops, uv).rg;
+    float h = hs.r;
+    // Größe des Tropfens, 0 bis 1 für Radius 0 bis 14 Bildpunkte.
+    float sz = hs.g;
+
+    // Ein weicher Schatten fällt nach unten rechts auf das Glas.
+    float above = texture2D(u_drops, uv + vec2(-1.4, 2.2) * e).r;
+    float shadow = smoothstep(0.03, 0.22, above) * (1.0 - smoothstep(0.02, 0.06, h));
+    color *= 1.0 - shadow * 0.2;
+
+    if (h < 0.006) return color;
+
+    float hl = texture2D(u_drops, uv - vec2(e.x, 0.0)).r;
+    float hr = texture2D(u_drops, uv + vec2(e.x, 0.0)).r;
+    float hd = texture2D(u_drops, uv - vec2(0.0, e.y)).r;
+    float hu = texture2D(u_drops, uv + vec2(0.0, e.y)).r;
+    // Gefälle als reine Steigung: Die Kalotte ist so hoch wie breit, also
+    // hängt es nicht von der Größe des Tropfens ab.
+    vec2 g = vec2(hr - hl, hu - hd) * 0.5 / DROP_K;
+    float gl = length(g);
+    if (gl > 2.6) g *= 2.6 / gl;
+
+    float cover = smoothstep(0.008, 0.032, h);
+
+    // Zum Rand zeigt die Oberfläche nach außen, das Auge sieht von dort die
+    // Mitte der Welt: Der Blick wird nach innen gelenkt. Dicke Tropfen
+    // zeigen mehr als dünne.
+    float reach = 0.012 + 0.2 * sz;
+    vec2 off = g * reach;
+    vec3 seen = sky(clamp(uv + vec2(off.x / aspect, off.y), 0.0, 1.0));
+    float sl = dot(seen, vec3(0.299, 0.587, 0.114));
+    seen = clamp(mix(vec3(sl), seen, 1.2) * 1.04, 0.0, 1.0);
+
+    vec3 n = normalize(vec3(-g, 1.0));
+    vec3 view = vec3(0.0, 0.0, 1.0);
+    vec3 key = normalize(vec3(-0.45, 0.62, 0.64));
+    vec3 fill = normalize(vec3(0.5, -0.55, 0.67));
+    float spec = pow(max(dot(n, normalize(key + view)), 0.0), 54.0);
+    float window = pow(max(dot(n, key), 0.0), 4.0) * 0.1;
+    float glint = pow(max(dot(n, normalize(fill + view)), 0.0), 80.0) * 0.32;
+    float rim = 1.0 - n.z;
+    float shade = spec * 0.9 + window + glint
+                + rim * max(-n.y, 0.0) * 0.55
+                - rim * max(n.y, 0.0) * 0.5
+                - 0.04;
+    // Kleine Tropfen glänzen weniger auffällig als große.
+    shade *= mix(0.4, 1.0, smoothstep(0.06, 0.3, sz));
+    seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
+    return mix(color, seen, cover);
   }
 
   void main() {
@@ -439,7 +315,12 @@ const FRAGMENT = `
 
     if (u_rain > 0.001) {
       vec3 rainC = mix(u_cloud, vec3(0.88, 0.94, 1.0), 0.6);
-      color = mix(color, rainC, rainStreaks(vUv, aspect) * 0.5);
+      color = mix(color, rainC, rainStreaks(vUv, aspect) * 0.3);
+      // Die Scheibe ist beschlagen: milchig, blasser, ein wenig heller. Die
+      // Tropfen sind klare Fenster hinein und zeigen die Farben kräftiger.
+      float luma = dot(color, vec3(0.299, 0.587, 0.114));
+      float mist = clamp(u_rain, 0.0, 1.0) * 0.4;
+      color = mix(color, vec3(luma) + 0.05, mist);
       color = glassDrops(color, vUv, aspect);
     }
     if (u_snow > 0.001) {
@@ -524,10 +405,27 @@ export function CloudSky({
       fog: uniform('u_fog'),
       rain: uniform('u_rain'),
       snow: uniform('u_snow'),
+      drops: uniform('u_drops'),
+      dropRes: uniform('u_dropRes'),
     }
 
+    // Die Höhenkarte der Tropfen: eigene Einheit, nicht gekachelt, weich gefiltert.
+    const dropTexture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, dropTexture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+    gl.uniform1i(u.drops, 0)
+    let rainSim: RainSim | null = null
+    const dropCanvas = new DropCanvas()
+
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1) * DENSITY
+      const dpr =
+        Math.min(window.devicePixelRatio || 1, 1) *
+        (props.current.mood.rain > 0.001 ? RAIN_DENSITY : DENSITY)
       const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
       const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
       if (canvas.width !== width || canvas.height !== height) {
@@ -546,9 +444,11 @@ export function CloudSky({
 
     const draw = (now: number) => {
       const p = props.current
+      let frameDt = 0
       // Das Tempo wird aufaddiert, damit eine Änderung die Wolken nicht springen lässt.
       if (last !== null) {
         const dt = Math.min((now - last) / 1000, 0.1)
+        frameDt = dt
         elapsed += dt * p.speed
         weatherTime += dt
       }
@@ -571,6 +471,28 @@ export function CloudSky({
       gl.uniform1f(u.fog, p.mood.fog)
       gl.uniform1f(u.rain, p.mood.rain)
       gl.uniform1f(u.snow, p.mood.snow)
+
+      if (p.mood.rain > 0.001) {
+        // Die Tropfenfläche ist halb so fein wie das Bild: Die Brechung ist
+        // weich, und die Tropfen sind trotzdem scharf genug.
+        const tw = Math.max(8, Math.round(canvas.width * DROP_SCALE))
+        const th = Math.max(8, Math.round(canvas.height * DROP_SCALE))
+        if (!rainSim) {
+          rainSim = new RainSim(tw, th, 1)
+          // Die Scheibe ist schon eine Weile nass, wenn man hinsieht.
+          rainSim.warm(p.mood.rain, 45)
+        }
+        rainSim.resize(tw, th)
+        rainSim.step(frameDt, p.mood.rain)
+        dropCanvas.resize(tw, th)
+        dropCanvas.render(rainSim.drops)
+        gl.bindTexture(gl.TEXTURE_2D, dropTexture)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dropCanvas.canvas)
+        gl.uniform2f(u.dropRes, tw, th)
+      } else {
+        // Ohne Regen beginnt die nächste Scheibe frisch.
+        rainSim = null
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
