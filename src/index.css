@@ -12,6 +12,9 @@
      damit die Fläche darunter nicht tot ist. */
   --plane: #dee0e5;
   --plane-2: #f2f3f6;
+  /* Der Schleier über dem Wolkenhimmel. Grau wie --plane würde den
+     Himmel stumpf machen; ein heller Himmelston lässt ihn blau. */
+  --sky-veil: #eef5fd;
   --glow-a: rgba(118, 128, 148, 0.22);
   --glow-b: rgba(138, 132, 148, 0.18);
 
@@ -123,6 +126,7 @@
 
     --plane: #08090b;
     --plane-2: #1d1e23;
+    --sky-veil: #050b19;
     --glow-a: rgba(132, 140, 158, 0.26);
     --glow-b: rgba(124, 120, 134, 0.22);
 
@@ -199,6 +203,7 @@
 
   --plane: #08090b;
   --plane-2: #1d1e23;
+  --sky-veil: #050b19;
   --glow-a: rgba(132, 140, 158, 0.26);
   --glow-b: rgba(124, 120, 134, 0.22);
 
@@ -466,6 +471,10 @@ textarea {
   inset: 0;
   background: var(--plane);
   opacity: var(--veil, 0.55);
+}
+
+.backdrop--clouds::after {
+  background: var(--sky-veil);
 }
 
 /* Ein weicher Farbschleier im Rücken des Titels. In der Vorlage liegt er

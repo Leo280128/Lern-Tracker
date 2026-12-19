@@ -12,11 +12,16 @@ import { todayKey, weekdayIndex } from '../lib/date'
 import type { ExportBundle, ThemeChoice } from '../data/types'
 import { Icon } from '../components/Icon'
 import {
+  activeTuning,
   BACKGROUND_DEFAULTS,
   BACKGROUND_RANGE,
   colorsFor,
   samePreset,
+  tuningPatch,
+  type BackgroundKind,
+  type BackgroundPatch,
   type BackgroundPreset,
+  type BackgroundTuning,
 } from '../lib/background'
 import { isDarkTheme } from '../lib/theme'
 import { ColorPicker } from '../components/ColorPicker'
@@ -26,6 +31,12 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
+]
+
+/** Die bewegten Bilder, zwischen denen man wählt. */
+const BG_KINDS: { kind: BackgroundKind; label: string }[] = [
+  { kind: 'glass', label: 'Glas' },
+  { kind: 'clouds', label: 'Wolken' },
 ]
 
 /** Die drei Farben des Hintergrunds, in der Reihenfolge der Regler. */
@@ -142,6 +153,22 @@ export function Settings() {
   const { backgroundPresets } = store
   /** Die Farben, wie sie gerade gelten — beider Modi. */
   const snapshot = (): BackgroundPreset => ({ light: { ...bg.light }, dark: { ...bg.dark } })
+  const glass = bg.kind === 'glass'
+  /**
+   * „Zurücksetzen“ bleibt beim gewählten Bild. Bei den Wolken nimmt es nur
+   * die Regler zurück — die Farben der Scheiben sieht man dort nicht, also
+   * soll es sie auch nicht still überschreiben.
+   */
+  const resetPatch = (): BackgroundPatch => {
+    const regler = tuningPatch(bg.kind, BACKGROUND_DEFAULTS.tuning[bg.kind])
+    return glass
+      ? { ...regler, light: BACKGROUND_DEFAULTS.light, dark: BACKGROUND_DEFAULTS.dark }
+      : regler
+  }
+  /** Die Regler des gewählten Bildes — jedes hat seine eigenen. */
+  const tune = activeTuning(bg)
+  const setTune = (patch: Partial<BackgroundTuning>) =>
+    void store.setBackground(tuningPatch(bg.kind, patch))
 
   const goals = store.settings.daily_goals
   const todayIndex = weekdayIndex(todayKey())
@@ -362,14 +389,17 @@ export function Settings() {
               ) : null}
             </div>
             <div className="segmented" role="group" aria-label="Bewegter Hintergrund">
-              <button
-                type="button"
-                className="segmented__btn"
-                aria-pressed={bg.on}
-                onClick={() => void store.setBackground({ on: true })}
-              >
-                An
-              </button>
+              {BG_KINDS.map((item) => (
+                <button
+                  key={item.kind}
+                  type="button"
+                  className="segmented__btn"
+                  aria-pressed={bg.on && bg.kind === item.kind}
+                  onClick={() => void store.setBackground({ on: true, kind: item.kind })}
+                >
+                  {item.label}
+                </button>
+              ))}
               <button
                 type="button"
                 className="segmented__btn"
@@ -380,89 +410,95 @@ export function Settings() {
               </button>
             </div>
 
-            {bg.on ? (
+            {bg.on && (glass || fine) ? (
               <div className="stack bgpanel">
-                <div className="field">
-                  <span className="field__label">
-                    Farben {dark ? 'für das dunkle' : 'für das helle'} Design
-                  </span>
-                  <div className="bgcolors">
-                    {BG_COLORS.map((item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        className="bgcolor"
-                        aria-pressed={tuning === item.key}
-                        aria-label={`${item.label} ändern`}
-                        onClick={() => setTuning(tuning === item.key ? null : item.key)}
-                      >
-                        <span
-                          className="bgcolor__tile"
-                          style={{ background: bgColors[item.key] }}
-                          aria-hidden="true"
-                        />
-                        <span className="bgcolor__label">{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="field">
-                  <span className="field__label">Meine Kombis</span>
-                  <div className="presets">
-                    {backgroundPresets.map((preset, index) =>
-                      preset ? (
-                        <div className="preset" key={index}>
+                {/* Farben und Kombis gehören den Scheiben; der Wolkenhimmel
+                    hat seine festen Farben. */}
+                {glass ? (
+                  <>
+                    <div className="field">
+                      <span className="field__label">
+                        Farben {dark ? 'für das dunkle' : 'für das helle'} Design
+                      </span>
+                      <div className="bgcolors">
+                        {BG_COLORS.map((item) => (
                           <button
+                            key={item.key}
                             type="button"
-                            className="preset__tile"
-                            aria-pressed={samePreset(preset, bg)}
-                            aria-label={`Kombi ${index + 1} verwenden`}
-                            onClick={() =>
-                              void store.setBackground({ light: preset.light, dark: preset.dark })
-                            }
+                            className="bgcolor"
+                            aria-pressed={tuning === item.key}
+                            aria-label={`${item.label} ändern`}
+                            onClick={() => setTuning(tuning === item.key ? null : item.key)}
                           >
-                            {(['color2', 'color1', 'color3'] as const).map((key) => (
-                              <span
-                                key={key}
-                                className="preset__swatch"
-                                style={{ background: (dark ? preset.dark : preset.light)[key] }}
-                              />
-                            ))}
+                            <span
+                              className="bgcolor__tile"
+                              style={{ background: bgColors[item.key] }}
+                              aria-hidden="true"
+                            />
+                            <span className="bgcolor__label">{item.label}</span>
                           </button>
-                          <button
-                            type="button"
-                            className="preset__clear"
-                            aria-label={`Kombi ${index + 1} löschen`}
-                            onClick={() => void store.setBackgroundPreset(index, null)}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          key={index}
-                          type="button"
-                          className="preset__empty"
-                          aria-label={`Aktuelle Farben als Kombi ${index + 1} merken`}
-                          onClick={() => void store.setBackgroundPreset(index, snapshot())}
-                        >
-                          <Icon name="plus" size={16} />
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
+                        ))}
+                      </div>
+                    </div>
 
-                {tuning ? (
-                  <ColorPicker
-                    label={BG_COLORS.find((item) => item.key === tuning)?.label ?? 'Farbe'}
-                    value={bgColors[tuning]}
-                    onChange={(hex) => void store.setBackground({ [mode]: { [tuning]: hex } })}
-                    swatches={[
-                      { hex: BACKGROUND_DEFAULTS[mode][tuning], label: 'Farbe ab Werk' },
-                    ]}
-                  />
+                    <div className="field">
+                      <span className="field__label">Meine Kombis</span>
+                      <div className="presets">
+                        {backgroundPresets.map((preset, index) =>
+                          preset ? (
+                            <div className="preset" key={index}>
+                              <button
+                                type="button"
+                                className="preset__tile"
+                                aria-pressed={samePreset(preset, bg)}
+                                aria-label={`Kombi ${index + 1} verwenden`}
+                                onClick={() =>
+                                  void store.setBackground({ light: preset.light, dark: preset.dark })
+                                }
+                              >
+                                {(['color2', 'color1', 'color3'] as const).map((key) => (
+                                  <span
+                                    key={key}
+                                    className="preset__swatch"
+                                    style={{ background: (dark ? preset.dark : preset.light)[key] }}
+                                  />
+                                ))}
+                              </button>
+                              <button
+                                type="button"
+                                className="preset__clear"
+                                aria-label={`Kombi ${index + 1} löschen`}
+                                onClick={() => void store.setBackgroundPreset(index, null)}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              key={index}
+                              type="button"
+                              className="preset__empty"
+                              aria-label={`Aktuelle Farben als Kombi ${index + 1} merken`}
+                              onClick={() => void store.setBackgroundPreset(index, snapshot())}
+                            >
+                              <Icon name="plus" size={16} />
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    </div>
+
+                    {tuning ? (
+                      <ColorPicker
+                        label={BG_COLORS.find((item) => item.key === tuning)?.label ?? 'Farbe'}
+                        value={bgColors[tuning]}
+                        onChange={(hex) => void store.setBackground({ [mode]: { [tuning]: hex } })}
+                        swatches={[
+                          { hex: BACKGROUND_DEFAULTS[mode][tuning], label: 'Farbe ab Werk' },
+                        ]}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
 
                 {fine ? (
@@ -470,38 +506,38 @@ export function Settings() {
                     <Slider
                       id="bg-speed"
                       label="Tempo"
-                      value={bg.speed}
+                      value={tune.speed}
                       range={BACKGROUND_RANGE.speed}
-                      hint={bg.speed === 0 ? 'steht still' : undefined}
-                      onChange={(speed) => void store.setBackground({ speed })}
+                      hint={tune.speed === 0 ? 'steht still' : undefined}
+                      onChange={(speed) => setTune({ speed })}
                     />
                     <Slider
                       id="bg-scale"
-                      label="Falten"
-                      value={bg.scale}
+                      label={glass ? 'Falten' : 'Größe'}
+                      value={tune.scale}
                       range={BACKGROUND_RANGE.scale}
-                      onChange={(scale) => void store.setBackground({ scale })}
+                      onChange={(scale) => setTune({ scale })}
                     />
                     <Slider
                       id="bg-veil"
                       label="Schleier"
-                      value={bg.veil}
+                      value={tune.veil}
                       range={BACKGROUND_RANGE.veil}
-                      onChange={(veil) => void store.setBackground({ veil })}
+                      onChange={(veil) => setTune({ veil })}
                     />
                     <Slider
                       id="bg-noise"
                       label="Korn"
-                      value={bg.noise}
+                      value={tune.noise}
                       range={BACKGROUND_RANGE.noise}
-                      onChange={(noise) => void store.setBackground({ noise })}
+                      onChange={(noise) => setTune({ noise })}
                     />
 
                     <div className="row row--wrap">
                       <button
                         type="button"
                         className="btn"
-                        onClick={() => void store.setBackground(BACKGROUND_DEFAULTS)}
+                        onClick={() => void store.setBackground(resetPatch())}
                       >
                         Zurücksetzen
                       </button>

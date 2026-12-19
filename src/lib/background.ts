@@ -1,6 +1,6 @@
 /**
- * Der bewegte Hintergrund — gefaltete Glasscheiben, die hinter allem
- * liegen.
+ * Der bewegte Hintergrund — gefaltete Glasscheiben oder ein Wolkenhimmel,
+ * die hinter allem liegen.
  *
  * Die Einstellungen gehören dem Gerät, nicht dem Konto: Was auf dem
  * großen Bildschirm schön ist, kostet auf dem iPad Strom, und die
@@ -17,11 +17,22 @@ export interface BackgroundColors {
   color3: string
 }
 
-export interface BackgroundPrefs {
-  on: boolean
+/**
+ * Welches Bild läuft: die gefalteten Glasscheiben oder Wolken, die über
+ * einen blauen Himmel ziehen.
+ */
+export type BackgroundKind = 'glass' | 'clouds'
+
+export const BACKGROUND_KINDS: readonly BackgroundKind[] = ['glass', 'clouds']
+
+/** Die Regler eines Bildes. */
+export interface BackgroundTuning {
   /** Tempo. 0 friert das Bild ein — dann läuft auch keine Schleife mehr. */
   speed: number
-  /** Wie dicht die Falten liegen. Größer heißt mehr und kleinere. */
+  /**
+   * Bei den Scheiben: wie dicht die Falten liegen, größer heißt mehr und
+   * kleinere. Bei den Wolken: wie groß sie sind.
+   */
   scale: number
   /** Filmkorn. */
   noise: number
@@ -32,16 +43,28 @@ export interface BackgroundPrefs {
    * wandernden Lichtband und ist mal da, mal weg.
    */
   veil: number
+}
+
+export interface BackgroundPrefs {
+  on: boolean
+  kind: BackgroundKind
+  /**
+   * Jedes Bild hat seine eigenen Regler. Was die Scheiben ruhig macht —
+   * ein dichter Schleier, etwas Korn —, macht die Wolken milchig.
+   */
+  tuning: Record<BackgroundKind, BackgroundTuning>
   light: BackgroundColors
   dark: BackgroundColors
 }
 
 export const BACKGROUND_DEFAULTS: BackgroundPrefs = {
   on: true,
-  speed: 0.5,
-  scale: 1,
-  noise: 0.12,
-  veil: 0.55,
+  kind: 'glass',
+  tuning: {
+    glass: { speed: 0.5, scale: 1, noise: 0.12, veil: 0.55 },
+    // Wolken sollen klar stehen: kaum Schleier, kein Korn.
+    clouds: { speed: 0.5, scale: 1, noise: 0, veil: 0.1 },
+  },
   // Hell: ein heller Grund, sonst stünde die dunkle Schrift auf Nacht.
   light: { color1: '#aeb8cc', color2: '#eef0f4', color3: '#ffffff' },
   dark: { color1: '#1e3cc8', color2: '#06081e', color3: '#96d7ff' },
@@ -83,6 +106,17 @@ function colors(value: unknown, fallback: BackgroundColors): BackgroundColors {
   }
 }
 
+function tuning(value: unknown, fallback: BackgroundTuning): BackgroundTuning {
+  const source = (value ?? {}) as Partial<BackgroundTuning>
+  const R = BACKGROUND_RANGE
+  return {
+    speed: clamp(source.speed, fallback.speed, R.speed.min, R.speed.max),
+    scale: clamp(source.scale, fallback.scale, R.scale.min, R.scale.max),
+    noise: clamp(source.noise, fallback.noise, R.noise.min, R.noise.max),
+    veil: clamp(source.veil, fallback.veil, R.veil.min, R.veil.max),
+  }
+}
+
 /**
  * Macht aus dem, was im Speicher stand, verlässliche Werte: fehlende
  * Felder kommen aus den Standardwerten, Zahlen werden in ihre Grenzen
@@ -90,35 +124,31 @@ function colors(value: unknown, fallback: BackgroundColors): BackgroundColors {
  */
 export function normalizeBackground(value: unknown): BackgroundPrefs {
   const source = (value ?? {}) as Partial<BackgroundPrefs>
+  const tunings = (source.tuning ?? {}) as Partial<Record<BackgroundKind, unknown>>
   return {
     on: typeof source.on === 'boolean' ? source.on : BACKGROUND_DEFAULTS.on,
-    speed: clamp(
-      source.speed,
-      BACKGROUND_DEFAULTS.speed,
-      BACKGROUND_RANGE.speed.min,
-      BACKGROUND_RANGE.speed.max,
-    ),
-    scale: clamp(
-      source.scale,
-      BACKGROUND_DEFAULTS.scale,
-      BACKGROUND_RANGE.scale.min,
-      BACKGROUND_RANGE.scale.max,
-    ),
-    noise: clamp(
-      source.noise,
-      BACKGROUND_DEFAULTS.noise,
-      BACKGROUND_RANGE.noise.min,
-      BACKGROUND_RANGE.noise.max,
-    ),
-    veil: clamp(
-      source.veil,
-      BACKGROUND_DEFAULTS.veil,
-      BACKGROUND_RANGE.veil.min,
-      BACKGROUND_RANGE.veil.max,
-    ),
+    kind: BACKGROUND_KINDS.includes(source.kind as BackgroundKind)
+      ? (source.kind as BackgroundKind)
+      : BACKGROUND_DEFAULTS.kind,
+    tuning: {
+      // Früher gab es nur die Scheiben, und ihre Regler standen ganz oben.
+      // Wer sie so gespeichert hat, behält sie.
+      glass: tuning(tunings.glass ?? source, BACKGROUND_DEFAULTS.tuning.glass),
+      clouds: tuning(tunings.clouds, BACKGROUND_DEFAULTS.tuning.clouds),
+    },
     light: colors(source.light, BACKGROUND_DEFAULTS.light),
     dark: colors(source.dark, BACKGROUND_DEFAULTS.dark),
   }
+}
+
+/** Die Regler des Bildes, das gerade gewählt ist. */
+export function activeTuning(prefs: BackgroundPrefs): BackgroundTuning {
+  return prefs.tuning[prefs.kind]
+}
+
+/** Eine Änderung an den Reglern eines Bildes, als Patch. */
+export function tuningPatch(kind: BackgroundKind, patch: Partial<BackgroundTuning>): BackgroundPatch {
+  return { tuning: { [kind]: patch } }
 }
 
 /**
@@ -153,13 +183,14 @@ export function samePreset(a: BackgroundPreset, prefs: BackgroundPrefs): boolean
   return same(a.light, prefs.light) && same(a.dark, prefs.dark)
 }
 
-/** Was eine Änderung enthalten darf: Farben auch einzeln. */
-export type BackgroundPatch = Partial<Omit<BackgroundPrefs, 'light' | 'dark'>> & {
+/** Was eine Änderung enthalten darf: Farben und Regler auch einzeln. */
+export type BackgroundPatch = Partial<Pick<BackgroundPrefs, 'on' | 'kind'>> & {
+  tuning?: Partial<Record<BackgroundKind, Partial<BackgroundTuning>>>
   light?: Partial<BackgroundColors>
   dark?: Partial<BackgroundColors>
 }
 
-/** Eine Änderung einarbeiten — die Farben eine Ebene tief. */
+/** Eine Änderung einarbeiten — Farben und Regler eine Ebene tief. */
 export function mergeBackground(
   current: BackgroundPrefs,
   patch: BackgroundPatch,
@@ -167,6 +198,10 @@ export function mergeBackground(
   return normalizeBackground({
     ...current,
     ...patch,
+    tuning: {
+      glass: { ...current.tuning.glass, ...(patch.tuning?.glass ?? {}) },
+      clouds: { ...current.tuning.clouds, ...(patch.tuning?.clouds ?? {}) },
+    },
     light: { ...current.light, ...(patch.light ?? {}) },
     dark: { ...current.dark, ...(patch.dark ?? {}) },
   })

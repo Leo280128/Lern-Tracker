@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
 
 /*
  * Gefaltete Glasscheiben als bewegter Hintergrund.
@@ -113,28 +114,6 @@ const FRAGMENT = `
   }
 `
 
-function hexToVec3(hex: string): [number, number, number] {
-  const h = hex.replace('#', '')
-  const full =
-    h.length === 3
-      ? h
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : h
-  const n = Number.parseInt(full, 16)
-  if (!Number.isFinite(n)) return [0, 0, 0]
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
-}
-
-function compile(gl: WebGLRenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type)
-  if (!shader) return null
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  return shader
-}
-
 export function GlassFold({
   color1,
   color2,
@@ -159,8 +138,8 @@ export function GlassFold({
     if (!gl) return
 
     const program = gl.createProgram()
-    const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX)
-    const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT)
+    const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX)
+    const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT)
     if (!program || !vertex || !fragment) return
     gl.attachShader(program, vertex)
     gl.attachShader(program, fragment)
@@ -264,6 +243,7 @@ export function GlassFold({
       document.removeEventListener('visibilitychange', onVisibility)
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
+      releaseContext(gl, canvas)
     }
   }, [])
 

@@ -14,8 +14,9 @@ import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
 import { Sheet } from './components/Sheet'
 import { GlassFold } from './components/GlassFold'
-import { colorsFor } from './lib/background'
-import { isDarkTheme } from './lib/theme'
+import { CloudSky } from './components/CloudSky'
+import { activeTuning, colorsFor } from './lib/background'
+import { isDarkTheme, useSystemDark } from './lib/theme'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
@@ -144,6 +145,7 @@ export function App() {
   // ihrer Stelle liegen, statt von ganz oben hereinzufahren.
   const [pillMoves, setPillMoves] = useState(false)
   useTheme(store.settings.theme)
+  const systemDark = useSystemDark()
 
   useEffect(() => {
     if (!sidePill || pillMoves) return
@@ -170,7 +172,7 @@ export function App() {
     )
   }
 
-  const isDark = isDarkTheme(store.settings.theme)
+  const isDark = isDarkTheme(store.settings.theme, systemDark)
 
   const View = ROUTES.find((item) => item.id === route)?.view ?? Today
   const openTasks = store.tasks.filter((task) => task.status !== 'done').length
@@ -195,6 +197,7 @@ export function App() {
 
   const bg = store.background
   const bgColors = colorsFor(bg, isDark)
+  const tune = activeTuning(bg)
 
   return (
     <div className="app">
@@ -202,15 +205,23 @@ export function App() {
           Dass er fest im Fenster steht statt mitzuscrollen, ist Absicht:
           die Scheiben sollen am Bild vorbeiziehen, nicht mit ihm. */}
       {bg.on ? (
-        <div className="backdrop" aria-hidden="true" style={{ '--veil': bg.veil } as CSSProperties}>
-          <GlassFold
-            color1={bgColors.color1}
-            color2={bgColors.color2}
-            color3={bgColors.color3}
-            speed={bg.speed}
-            scale={bg.scale}
-            noise={bg.noise}
-          />
+        <div
+          className={bg.kind === 'clouds' ? 'backdrop backdrop--clouds' : 'backdrop'}
+          aria-hidden="true"
+          style={{ '--veil': tune.veil } as CSSProperties}
+        >
+          {bg.kind === 'clouds' ? (
+            <CloudSky dark={isDark} speed={tune.speed} scale={tune.scale} noise={tune.noise} />
+          ) : (
+            <GlassFold
+              color1={bgColors.color1}
+              color2={bgColors.color2}
+              color3={bgColors.color3}
+              speed={tune.speed}
+              scale={tune.scale}
+              noise={tune.noise}
+            />
+          )}
         </div>
       ) : null}
 

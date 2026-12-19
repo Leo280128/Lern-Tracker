@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeTuning,
   BACKGROUND_DEFAULTS,
   cleanColor,
   colorsFor,
@@ -10,6 +11,7 @@ import {
   normalizePresets,
   PRESET_SLOTS,
   samePreset,
+  tuningPatch,
 } from './background'
 
 describe('cleanColor', () => {
@@ -34,24 +36,43 @@ describe('normalizeBackground', () => {
   })
 
   it('zwingt Zahlen in ihre Grenzen', () => {
-    const prefs = normalizeBackground({ speed: 99, scale: -4, noise: 10 })
-    expect(prefs.speed).toBe(1.5)
-    expect(prefs.scale).toBe(0.4)
-    expect(prefs.noise).toBe(0.5)
+    const prefs = normalizeBackground({
+      tuning: { glass: { speed: 99, scale: -4, noise: 10 }, clouds: { veil: 5 } },
+    })
+    expect(prefs.tuning.glass.speed).toBe(1.5)
+    expect(prefs.tuning.glass.scale).toBe(0.4)
+    expect(prefs.tuning.glass.noise).toBe(0.5)
+    expect(prefs.tuning.clouds.veil).toBe(0.9)
   })
 
   it('behält gültige Werte', () => {
-    const prefs = normalizeBackground({ on: false, speed: 0, dark: { color2: '#101010' } })
+    const prefs = normalizeBackground({
+      on: false,
+      tuning: { glass: { speed: 0 } },
+      dark: { color2: '#101010' },
+    })
     expect(prefs.on).toBe(false)
-    expect(prefs.speed).toBe(0)
+    expect(prefs.tuning.glass.speed).toBe(0)
     expect(prefs.dark.color2).toBe('#101010')
     // Nicht genannte Farben bleiben, wie sie waren.
     expect(prefs.dark.color1).toBe(BACKGROUND_DEFAULTS.dark.color1)
   })
 
   it('überlebt Müll', () => {
-    const prefs = normalizeBackground({ speed: 'schnell', light: 42, on: 'ja' })
+    const prefs = normalizeBackground({ speed: 'schnell', light: 42, on: 'ja', kind: 'regen' })
     expect(prefs).toEqual(BACKGROUND_DEFAULTS)
+  })
+
+  it('kennt die Wolken und nimmt sonst die Scheiben', () => {
+    expect(normalizeBackground({}).kind).toBe('glass')
+    expect(normalizeBackground({ kind: 'clouds' }).kind).toBe('clouds')
+    expect(normalizeBackground({ kind: 7 }).kind).toBe('glass')
+  })
+
+  it('übernimmt die alten Regler ganz oben als die der Scheiben', () => {
+    const prefs = normalizeBackground({ on: true, speed: 0.8, scale: 2, noise: 0.3, veil: 0.2 })
+    expect(prefs.tuning.glass).toEqual({ speed: 0.8, scale: 2, noise: 0.3, veil: 0.2 })
+    expect(prefs.tuning.clouds).toEqual(BACKGROUND_DEFAULTS.tuning.clouds)
   })
 })
 
@@ -61,12 +82,33 @@ describe('mergeBackground', () => {
     expect(next.light.color1).toBe('#ff0000')
     expect(next.light.color2).toBe(BACKGROUND_DEFAULTS.light.color2)
     expect(next.dark).toEqual(BACKGROUND_DEFAULTS.dark)
-    expect(next.speed).toBe(BACKGROUND_DEFAULTS.speed)
+    expect(next.tuning).toEqual(BACKGROUND_DEFAULTS.tuning)
   })
 
   it('prüft auch das Eingearbeitete', () => {
-    const next = mergeBackground(BACKGROUND_DEFAULTS, { scale: 999 })
-    expect(next.scale).toBe(2.5)
+    const next = mergeBackground(BACKGROUND_DEFAULTS, tuningPatch('glass', { scale: 999 }))
+    expect(next.tuning.glass.scale).toBe(2.5)
+  })
+
+  it('behält die Wahl des Bildes über spätere Änderungen hinweg', () => {
+    const clouds = mergeBackground(BACKGROUND_DEFAULTS, { kind: 'clouds' })
+    expect(clouds.kind).toBe('clouds')
+    expect(mergeBackground(clouds, tuningPatch('clouds', { speed: 1 })).kind).toBe('clouds')
+  })
+
+  it('stellt nur die Regler des genannten Bildes', () => {
+    const next = mergeBackground(BACKGROUND_DEFAULTS, tuningPatch('clouds', { veil: 0 }))
+    expect(next.tuning.clouds.veil).toBe(0)
+    expect(next.tuning.clouds.speed).toBe(BACKGROUND_DEFAULTS.tuning.clouds.speed)
+    expect(next.tuning.glass).toEqual(BACKGROUND_DEFAULTS.tuning.glass)
+  })
+})
+
+describe('activeTuning', () => {
+  it('liefert die Regler des gewählten Bildes', () => {
+    const clouds = mergeBackground(BACKGROUND_DEFAULTS, { kind: 'clouds' })
+    expect(activeTuning(clouds)).toEqual(BACKGROUND_DEFAULTS.tuning.clouds)
+    expect(activeTuning(BACKGROUND_DEFAULTS)).toEqual(BACKGROUND_DEFAULTS.tuning.glass)
   })
 })
 
