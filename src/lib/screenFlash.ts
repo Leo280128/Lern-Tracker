@@ -1,7 +1,7 @@
 /*
  * Der Farbblitz beim Start des Timers.
  *
- * Ein Schein läuft von der oberen linken Ecke über den ganzen Bildschirm,
+ * Ein Schein läuft vom Startknopf über den ganzen Bildschirm,
  * zieht sich dann an die Ränder zurück und verklingt. Das hier ist nur die
  * zeitliche Kurve und der Draht zwischen Auslöser und Anzeige; gezeichnet
  * wird in `StartFlash`.
@@ -33,23 +33,44 @@ function smoothstep(from: number, to: number, value: number): number {
 /** Der Zustand des Blitzes `seconds` Sekunden nach dem Start. */
 export function flashLevels(seconds: number): FlashLevels {
   const t = Math.max(0, seconds)
-  const run = clamp01(t / 0.6)
+  const run = clamp01(t / 0.9)
   return {
     // Schnell los, am Ende langsam: der Schein läuft aus.
-    front: (1 - Math.pow(1 - run, 3)) * 1.3,
-    fill: smoothstep(0, 0.25, t) * (1 - smoothstep(0.4, 1.15, t)),
-    edge: smoothstep(0.05, 0.5, t) * (1 - smoothstep(0.9, FLASH_SECONDS, t)),
+    front: (1 - Math.pow(1 - run, 2)) * 1.3,
+    fill: smoothstep(0, 0.3, t) * (1 - smoothstep(0.55, 1.3, t)),
+    edge: smoothstep(0.1, 0.6, t) * (1 - smoothstep(1.0, FLASH_SECONDS, t)),
   }
 }
 
-const EVENT = 'lern-tracker:screen-flash'
-
-/** Löst den Blitz aus. Wer ihn zeigt, hört mit `onScreenFlash` zu. */
-export function flashScreen(): void {
-  window.dispatchEvent(new Event(EVENT))
+/** Von wo der Schein ausgeht, als Bruchteil des Fensters: (0, 0) ist oben links, (1, 1) unten rechts. */
+export interface FlashOrigin {
+  x: number
+  y: number
 }
 
-export function onScreenFlash(listener: () => void): () => void {
-  window.addEventListener(EVENT, listener)
-  return () => window.removeEventListener(EVENT, listener)
+/** Die Mitte eines Rechtecks (etwa eines Knopfs) als Ursprung des Blitzes. */
+export function flashOriginOf(
+  rect: { left: number; top: number; width: number; height: number },
+  viewportWidth: number,
+  viewportHeight: number,
+): FlashOrigin {
+  const x = (rect.left + rect.width / 2) / Math.max(viewportWidth, 1)
+  const y = (rect.top + rect.height / 2) / Math.max(viewportHeight, 1)
+  return { x: clamp01(x), y: clamp01(y) }
+}
+
+/** Ohne Angabe geht der Schein von der Mitte aus. */
+const CENTER: FlashOrigin = { x: 0.5, y: 0.5 }
+
+type Listener = (origin: FlashOrigin) => void
+const listeners = new Set<Listener>()
+
+/** Löst den Blitz aus. Wer ihn zeigt, hört mit `onScreenFlash` zu. */
+export function flashScreen(origin: FlashOrigin = CENTER): void {
+  for (const listener of [...listeners]) listener(origin)
+}
+
+export function onScreenFlash(listener: Listener): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
 }

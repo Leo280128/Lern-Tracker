@@ -5,7 +5,7 @@ import { Orb } from './Orb'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
 import { ORB_HUE } from '../lib/orbColors'
-import { flashScreen } from '../lib/screenFlash'
+import { flashOriginOf, flashScreen } from '../lib/screenFlash'
 import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
@@ -120,9 +120,16 @@ export function Timer() {
             <button
               type="button"
               className="btn btn--primary"
-              onClick={() => {
+              onClick={(event) => {
                 timer.start(null, null)
-                flashScreen()
+                // Der Schein geht vom Knopf aus, auf den man gerade getippt hat.
+                flashScreen(
+                  flashOriginOf(
+                    event.currentTarget.getBoundingClientRect(),
+                    window.innerWidth,
+                    window.innerHeight,
+                  ),
+                )
               }}
             >
               <Icon name="play" size={15} /> Start

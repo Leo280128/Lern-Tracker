@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ORB_BASE, ORB_HUE, glslVec3, orbPalette, shiftHue } from './orbColors'
-import { FLASH_SECONDS, flashLevels, flashScreen, onScreenFlash } from './screenFlash'
+import {
+  FLASH_SECONDS,
+  flashLevels,
+  flashOriginOf,
+  flashScreen,
+  onScreenFlash,
+} from './screenFlash'
 
 describe('flashLevels', () => {
   it('beginnt unsichtbar in der Ecke', () => {
@@ -68,18 +74,37 @@ describe('flashLevels', () => {
 })
 
 describe('flashScreen', () => {
-  it('meldet den Blitz an alle, die zuhören', () => {
-    // Die Tests laufen in Node; ein EventTarget genügt als Fenster.
-    vi.stubGlobal('window', new EventTarget())
+  it('meldet den Blitz samt Ursprung an alle, die zuhören', () => {
     const listener = vi.fn()
     const stop = onScreenFlash(listener)
+    flashScreen({ x: 0.7, y: 0.4 })
     flashScreen()
-    flashScreen()
-    expect(listener).toHaveBeenCalledTimes(2)
+    expect(listener).toHaveBeenNthCalledWith(1, { x: 0.7, y: 0.4 })
+    // Ohne Angabe geht der Schein von der Mitte aus.
+    expect(listener).toHaveBeenNthCalledWith(2, { x: 0.5, y: 0.5 })
     stop()
     flashScreen()
     expect(listener).toHaveBeenCalledTimes(2)
-    vi.unstubAllGlobals()
+  })
+})
+
+describe('flashOriginOf', () => {
+  it('nimmt die Mitte des Knopfs, bezogen auf das Fenster', () => {
+    const origin = flashOriginOf({ left: 700, top: 300, width: 100, height: 40 }, 1000, 800)
+    expect(origin.x).toBeCloseTo(0.75, 6)
+    expect(origin.y).toBeCloseTo(0.4, 6)
+  })
+
+  it('bleibt im Fenster, auch wenn der Knopf halb herausragt', () => {
+    const origin = flashOriginOf({ left: -50, top: 790, width: 100, height: 100 }, 1000, 800)
+    expect(origin.x).toBeGreaterThanOrEqual(0)
+    expect(origin.y).toBeLessThanOrEqual(1)
+  })
+
+  it('kommt mit einem Fenster der Größe 0 zurecht', () => {
+    const origin = flashOriginOf({ left: 0, top: 0, width: 10, height: 10 }, 0, 0)
+    expect(Number.isFinite(origin.x)).toBe(true)
+    expect(Number.isFinite(origin.y)).toBe(true)
   })
 })
 
