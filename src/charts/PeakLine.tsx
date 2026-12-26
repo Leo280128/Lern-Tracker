@@ -1,10 +1,8 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo } from 'react'
 import { buildCurve } from '../lib/curve'
 import { parseHex, rgbToHex, type Rgb } from '../lib/color'
-import { formatDateShort } from '../lib/date'
 import { formatMinutes } from '../lib/format'
 import type { DayPoint } from '../lib/stats'
-import { Tooltip, useTooltip } from './Tooltip'
 import { useSize } from './useSize'
 
 /**
@@ -12,9 +10,9 @@ import { useSize } from './useSize'
  *
  * Keine Achsen, keine Zahlen, keine Ziellinie — nur die Form der letzten
  * Tage. Hell ist die Linie dort, wo der längste Tag liegt; zu den Rändern
- * hin verliert sie sich. Die Zahlen hält sie zurück, bis jemand mit dem
- * Zeiger darüberfährt: Wer auf die Startseite schaut, will sehen, ob es
- * bergauf ging, und nicht vierzehn Werte lesen.
+ * hin verliert sie sich. Ein reines Bild, das auf Zeiger und Finger nicht
+ * reagiert: Wer auf die Startseite schaut, will sehen, ob es bergauf ging,
+ * und nicht vierzehn Werte lesen.
  */
 
 const HEIGHT = 158
@@ -47,14 +45,11 @@ interface Props {
   points: DayPoint[]
   /** Die Farbe, in der die Linie leuchtet. */
   color: string
-  today?: string
 }
 
-export function PeakLine({ points, color, today }: Props) {
+export function PeakLine({ points, color }: Props) {
   const id = useId().replace(/:/g, '')
   const { ref, width } = useSize<HTMLDivElement>()
-  const { tip, show, hide } = useTooltip()
-  const [hover, setHover] = useState<number | null>(null)
 
   const base = parseHex(color) ?? { r: 47, g: 125, b: 255 }
   const light = rgbToHex(mix(base, WHITE, 0.42))
@@ -84,44 +79,14 @@ export function PeakLine({ points, color, today }: Props) {
   }, [width, curve.peakX])
 
   // Der Punkt sitzt am Ende der Linie, bei heute — nicht am höchsten Tag.
-  // Unter dem Zeiger wandert er mit.
-  const marked = hover ?? Math.max(0, points.length - 1)
-  const dotX = curve.xs[marked] ?? curve.peakX
+  const dotX = curve.xs[points.length - 1] ?? curve.peakX
   const dotY = curve.at(dotX)
   const total = points.reduce((sum, point) => sum + point.minutes, 0)
 
   if (points.length === 0) return null
 
-  const reveal = (index: number) => {
-    const point = points[index]
-    if (!point) return
-    setHover(index)
-    show({
-      x: curve.xs[index] ?? 0,
-      y: Math.max(TOP - 8, curve.at(curve.xs[index] ?? 0) - 10),
-      title: point.date === today ? 'Heute' : formatDateShort(point.date),
-      rows: [{ label: 'Gelernt', value: formatMinutes(point.minutes, 'nichts'), color }],
-    })
-  }
-
-  const clear = () => {
-    setHover(null)
-    hide()
-  }
-
-  /** Welcher Tag liegt unter dem Zeiger? */
-  const pick = (event: { clientX: number; currentTarget: SVGRectElement }) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX - box.left
-    const span = (curve.xs[curve.xs.length - 1] ?? 1) - (curve.xs[0] ?? 0)
-    const step = span / Math.max(1, points.length - 1)
-    const index = Math.round((x - (curve.xs[0] ?? 0)) / step)
-    reveal(Math.max(0, Math.min(points.length - 1, index)))
-  }
-
   return (
     <div className="chart-wrap peakline" ref={ref}>
-      <Tooltip state={tip} />
       <svg
         className="chart"
         style={{ overflow: 'visible' }}
@@ -182,18 +147,6 @@ export function PeakLine({ points, color, today }: Props) {
             <circle r={DOT_R} fill={`url(#peak-dot-${id})`} />
           </g>
         </g>
-
-        <rect
-          className="chart__hit"
-          x="0"
-          y="0"
-          width={Math.max(width, 1)}
-          height={HEIGHT}
-          onPointerMove={pick}
-          onPointerDown={pick}
-          onPointerLeave={clear}
-          onPointerCancel={clear}
-        />
       </svg>
     </div>
   )

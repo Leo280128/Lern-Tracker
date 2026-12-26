@@ -193,7 +193,7 @@ export function Today() {
             </p>
           </div>
 
-          <PeakLine points={view.trend} color={store.graphColor} today={today} />
+          <PeakLine points={view.trend} color={store.graphColor} />
         </div>
 
         {/* --- Heute und morgen --- */}
