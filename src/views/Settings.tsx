@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { GRAPH_DEFAULT, useStore } from '../data/store'
+import { useWeather } from '../data/weather'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
 import { GooglePanel } from '../components/GooglePanel'
@@ -25,6 +26,7 @@ import {
   type BackgroundTuning,
 } from '../lib/background'
 import { isDarkTheme } from '../lib/theme'
+import { chosenMood } from '../lib/weather'
 import { ColorPicker } from '../components/ColorPicker'
 import type { BackgroundColors } from '../lib/background'
 
@@ -149,6 +151,8 @@ export function Settings() {
   // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
   const [fine, setFine] = useState(false)
   const [lineFine, setLineFine] = useState(false)
+  /** Über „Ort wählen“ auf der Heute-Seite gekommen: Dann steht die Ortswahl offen. */
+  const [askPlace] = useState(() => window.location.hash.endsWith('/ort'))
   const dark = isDarkTheme(store.settings.theme)
   const mode = dark ? 'dark' : 'light'
   const bgColors = colorsFor(bg, dark)
@@ -156,6 +160,11 @@ export function Settings() {
   /** Die Farben, wie sie gerade gelten — beider Modi. */
   const snapshot = (): BackgroundPreset => ({ light: { ...bg.light }, dark: { ...bg.dark } })
   const glass = bg.kind === 'glass'
+  /** Das Wetter am Himmel gehört zu den Wolken und steckt hinter deren Zahnrad. */
+  const skyFine = bg.on && bg.kind === 'clouds' && fine
+  const wx = useWeather()
+  /** Den Regler für die Flocken gibt es nur, solange es am Himmel schneit. */
+  const snowing = !glass && chosenMood(store.weather.sky, wx.now).snow > 0
   /**
    * „Zurücksetzen“ bleibt beim gewählten Bild. Bei den Wolken nimmt es nur
    * die Regler zurück — die Farben der Scheiben sieht man dort nicht, also
@@ -165,7 +174,7 @@ export function Settings() {
     const regler = tuningPatch(bg.kind, BACKGROUND_DEFAULTS.tuning[bg.kind])
     return glass
       ? { ...regler, light: BACKGROUND_DEFAULTS.light, dark: BACKGROUND_DEFAULTS.dark }
-      : regler
+      : { ...regler, snowSpeed: BACKGROUND_DEFAULTS.snowSpeed }
   }
   /** Die Regler des gewählten Bildes — jedes hat seine eigenen. */
   const tune = activeTuning(bg)
@@ -535,6 +544,16 @@ export function Settings() {
                       hint={tune.speed === 0 ? 'steht still' : undefined}
                       onChange={(speed) => setTune({ speed })}
                     />
+                    {snowing ? (
+                      <Slider
+                        id="bg-snow"
+                        label="Schnee-Tempo"
+                        value={bg.snowSpeed}
+                        range={BACKGROUND_RANGE.snowSpeed}
+                        hint={tune.speed === 0 ? 'steht still, solange das Tempo auf 0 ist' : undefined}
+                        onChange={(snowSpeed) => void store.setBackground({ snowSpeed })}
+                      />
+                    ) : null}
                     <Slider
                       id="bg-scale"
                       label={glass ? 'Falten' : 'Größe'}
@@ -567,7 +586,7 @@ export function Settings() {
 
           {/* Das Wetter am Ort dieses Geräts: für die Karte auf der Heute-Seite
               und für den Wolkenhimmel. */}
-          <WeatherPanel />
+          {skyFine || askPlace ? <WeatherPanel sky={skyFine} askPlace={askPlace} /> : null}
 
           <div className="card">
             <div className="card__head">

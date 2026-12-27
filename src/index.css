@@ -306,6 +306,16 @@ body {
   min-height: 100%;
 }
 
+/* Kein Balken am Fensterrand: Mit angeschlossener Maus stünde er in Safari
+   als weiße Leiste neben dem Himmel. Gescrollt wird wie immer. */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
 body {
   background: var(--plane);
   color: var(--ink);

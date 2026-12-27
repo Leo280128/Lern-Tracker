@@ -14,7 +14,7 @@ function clock(ms: number): string {
 /**
  * Das Wetter oben rechts in der Begrüßungskarte: Symbol, Grad und ein Wort.
  *
- * Ohne Ort führt es in die Einstellungen, statt leer zu bleiben — sonst
+ * Ohne Ort führt es zur Ortswahl in den Einstellungen, statt leer zu bleiben — sonst
  * fände niemand, wo man ihn einträgt.
  */
 export function WeatherBadge() {
@@ -24,7 +24,7 @@ export function WeatherBadge() {
 
   if (!place) {
     return (
-      <a className="wxbadge wxbadge--quiet" href="#/einstellungen" title="Ort für das Wetter wählen">
+      <a className="wxbadge wxbadge--quiet" href="#/einstellungen/ort" title="Ort für das Wetter wählen">
         <WeatherIcon kind="partly" size={72} />
         <span className="wxbadge__text">
           <span className="wxbadge__label">Ort wählen</span>

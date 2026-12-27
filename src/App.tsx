@@ -64,7 +64,8 @@ const MORE_ACTIVE: RouteId[] = ['statistik', 'einstellungen']
 type RouteId = (typeof ROUTES)[number]['id']
 
 function currentRoute(): RouteId {
-  const id = window.location.hash.replace(/^#\/?/, '')
+  // Was nach einem weiteren Schrägstrich steht, geht nur die Seite selbst an.
+  const id = window.location.hash.replace(/^#\/?/, '').split('/')[0]
   return (ROUTES.find((route) => route.id === id)?.id ?? 'heute') as RouteId
 }
 
@@ -78,8 +79,18 @@ function useHashRoute(): RouteId {
   return route
 }
 
+/** Farbe der Titelleiste, wenn die App im Dock liegt: ruhig, passend zum Grund. */
+const TITLEBAR = { light: '#dee0e5', dark: '#141923' }
+
 /** Themewahl auf das Wurzelelement schreiben — das Stylesheet macht den Rest. */
-function useTheme(choice: 'system' | 'light' | 'dark'): void {
+function useTheme(choice: 'system' | 'light' | 'dark', dark: boolean): void {
+  // Die Titelleiste des Fensters fragt sonst das System: Bei hellem macOS
+  // stand über der dunklen App ein weißer Balken.
+  useEffect(() => {
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', dark ? TITLEBAR.dark : TITLEBAR.light)
+    })
+  }, [dark])
   useEffect(() => {
     const root = document.documentElement
     if (choice === 'system') root.removeAttribute('data-theme')
@@ -149,9 +160,10 @@ export function App() {
   // Gleiten erst ab dem zweiten Bild. Beim Laden soll die Pille schon an
   // ihrer Stelle liegen, statt von ganz oben hereinzufahren.
   const [pillMoves, setPillMoves] = useState(false)
-  useTheme(store.settings.theme)
   const focus = useFocusMode()
   const systemDark = useSystemDark()
+  const isDark = isDarkTheme(store.settings.theme, systemDark)
+  useTheme(store.settings.theme, isDark)
   // Das Wetter stellt den Wolkenhimmel ein: das echte am Ort oder eins,
   // das man selbst wählt. Ohne Wetter oder ohne Ort bleibt er, wie er ohne
   // Wetter aussieht.
@@ -183,8 +195,6 @@ export function App() {
       </div>
     )
   }
-
-  const isDark = isDarkTheme(store.settings.theme, systemDark)
 
   const View = ROUTES.find((item) => item.id === route)?.view ?? Today
   const openTasks = store.tasks.filter((task) => task.status !== 'done').length
@@ -229,6 +239,7 @@ export function App() {
               dark={isDark}
               speed={tune.speed}
               scale={tune.scale}
+              snowSpeed={bg.snowSpeed}
               mood={weatherMood}
             />
           ) : (

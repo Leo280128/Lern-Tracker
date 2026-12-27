@@ -1,4 +1,4 @@
-import { compileShader } from './webgl'
+import { createTarget, drawInto, linkProgram, type Target } from './webgl'
 import { RainSim, type Drop } from './raindrops'
 
 /*
@@ -11,7 +11,7 @@ import { RainSim, type Drop } from './raindrops'
  *
  *  1. Der Himmel, einmal gerechnet und als Bild abgelegt.
  *  2. Die Scheibe: klares Glas. Das Auge ist auf das Glas scharf gestellt,
- *     die Landschaft dahinter liegt außerhalb der Schärfe.
+ *     der Himmel dahinter liegt außerhalb der Schärfe.
  *  3. Die Tropfen, jeder als Körper aus Wasser. Für jeden Bildpunkt wird der
  *     Blick an der gewölbten Oberfläche nach dem Brechungsgesetz geknickt.
  *     Daraus folgt der Rest von selbst: Die Welt steht im Tropfen auf dem
@@ -24,8 +24,10 @@ import { RainSim, type Drop } from './raindrops'
 
 /** Ein Bildpunkt der Simulation sind zwei auf dem Schirm. */
 const SIM_SCALE = 0.5
-/** Eine unscharfe Landschaft braucht kaum Bildpunkte. */
+/** Ein unscharfer Himmel braucht kaum Bildpunkte. */
 const BLUR_WIDTH = 240
+/** Wie unscharf: genug für Tiefe, aber die Wolken behalten ihre Form. */
+const SOFT = 0.5
 /** Was die Tropfen sehen: waagerecht fast eins, senkrecht mit klarem Horizont. */
 const ENV_WIDTH = 6
 const ENV_HEIGHT = 48
@@ -174,7 +176,8 @@ const DROP_FRAGMENT = `
   }
 
   // Die Welt draußen, auch dort, wo das Fenster sie nicht zeigt. In einem
-  // Tropfen erkennt man keine Wolken mehr, nur noch: unten Land, oben Himmel.
+  // Tropfen erkennt man keine Wolken mehr, nur noch: oben Himmel, darunter
+  // Boden, der im Fenster selbst nicht zu sehen ist.
   vec3 world(vec2 at) {
     vec3 color = texture2D(u_env, vec2(at.x, clamp(at.y, 0.03, 0.97))).rgb;
     // Ein bedeckter Himmel ist im Zenit am hellsten, darum leuchten Tropfen
@@ -247,34 +250,6 @@ const DROP_FRAGMENT = `
   }
 `
 
-function link(
-  gl: WebGLRenderingContext,
-  vertexSource: string,
-  fragmentSource: string,
-  attributes: string[],
-): WebGLProgram | null {
-  const program = gl.createProgram()
-  const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexSource)
-  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource)
-  if (!program || !vertex || !fragment) return null
-  gl.attachShader(program, vertex)
-  gl.attachShader(program, fragment)
-  attributes.forEach((name, index) => gl.bindAttribLocation(program, index, name))
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    if (!gl.isContextLost()) console.warn('Regenscheibe:', gl.getProgramInfoLog(program))
-    return null
-  }
-  return program
-}
-
-interface Target {
-  texture: WebGLTexture | null
-  frame: WebGLFramebuffer | null
-  width: number
-  height: number
-}
-
 /** Schreibt einen Tropfen in das Feld für die Grafikkarte. */
 export function packDrop(out: Float32Array, at: number, drop: Drop): void {
   const [a, b] = drop.lobes
@@ -328,10 +303,10 @@ export class RainGlass {
     private glassProgram: WebGLProgram,
     private dropProgram: WebGLProgram,
   ) {
-    this.sky = this.target()
-    this.blurA = this.target()
-    this.blurB = this.target()
-    this.env = this.target()
+    this.sky = createTarget(gl)
+    this.blurA = createTarget(gl)
+    this.blurB = createTarget(gl)
+    this.env = createTarget(gl)
     this.instances = gl.createBuffer()
   }
 
@@ -339,9 +314,9 @@ export class RainGlass {
   static create(gl: WebGLRenderingContext, quad: WebGLBuffer): RainGlass | null {
     const ext = gl.getExtension('ANGLE_instanced_arrays')
     if (!ext) return null
-    const blur = link(gl, QUAD_VERTEX, BLUR_FRAGMENT, ['position'])
-    const glass = link(gl, QUAD_VERTEX, GLASS_FRAGMENT, ['position'])
-    const drops = link(gl, DROP_VERTEX, DROP_FRAGMENT, [
+    const blur = linkProgram(gl, QUAD_VERTEX, BLUR_FRAGMENT, ['position'])
+    const glass = linkProgram(gl, QUAD_VERTEX, GLASS_FRAGMENT, ['position'])
+    const drops = linkProgram(gl, DROP_VERTEX, DROP_FRAGMENT, [
       'position',
       'a_place',
       'a_shape',
@@ -352,43 +327,9 @@ export class RainGlass {
     return new RainGlass(gl, quad, ext, blur, glass, drops)
   }
 
-  private texture(): WebGLTexture | null {
-    const gl = this.gl
-    const texture = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    return texture
-  }
-
-  private target(): Target {
-    return { texture: this.texture(), frame: this.gl.createFramebuffer(), width: 0, height: 0 }
-  }
-
-  private into(target: Target, width: number, height: number): void {
-    const gl = this.gl
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-    if (target.width !== width || target.height !== height) {
-      target.width = width
-      target.height = height
-      gl.bindTexture(gl.TEXTURE_2D, target.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      gl.framebufferTexture2D(
-        gl.FRAMEBUFFER,
-        gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,
-        target.texture,
-        0,
-      )
-    }
-    gl.viewport(0, 0, width, height)
-  }
-
   /** Danach zeichnet der Himmel in seine Ablage statt auf den Schirm. */
   beginSky(width: number, height: number): void {
-    this.into(this.sky, width, height)
+    drawInto(this.gl, this.sky, width, height)
   }
 
   /**
@@ -451,18 +392,18 @@ export class RainGlass {
     if (!sim) return
     gl.activeTexture(gl.TEXTURE0)
 
-    // Die Landschaft außerhalb der Schärfe: waagerecht und senkrecht verwischt.
+    // Der Himmel außerhalb der Schärfe: waagerecht und senkrecht verwischt.
     const bw = BLUR_WIDTH
     const bh = Math.max(8, Math.round((bw * height) / width))
-    this.into(this.blurA, bw, bh)
+    drawInto(gl, this.blurA, bw, bh)
     let at = this.use(this.blurProgram, [['u_image', this.sky.texture]])
-    gl.uniform2f(at('u_step'), 1 / bw, 0)
+    gl.uniform2f(at('u_step'), SOFT / bw, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
-    this.into(this.blurB, bw, bh)
+    drawInto(gl, this.blurB, bw, bh)
     at = this.use(this.blurProgram, [['u_image', this.blurA.texture]])
-    gl.uniform2f(at('u_step'), 0, 1 / bh)
+    gl.uniform2f(at('u_step'), 0, SOFT / bh)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
-    this.into(this.env, ENV_WIDTH, ENV_HEIGHT)
+    drawInto(gl, this.env, ENV_WIDTH, ENV_HEIGHT)
     at = this.use(this.blurProgram, [['u_image', this.blurB.texture]])
     gl.uniform2f(at('u_step'), 0.08, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)

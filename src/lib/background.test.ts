@@ -59,6 +59,13 @@ describe('normalizeBackground', () => {
     expect(prefs.dark.color1).toBe(BACKGROUND_DEFAULTS.dark.color1)
   })
 
+  it('kennt das Tempo des Schnees, auch wenn es noch nie gespeichert wurde', () => {
+    expect(normalizeBackground({ kind: 'clouds' }).snowSpeed).toBe(BACKGROUND_DEFAULTS.snowSpeed)
+    expect(normalizeBackground({ snowSpeed: 1.2 }).snowSpeed).toBe(1.2)
+    expect(normalizeBackground({ snowSpeed: 0 }).snowSpeed).toBe(0.1)
+    expect(normalizeBackground({ snowSpeed: 9 }).snowSpeed).toBe(1.5)
+  })
+
   it('überlebt Müll', () => {
     const prefs = normalizeBackground({ speed: 'schnell', light: 42, on: 'ja', kind: 'regen' })
     expect(prefs).toEqual(BACKGROUND_DEFAULTS)
@@ -84,6 +91,13 @@ describe('mergeBackground', () => {
     expect(next.light.color2).toBe(BACKGROUND_DEFAULTS.light.color2)
     expect(next.dark).toEqual(BACKGROUND_DEFAULTS.dark)
     expect(next.tuning).toEqual(BACKGROUND_DEFAULTS.tuning)
+  })
+
+  it('stellt den Schnee, ohne die Wolken anzufassen, und behält ihn', () => {
+    const next = mergeBackground(BACKGROUND_DEFAULTS, { snowSpeed: 0.2 })
+    expect(next.snowSpeed).toBe(0.2)
+    expect(next.tuning).toEqual(BACKGROUND_DEFAULTS.tuning)
+    expect(mergeBackground(next, tuningPatch('clouds', { speed: 1 })).snowSpeed).toBe(0.2)
   })
 
   it('prüft auch das Eingearbeitete', () => {

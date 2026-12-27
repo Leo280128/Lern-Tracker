@@ -30,18 +30,26 @@ const SEARCH_TIMEOUT = 10_000
  * Den Ort sagt man ihm auf zwei Wegen: Stadt suchen, oder das Gerät fragen,
  * wo es ist. Beides landet nur auf diesem Gerät, auf einen Kilometer
  * gerundet.
+ *
+ * Ohne `sky` steht nur die Ortswahl da, denn das Wetter am Himmel sieht man
+ * allein bei den Wolken. Mit `askPlace` ist sie gleich offen und im Blick.
  */
-export function WeatherPanel() {
+export function WeatherPanel({ sky, askPlace }: { sky: boolean; askPlace: boolean }) {
   const store = useStore()
   const wx = useWeather()
   const place = store.weather.place
 
-  const [fine, setFine] = useState(false)
+  const [fine, setFine] = useState(askPlace)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<PlaceHit[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const search = useRef<AbortController | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (askPlace) card.current?.scrollIntoView({ block: 'center' })
+  }, [askPlace])
 
   // Eine Suche, die noch läuft, wenn man die Seite verlässt, soll nichts mehr setzen.
   useEffect(() => () => search.current?.abort(), [])
@@ -109,17 +117,8 @@ export function WeatherPanel() {
     )
   }
 
-  const background = store.background
-  const skyShown = background.on && background.kind === 'clouds'
-
-  // Wer ein Wetter wählt, will es auch sehen: Dann kommt der Wolkenhimmel.
-  const chooseSky = (sky: SkyChoice) => {
-    void store.setWeather({ sky })
-    if (!skyShown && sky !== 'off') void store.setBackground({ on: true, kind: 'clouds' })
-  }
-
   return (
-    <div className="card">
+    <div className="card" ref={card}>
       <div className="card__head">
         <span className="card__title">Wetter</span>
         {place && wx.now ? (
@@ -128,45 +127,46 @@ export function WeatherPanel() {
           </span>
         ) : null}
         <span className="spacer" />
-        <button
-          type="button"
-          className={fine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
-          aria-label="Ort wählen und Hinweise"
-          aria-expanded={fine}
-          onClick={() => setFine((on) => !on)}
-        >
-          <Icon name="gear" size={17} />
-        </button>
+        {sky ? (
+          <button
+            type="button"
+            className={fine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
+            aria-label="Ort wählen und Hinweise"
+            aria-expanded={fine}
+            onClick={() => setFine((on) => !on)}
+          >
+            <Icon name="gear" size={17} />
+          </button>
+        ) : null}
       </div>
 
-      <div className="field">
-        <span className="field__label" id="wx-sky-label">
-          Wetter am Himmel
-        </span>
-        <div className="row row--wrap" role="group" aria-labelledby="wx-sky-label">
-          {SKY_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className="chip"
-              aria-pressed={store.weather.sky === option.value}
-              onClick={() => chooseSky(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
+      {sky ? (
+        <div className="field">
+          <span className="field__label" id="wx-sky-label">
+            Wetter am Himmel
+          </span>
+          <div className="row row--wrap" role="group" aria-labelledby="wx-sky-label">
+            {SKY_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className="chip"
+                aria-pressed={store.weather.sky === option.value}
+                onClick={() => void store.setWeather({ sky: option.value })}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {store.weather.sky === 'live' && !place ? (
+            <span className="stat__hint">
+              Für das echte Wetter fehlt noch ein Ort. Über das Zahnrad bei „Wetter“ wählst du einen.
+            </span>
+          ) : null}
         </div>
-        <span className="stat__hint">
-          {store.weather.sky === 'live' && !place
-            ? 'Für das echte Wetter fehlt noch ein Ort. Über das Zahnrad wählst du einen.'
-            : skyShown
-              ? 'Der Himmel geht weich ins neue Wetter über.'
-              : 'Wirkt beim Hintergrund „Wolken“.'}
-        </span>
-      </div>
+      ) : null}
 
-
-      {fine ? (
+      {fine || !sky ? (
         <div className="bgpanel">
         {place ? (
           <div className="row" style={{ marginBottom: 12 }}>

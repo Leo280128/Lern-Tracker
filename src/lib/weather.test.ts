@@ -276,6 +276,13 @@ describe('skyMood', () => {
     expect(mood.rain).toBe(0)
   })
 
+  it('Sonnenstrahlen gibt es nur bei klarem Himmel und nur am Tag', () => {
+    const clear = { code: 0, kind: 'clear', cloudCover: 0.1 } as const
+    expect(skyMood(now({ ...clear, isDay: true })).sun).toBe(1)
+    expect(skyMood(now({ ...clear, isDay: false })).sun).toBe(0)
+    expect(skyMood(now({ code: 61, kind: 'rain', isDay: true })).sun).toBe(0)
+  })
+
   it('bedeckter Himmel ist zu und grau', () => {
     const mood = skyMood(now())
     expect(mood.cover).toBeGreaterThanOrEqual(0.9)

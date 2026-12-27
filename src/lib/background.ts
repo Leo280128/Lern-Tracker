@@ -51,6 +51,11 @@ export interface BackgroundPrefs {
    * ein dichter Schleier —, macht die Wolken milchig.
    */
   tuning: Record<BackgroundKind, BackgroundTuning>
+  /**
+   * Wie schnell die Flocken fallen, wenn es vor den Wolken schneit. 1 ist so
+   * schnell wie in echt, darunter ist es eine Zeitlupe.
+   */
+  snowSpeed: number
   light: BackgroundColors
   dark: BackgroundColors
 }
@@ -63,6 +68,8 @@ export const BACKGROUND_DEFAULTS: BackgroundPrefs = {
     // Wolken sollen klar stehen: kaum Schleier.
     clouds: { speed: 0.5, scale: 1, veil: 0.1 },
   },
+  // Hinter der Arbeit soll es ganz entspannt schneien.
+  snowSpeed: 0.5,
   // Hell: ein heller Grund, sonst stünde die dunkle Schrift auf Nacht.
   light: { color1: '#aeb8cc', color2: '#eef0f4', color3: '#ffffff' },
   dark: { color1: '#1e3cc8', color2: '#06081e', color3: '#96d7ff' },
@@ -73,6 +80,8 @@ export const BACKGROUND_RANGE = {
   speed: { min: 0, max: 1.5, step: 0.001 },
   scale: { min: 0.4, max: 2.5, step: 0.001 },
   veil: { min: 0, max: 0.9, step: 0.001 },
+  // Nicht bis 0: Flocken, die in der Luft stehen, sähen kaputt aus.
+  snowSpeed: { min: 0.1, max: 1.5, step: 0.001 },
 } as const
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -133,6 +142,12 @@ export function normalizeBackground(value: unknown): BackgroundPrefs {
       glass: tuning(tunings.glass ?? source, BACKGROUND_DEFAULTS.tuning.glass),
       clouds: tuning(tunings.clouds, BACKGROUND_DEFAULTS.tuning.clouds),
     },
+    snowSpeed: clamp(
+      source.snowSpeed,
+      BACKGROUND_DEFAULTS.snowSpeed,
+      BACKGROUND_RANGE.snowSpeed.min,
+      BACKGROUND_RANGE.snowSpeed.max,
+    ),
     light: colors(source.light, BACKGROUND_DEFAULTS.light),
     dark: colors(source.dark, BACKGROUND_DEFAULTS.dark),
   }
@@ -181,7 +196,7 @@ export function samePreset(a: BackgroundPreset, prefs: BackgroundPrefs): boolean
 }
 
 /** Was eine Änderung enthalten darf: Farben und Regler auch einzeln. */
-export type BackgroundPatch = Partial<Pick<BackgroundPrefs, 'on' | 'kind'>> & {
+export type BackgroundPatch = Partial<Pick<BackgroundPrefs, 'on' | 'kind' | 'snowSpeed'>> & {
   tuning?: Partial<Record<BackgroundKind, Partial<BackgroundTuning>>>
   light?: Partial<BackgroundColors>
   dark?: Partial<BackgroundColors>
