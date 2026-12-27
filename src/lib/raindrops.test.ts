@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RainSim, absorb, makeDrop, mulberry32, type Drop } from './raindrops'
+import { MAX_LOBES, MAX_RADIUS, RainSim, absorb, bodyRadius, makeDrop, mulberry32, terminalSpeed, type Drop } from './raindrops'
 
 /** Ein Tropfen an einer bestimmten Stelle, mit festem kritischem Radius. */
 function drop(x: number, y: number, r: number, extra: Partial<Drop> = {}): Drop {
@@ -27,12 +27,13 @@ describe('absorb', () => {
     expect(big.x).toBeCloseTo(3.6, 6)
   })
 
-  it('lässt einen rutschenden Tropfen auf seinem Weg und macht ihn schneller', () => {
+  it('lässt einen rutschenden Tropfen ohne Stoß auf seinem Weg, nur schwerer', () => {
     const big = drop(0, 0, 5, { v: 20 })
     absorb(big, drop(10, 10, 2), mulberry32(1))
     expect(big.x).toBe(0)
     expect(big.y).toBe(0)
-    expect(big.v).toBeGreaterThan(20)
+    expect(big.v).toBe(20)
+    expect(terminalSpeed(big.r, 2)).toBeGreaterThan(terminalSpeed(5, 2))
   })
 
   it('löst einen haftenden Tropfen, der durch das Wasser schwer genug wird', () => {
@@ -160,5 +161,163 @@ describe('Regen', () => {
     sim.resize(200, 400)
     expect(d.x).toBe(100)
     expect(d.y).toBe(200)
+  })
+})
+
+describe('Umriss', () => {
+  it('lässt beim Zusammenfließen nichts springen', () => {
+    const big = drop(0, 0, 4)
+    const small = drop(6, 0, 3)
+    absorb(big, small, mulberry32(1))
+    // Körper und Buckel stehen auf der Scheibe noch, wo die beiden waren.
+    expect(big.x + big.body.x).toBeCloseTo(0, 6)
+    expect(big.x + big.lobes[0]!.x).toBeCloseTo(6, 6)
+  })
+
+  it('bleibt haftend unrund und wird in Fahrt glatt', () => {
+    const sim = new RainSim(400, 4000, 2)
+    const stuck = drop(100, 100, 2.6)
+    absorb(stuck, drop(103, 100, 2), mulberry32(1))
+    const runner = drop(300, 100, 7, { v: 50 })
+    absorb(runner, drop(306, 100, 4), mulberry32(1))
+    sim.drops.push(stuck, runner)
+    run(sim, 1.5)
+    expect(stuck.lobes).toHaveLength(1)
+    expect(runner.lobes).toHaveLength(0)
+  })
+
+  it('zeigt nie mehr Buckel als vorgesehen', () => {
+    const big = drop(0, 0, 4)
+    for (let i = 0; i < 6; i++) absorb(big, drop(4, i, 2), mulberry32(i))
+    expect(big.lobes.length).toBeLessThanOrEqual(MAX_LOBES)
+  })
+
+  it('zieht das Wasser der Buckel vom Körper ab', () => {
+    const big = drop(0, 0, 4)
+    expect(bodyRadius(big)).toBeCloseTo(4, 6)
+    absorb(big, drop(6, 0, 3), mulberry32(1))
+    expect(bodyRadius(big)).toBeLessThan(big.r)
+  })
+})
+
+describe('Schwere', () => {
+  it('kriecht erst und wird dann immer schneller', () => {
+    const sim = new RainSim(400, 6000, 4)
+    const runner = drop(200, 20, 7, { v: 3 })
+    sim.drops.push(runner)
+    const speeds: number[] = []
+    // Etwas Regen auf seinem Weg, wie auf jeder nassen Scheibe.
+    for (let y = 40; y < 900; y += 24) sim.drops.push(drop(200, y, 1.6))
+    for (let i = 0; i < 6; i++) {
+      run(sim, 0.25)
+      speeds.push(runner.v)
+    }
+    expect(speeds[0]).toBeLessThan(55)
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]!)
+  })
+
+  it('wird auch auf leerem Glas schneller und bleibt dann nicht plötzlich stehen', () => {
+    const sim = new RainSim(400, 6000, 4)
+    const runner = drop(200, 20, 7, { v: 3 })
+    sim.drops.push(runner)
+    const speeds: number[] = []
+    for (let i = 0; i < 12; i++) {
+      run(sim, 0.25)
+      speeds.push(runner.v)
+    }
+    const top = speeds.indexOf(Math.max(...speeds))
+    expect(top).toBeGreaterThanOrEqual(2)
+    for (let i = 1; i <= top; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]!)
+    // Er verliert Wasser und wird langsamer, aber allmählich.
+    for (let i = top + 1; i < speeds.length; i++) {
+      expect(speeds[i]).toBeGreaterThan(speeds[i - 1]! * 0.75)
+    }
+  })
+
+  it('gewinnt aus einem alten Wasserfaden nicht mehr Wasser, als er gekostet hat', () => {
+    const runner = drop(50, 50, 6, { v: 80 })
+    const piece = drop(50, 60, 2, { film: true })
+    absorb(runner, piece, mulberry32(1))
+    expect(runner.r).toBeLessThan(Math.sqrt(36 + 4))
+    expect(runner.r).toBeGreaterThan(6)
+  })
+
+  it('stockt unterwegs nicht: kein Bild ohne Bewegung, kein Sprung im Tempo', () => {
+    const sim = new RainSim(400, 3000, 4)
+    const runner = drop(200, 20, 7, { v: 3 })
+    sim.drops.push(runner)
+    for (let i = 0; i < 180; i++) {
+      const { y, v } = runner
+      sim.step(1 / 60, 0)
+      expect(runner.y).toBeGreaterThan(y)
+      expect(Math.abs(runner.v - v)).toBeLessThan(6)
+    }
+  })
+
+  it('zieht schwere Tropfen schneller als leichte', () => {
+    const sim = new RainSim(400, 6000, 4)
+    const light = drop(100, 20, 4.5, { v: 3 })
+    const heavy = drop(300, 20, 9, { v: 3 })
+    sim.drops.push(light, heavy)
+    run(sim, 1.5)
+    expect(heavy.v).toBeGreaterThan(light.v)
+    expect(heavy.y).toBeGreaterThan(light.y)
+  })
+})
+
+describe('Wasser aufnehmen', () => {
+  /** Tempo nach einer Sekunde Fahrt, mit oder ohne Beute auf dem Weg. */
+  const speedAfter = (prey: number) => {
+    const sim = new RainSim(400, 6000, 4)
+    const runner = drop(200, 20, 6, { v: 3 })
+    sim.drops.push(runner)
+    for (let i = 0; i < prey; i++) sim.drops.push(drop(200, 40 + i * 14, 3))
+    run(sim, 1.5)
+    return { v: runner.v, r: runner.r }
+  }
+
+  it('macht ihn schneller, je mehr er verschluckt', () => {
+    const none = speedAfter(0)
+    const some = speedAfter(2)
+    const many = speedAfter(5)
+    expect(some.r).toBeGreaterThan(none.r)
+    expect(many.r).toBeGreaterThan(some.r)
+    expect(some.v).toBeGreaterThan(none.v * 1.1)
+    expect(many.v).toBeGreaterThan(some.v * 1.1)
+  })
+
+  it('lässt das Endtempo etwa mit dem Quadrat der Größe wachsen', () => {
+    expect(terminalSpeed(8, 0) / terminalSpeed(4, 0)).toBeCloseTo(4, 6)
+    expect(terminalSpeed(3, 4)).toBeLessThan(0)
+  })
+})
+
+describe('Größe', () => {
+  it('bleibt auch nach langem Regen im Rahmen', () => {
+    const sim = new RainSim(400, 440, 1)
+    let biggest = 0
+    for (let i = 0; i < 1800; i++) {
+      sim.step(0.05, 1)
+      for (const d of sim.drops) biggest = Math.max(biggest, d.r)
+    }
+    expect(biggest).toBeLessThanOrEqual(MAX_RADIUS)
+    // Und die Scheibe läuft weder leer noch voll.
+    expect(sim.drops.length).toBeGreaterThan(150)
+    expect(sim.drops.length).toBeLessThan(2200)
+  })
+})
+
+describe('Berührung', () => {
+  it('lässt keine Tropfen übereinander liegen', () => {
+    const sim = new RainSim(300, 300, 6)
+    for (let i = 0; i < 600; i++) sim.step(1 / 30, 0.75)
+    const still = sim.drops.filter((d) => d.v === 0)
+    let overlaps = 0
+    still.forEach((a, i) => {
+      for (const b of still.slice(i + 1)) {
+        if (Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 0.8) overlaps++
+      }
+    })
+    expect(overlaps).toBeLessThanOrEqual(2)
   })
 })

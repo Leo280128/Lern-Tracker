@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { formatMinutes } from '../lib/format'
-import { clockSpan, clockValue, formatDateLong, stampFrom, stampPlus, todayKey } from '../lib/date'
+import {
+  clockSpan,
+  clockValue,
+  formatDateLong,
+  splitAtMidnight,
+  stampFrom,
+  stampPlus,
+  todayKey,
+} from '../lib/date'
 import type { Session } from '../data/types'
 import { DurationWheel } from './DurationWheel'
 import { FocusPicker } from './FocusPicker'
@@ -38,6 +46,9 @@ export function SessionSheet({ session, initial, onClose }: Props) {
   // Was in der Liste stehen wird, schon während des Tippens.
   const startStamp = start ? stampFrom(date, start) : null
   const span = startStamp ? clockSpan(startStamp, stampPlus(startStamp, minutes)) : null
+  // Läuft ein neuer Eintrag über Mitternacht, landet jedes Stück an seinem Tag.
+  const dayParts = !session && startStamp ? splitAtMidnight(startStamp, minutes) : []
+  const overMidnight = dayParts.length > 1
 
   const save = async () => {
     if (!subjectId) {
@@ -59,7 +70,11 @@ export function SessionSheet({ session, initial, onClose }: Props) {
       source: session?.source ?? initial?.source,
     }
     if (session) await store.updateSession(session.id, payload)
-    else await store.addSession(payload)
+    else if (started_at && splitAtMidnight(started_at, minutes).length > 1) {
+      for (const part of splitAtMidnight(started_at, minutes)) {
+        await store.addSession({ ...payload, ...part })
+      }
+    } else await store.addSession(payload)
     onClose()
   }
 
@@ -119,6 +134,13 @@ export function SessionSheet({ session, initial, onClose }: Props) {
           <span className="stat__hint">
             {span ?? 'Ohne Uhrzeit steht beim Eintrag nur die Dauer.'}
           </span>
+          {overMidnight ? (
+            <span className="stat__hint">
+              Über Mitternacht: wird auf {dayParts.length} Tage verteilt (
+              {dayParts.map((part) => `${formatMinutes(part.minutes)} am ${formatDateLong(part.date)}`).join(', ')}
+              ).
+            </span>
+          ) : null}
         </div>
 
         <div className="field">

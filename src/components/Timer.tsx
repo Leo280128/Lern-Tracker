@@ -1,12 +1,14 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from './Icon'
 import { Orb } from './Orb'
+import { SoapBubble } from './SoapBubble'
 import { formatMinutes, formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
 import { enterFocus } from '../lib/focusMode'
 import { ORB_HUE } from '../lib/orbColors'
 import { flashOriginOf, flashScreen } from '../lib/screenFlash'
+import { POP_AT_MS } from '../lib/popBubble'
 import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
@@ -39,20 +41,58 @@ export function Timer() {
 
   // Sichtbar, sobald etwas läuft; in der Pause steht er still und tritt
   // zurück, statt ganz zu verschwinden.
-  const orbClass = !snapshot
-    ? 'orb orb--idle'
-    : snapshot.running
-      ? 'orb orb--on'
-      : 'orb orb--on orb--dim'
+  // Beim Verwerfen schimmert um den unveränderten Ring eine Seifenblase und
+  // platzt. Erst im Platzen wird der Timer wirklich gelöscht.
+  const [wobbling, setWobbling] = useState(false)
+  const [bubbleAt, setBubbleAt] = useState<number | null>(null)
+  const popTimer = useRef<number | null>(null)
+  const resetRef = useRef(timer.reset)
+  resetRef.current = timer.reset
+
+  // Wer die Karte im Wackeln verlässt, soll den Timer trotzdem los sein.
+  useEffect(
+    () => () => {
+      if (popTimer.current != null) {
+        window.clearTimeout(popTimer.current)
+        resetRef.current()
+      }
+    },
+    [],
+  )
+
+  const discard = () => {
+    if (wobbling) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      timer.reset()
+      return
+    }
+    setWobbling(true)
+    setBubbleAt(Date.now())
+    popTimer.current = window.setTimeout(() => {
+      popTimer.current = null
+      setWobbling(false)
+      timer.reset()
+    }, POP_AT_MS)
+  }
+
+  const orbClass = [
+    'orb',
+    !snapshot ? 'orb--idle' : snapshot.running ? 'orb--on' : 'orb--on orb--dim',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   const finish = () => {
     if (!snapshot) return
+    // Der Eintrag gehört dem Tag, an dem die Session begann; läuft sie über
+    // Mitternacht, teilt ihn das Speichern auf beide Tage auf.
+    const startedAt = new Date(Date.now() - timer.workSeconds * 1000)
     setPending({
       subject_id: snapshot.subjectId ?? undefined,
-      date: todayKey(),
+      date: todayKey(startedAt),
       minutes: Math.max(1, minutes),
       source: 'timer',
-      started_at: new Date(Date.now() - timer.workSeconds * 1000).toISOString(),
+      started_at: startedAt.toISOString(),
       ended_at: new Date().toISOString(),
     })
     timer.reset()
@@ -87,6 +127,9 @@ export function Timer() {
           <span className={orbClass} aria-hidden="true">
             <Orb active={snapshot != null} running={snapshot?.running ?? false} hue={ORB_HUE} />
           </span>
+          {bubbleAt != null ? (
+            <SoapBubble key={bubbleAt} onDone={() => setBubbleAt(null)} />
+          ) : null}
           <div
             className="timerclock"
             role="img"
@@ -125,7 +168,12 @@ export function Timer() {
               >
                 Eintragen
               </button>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={timer.reset}>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={discard}
+                disabled={wobbling}
+              >
                 Verwerfen
               </button>
             </div>

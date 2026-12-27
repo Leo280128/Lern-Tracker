@@ -2225,6 +2225,30 @@ textarea {
   opacity: 0.4;
 }
 
+/* Größer als der Ring, damit die Tröpfchen Platz haben. */
+.softbubble {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(min(228px, 100%) * 1.7);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.softbubble canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .softbubble {
+    display: none;
+  }
+}
+
 /* Die Uhr steht im Ring, nicht dahinter. */
 .timerclock {
   position: relative;

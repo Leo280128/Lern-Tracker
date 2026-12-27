@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
 import { NEUTRAL_MOOD, type SkyMood } from '../lib/weather'
 import { approach, mixVec3 } from '../lib/ease'
-import { DROP_K, DropCanvas } from '../lib/dropCanvas'
-import { RainSim } from '../lib/raindrops'
+import { RainGlass } from '../lib/rainGlass'
 
 /*
  * Wolken, die über einen blauen Himmel ziehen — der zweite bewegte
@@ -15,9 +14,8 @@ import { RainSim } from '../lib/raindrops'
  * darum ändern die Wolken beim Ziehen langsam ihre Form.
  *
  * Das Wetter greift in dasselbe Bild: mehr oder weniger Wolken, graue
- * statt weißer, Nebel, dazu Streifen von Regen, Flocken von Schnee und bei
- * Regen Tropfen auf einer Scheibe, durch die man den Himmel verkleinert und
- * auf dem Kopf sieht. Ohne `mood` ist es der Himmel ohne Wetter.
+ * statt weißer, Nebel, dazu Streifen von Regen und Flocken von Schnee. Bei
+ * Regen steht davor eine Fensterscheibe, außen nass (`rainGlass`). Ohne `mood` ist es der Himmel ohne Wetter.
  *
  * Die Schleife ist dieselbe wie bei den Scheiben: Sie steht, wenn das Bild
  * steht oder das Fenster im Hintergrund liegt. Weil Wolken weich sind und
@@ -61,12 +59,18 @@ const SKY = {
 
 /** Wolken sind weich: weniger als ein Pixel je Bildpunkt reicht. */
 const DENSITY = 0.75
-/** Bei Regen volle Auflösung: Tropfenränder und Glanzlichter brauchen jeden Bildpunkt. */
-const RAIN_DENSITY = 1
+/** Hinter der nassen Scheibe liegt der Himmel außerhalb der Schärfe. */
+const RAIN_SKY_DENSITY = 0.5
+/** Die Scheibe selbst ist gestochen scharf, aber nie mehr Bildpunkte als das. */
+const RAIN_MAX_PIXELS = 5_800_000
 /** Höchstens so viele Bilder in der Sekunde. */
 const FPS = 30
-/** Die Tropfenfläche im Verhältnis zum Bild. */
-const DROP_SCALE = 0.5
+/** Fallende Tropfen sieht man ruckeln, Wolken nicht. */
+const RAIN_FPS = 60
+/** Kommt das Gerät nicht nach, wird die Scheibe gröber gerechnet, bis hier. */
+const MIN_QUALITY = 0.5
+/** So lange dauert es, bis die Scheibe nass aussieht oder wieder trocken ist. */
+const WET_SECONDS = 1.6
 
 const VERTEX = `
   attribute vec2 position;
@@ -98,12 +102,9 @@ const FRAGMENT = `
   uniform float u_fog;
   uniform float u_rain;
   uniform float u_snow;
-  // Die Tropfen als Höhenkarte und ihre Größe in Bildpunkten.
-  uniform sampler2D u_drops;
-  uniform vec2 u_dropRes;
+  // Hinter der nassen Scheibe liegt unten eine Landschaft im Dunst.
+  uniform float u_land;
   varying vec2 vUv;
-
-  const float DROP_K = ${DROP_K.toFixed(6)};
 
   // Zufall ohne Sinus — der läuft auf manchen Grafikchips bei großen
   // Zahlen aus dem Ruder, und die Zeit wird mit jeder Minute größer.
@@ -142,9 +143,7 @@ const FRAGMENT = `
     return u_resolution.x / max(u_resolution.y, 1.0);
   }
 
-  // Der Himmel mit seinen Wolken, ohne Niederschlag und Korn. Als Funktion,
-  // weil die Tropfen auf der Scheibe ihn an einer anderen Stelle noch
-  // einmal ansehen.
+  // Der Himmel mit seinen Wolken, ohne Niederschlag.
   vec3 sky(vec2 uv) {
     float aspect = aspectOf();
     vec2 p = uv - 0.5;
@@ -188,6 +187,25 @@ const FRAGMENT = `
 
     // Nebel hüllt alles in dasselbe milchige Grau.
     vec3 fogC = mix(u_horizon, u_cloud, 0.6) * (1.0 - 0.3 * u_gloom);
+    if (u_land > 0.001) {
+      // Bei Landregen ist der Himmel eine helle, fast gleichmäßige Decke, die
+      // zum Horizont hin dunkler wird. Einzelne Wolken ahnt man nur.
+      vec3 cover = mix(fogC, vec3(dot(fogC, vec3(0.3, 0.6, 0.1))), 0.35);
+      cover *= mix(0.9, 1.1, smoothstep(0.15, 1.0, uv.y));
+      color = mix(color, cover, 0.65 * u_land);
+
+      // Zwei Höhenzüge mit Bäumen, der hintere blasser. Regenlicht nimmt
+      // ihnen die Farbe bis auf einen Rest Grün.
+      vec3 haze = mix(fogC, color, 0.4);
+      haze = mix(haze, vec3(dot(haze, vec3(0.3, 0.6, 0.1))) * vec3(1.0, 1.0, 0.95), 0.65);
+      float trees = noise(vec2(p.x * 9.0 + 4.0, 2.0)) * 0.05 + noise(vec2(p.x * 26.0, 7.0)) * 0.03;
+      float farLine = 0.15 + 0.02 * sin(p.x * 2.3 + 0.6) + 0.5 * trees;
+      float nearLine = 0.06 + 0.02 * sin(p.x * 3.1 + 2.4) + trees;
+      vec3 farC = haze * vec3(0.85, 0.86, 0.84);
+      vec3 nearC = haze * vec3(0.62, 0.635, 0.6);
+      color = mix(color, farC, u_land * (1.0 - smoothstep(farLine - 0.012, farLine + 0.012, uv.y)));
+      color = mix(color, nearC, u_land * (1.0 - smoothstep(nearLine - 0.012, nearLine + 0.012, uv.y)));
+    }
     color = mix(color, fogC, u_fog * 0.75);
     return color;
   }
@@ -292,77 +310,14 @@ const FRAGMENT = `
     return clamp(alpha, 0.0, 1.0);
   }
 
-  // Die Tropfen kommen aus einer Simulation und liegen als Höhenkarte in
-  // u_drops: schwarz ist trockenes Glas, hell dicke Flüssigkeit. Aus der Höhe
-  // und ihrem Gefälle wird hier die Optik: Das Bild hinter dem Tropfen
-  // erscheint kopfstehend und zusammengedrängt, oben liegt ein dunkler Rand,
-  // unten sammelt sich helles Licht, dazu ein scharfer Glanzpunkt.
-  vec3 glassDrops(vec3 color, vec2 uv, float aspect) {
-    vec2 e = 1.0 / u_dropRes;
-    vec2 hs = texture2D(u_drops, uv).rg;
-    float h = hs.r;
-    // Größe des Tropfens, 0 bis 1 für Radius 0 bis 14 Bildpunkte.
-    float sz = hs.g;
-
-    // Ein weicher Schatten fällt nach unten rechts auf das Glas.
-    float above = texture2D(u_drops, uv + vec2(-1.4, 2.2) * e).r;
-    float shadow = smoothstep(0.03, 0.22, above) * (1.0 - smoothstep(0.02, 0.06, h));
-    color *= 1.0 - shadow * 0.2;
-
-    if (h < 0.006) return color;
-
-    float hl = texture2D(u_drops, uv - vec2(e.x, 0.0)).r;
-    float hr = texture2D(u_drops, uv + vec2(e.x, 0.0)).r;
-    float hd = texture2D(u_drops, uv - vec2(0.0, e.y)).r;
-    float hu = texture2D(u_drops, uv + vec2(0.0, e.y)).r;
-    // Gefälle als reine Steigung: Die Kalotte ist so hoch wie breit, also
-    // hängt es nicht von der Größe des Tropfens ab.
-    vec2 g = vec2(hr - hl, hu - hd) * 0.5 / DROP_K;
-    float gl = length(g);
-    if (gl > 2.6) g *= 2.6 / gl;
-
-    float cover = smoothstep(0.008, 0.032, h);
-
-    // Zum Rand zeigt die Oberfläche nach außen, das Auge sieht von dort die
-    // Mitte der Welt: Der Blick wird nach innen gelenkt. Dicke Tropfen
-    // zeigen mehr als dünne.
-    float reach = 0.012 + 0.2 * sz;
-    vec2 off = g * reach;
-    vec3 seen = sky(clamp(uv + vec2(off.x / aspect, off.y), 0.0, 1.0));
-    float sl = dot(seen, vec3(0.299, 0.587, 0.114));
-    seen = clamp(mix(vec3(sl), seen, 1.2) * 1.04, 0.0, 1.0);
-
-    vec3 n = normalize(vec3(-g, 1.0));
-    vec3 view = vec3(0.0, 0.0, 1.0);
-    vec3 key = normalize(vec3(-0.45, 0.62, 0.64));
-    vec3 fill = normalize(vec3(0.5, -0.55, 0.67));
-    float spec = pow(max(dot(n, normalize(key + view)), 0.0), 54.0);
-    float window = pow(max(dot(n, key), 0.0), 4.0) * 0.1;
-    float glint = pow(max(dot(n, normalize(fill + view)), 0.0), 80.0) * 0.32;
-    float rim = 1.0 - n.z;
-    float shade = spec * 0.9 + window + glint
-                + rim * max(-n.y, 0.0) * 0.55
-                - rim * max(n.y, 0.0) * 0.5
-                - 0.04;
-    // Kleine Tropfen glänzen weniger auffällig als große.
-    shade *= mix(0.4, 1.0, smoothstep(0.06, 0.3, sz));
-    seen = shade >= 0.0 ? seen + vec3(shade) : seen * (1.0 + shade);
-    return mix(color, seen, cover);
-  }
-
   void main() {
     float aspect = aspectOf();
     vec3 color = sky(vUv);
 
     if (u_rain > 0.001) {
       vec3 rainC = mix(u_cloud, vec3(0.88, 0.94, 1.0), 0.6);
-      color = mix(color, rainC, rainStreaks(vUv, aspect) * 0.3);
-      // Die Scheibe ist beschlagen: milchig, blasser, ein wenig heller. Die
-      // Tropfen sind klare Fenster hinein und zeigen die Farben kräftiger.
-      float luma = dot(color, vec3(0.299, 0.587, 0.114));
-      float mist = clamp(u_rain, 0.0, 1.0) * 0.4;
-      color = mix(color, vec3(luma) + 0.05, mist);
-      color = glassDrops(color, vUv, aspect);
+      // Scharf gestellt ist auf die Scheibe; der Regen dahinter ist nur ein Hauch.
+      color = mix(color, rainC, rainStreaks(vUv, aspect) * 0.15);
     }
     if (u_snow > 0.001) {
       vec3 snowC = mix(u_cloud, vec3(1.0), 0.7);
@@ -380,6 +335,9 @@ const FRAGMENT = `
  */
 const shiftFor = (cover: number) =>
   (cover - NEUTRAL_MOOD.cover) * 0.75 + Math.max(0, cover - 0.9) * 2
+
+/** Weicher Anfang, weiches Ende. */
+const smooth = (x: number) => x * x * (3 - 2 * x)
 
 export function CloudSky({
   dark,
@@ -410,6 +368,7 @@ export function CloudSky({
     if (!program || !vertex || !fragment) return
     gl.attachShader(program, vertex)
     gl.attachShader(program, fragment)
+    gl.bindAttribLocation(program, 0, 'position')
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return
     gl.useProgram(program)
@@ -421,9 +380,8 @@ export function CloudSky({
       new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
       gl.STATIC_DRAW,
     )
-    const position = gl.getAttribLocation(program, 'position')
-    gl.enableVertexAttribArray(position)
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
 
     const uniform = (name: string) => gl.getUniformLocation(program, name)
     const u = {
@@ -441,27 +399,63 @@ export function CloudSky({
       fog: uniform('u_fog'),
       rain: uniform('u_rain'),
       snow: uniform('u_snow'),
-      drops: uniform('u_drops'),
-      dropRes: uniform('u_dropRes'),
+      land: uniform('u_land'),
     }
 
-    // Die Höhenkarte der Tropfen: eigene Einheit, nicht gekachelt, weich gefiltert.
-    const dropTexture = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, dropTexture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
-    gl.uniform1i(u.drops, 0)
-    let rainSim: RainSim | null = null
-    const dropCanvas = new DropCanvas()
+    // Die nasse Scheibe entsteht erst, wenn es zum ersten Mal regnet.
+    let glass: RainGlass | null | undefined
+    /** Die Scheibe, solange sie zu sehen ist oder gerade nass wird. */
+    let pane: RainGlass | null = null
+    /** Wie weit die nasse Scheibe eingeblendet ist, 0 bis 1. */
+    let wet = 0
+
+    /** Schärfe der Scheibe, 1 ist voll. Flüssig geht vor scharf. */
+    let quality = 1
+    let frames = 0
+    let spent = 0
+    /** Bildzeit und Schärfe vor den letzten Verkleinerungen, und wie viele es waren. */
+    let before = 0
+    let sharper = 1
+    let steps = 0
+    let fixed = false
+    const watchPace = (ms: number) => {
+      // Lange Pausen (Tab im Hintergrund) sagen nichts über das Tempo.
+      if (fixed || ms > 250) return
+      frames += 1
+      spent += ms
+      if (frames < 60) return
+      const mean = spent / frames
+      frames = 0
+      spent = 0
+      if (mean <= 25) {
+        steps = 0
+        return
+      }
+      // Bilder kommen nur im Takt des Bildschirms: Ein Schritt allein kann
+      // helfen, ohne dass man es sieht. Erst nach zweien wird geurteilt.
+      if (steps >= 2 && mean > before * 0.9) {
+        // Das Gerät deckelt die Bildrate selbst, etwa im Stromsparmodus.
+        // Weniger Bildpunkte bringen dann nichts, also lieber scharf.
+        quality = sharper
+        fixed = true
+        return
+      }
+      if (quality <= MIN_QUALITY) return
+      if (steps === 0 || steps >= 2) {
+        before = mean
+        sharper = quality
+        steps = 0
+      }
+      quality = Math.max(MIN_QUALITY, quality * 0.8)
+      steps += 1
+    }
 
     const resize = () => {
+      const area = Math.max(1, canvas.clientWidth * canvas.clientHeight)
       const dpr =
-        Math.min(window.devicePixelRatio || 1, 1) *
-        (shown.rain > 0.001 ? RAIN_DENSITY : DENSITY)
+        pane
+          ? Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(RAIN_MAX_PIXELS / area)) * quality
+          : Math.min(window.devicePixelRatio || 1, 1) * DENSITY
       const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
       const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
       if (canvas.width !== width || canvas.height !== height) {
@@ -484,7 +478,9 @@ export function CloudSky({
     const KEYS = Object.keys(shown) as (keyof Shown)[]
     const settled = () => {
       const t = target()
-      return KEYS.every((key) => shown[key] === t[key])
+      // Ohne Unterstützung für die Scheibe (null) gibt es nichts abzuwarten.
+      const paneDone = t.rain > 0 ? glass === null || wet === 1 : wet === 0
+      return paneDone && KEYS.every((key) => shown[key] === t[key])
     }
 
     let elapsed = 0
@@ -495,6 +491,7 @@ export function CloudSky({
     let running = false
 
     const draw = (now: number) => {
+      if (last !== null && pane && wet > 0) watchPace(now - last)
       const frameDt = last === null ? 0 : Math.min((now - last) / 1000, 0.1)
       last = now
       const t = target()
@@ -511,10 +508,28 @@ export function CloudSky({
       // Tag und Nacht gehen ineinander über, statt umzuschalten.
       const tone = (key: keyof typeof SKY.light) =>
         mixVec3(hexToVec3(SKY.light[key]), hexToVec3(SKY.dark[key]), shown.night)
+      const raining = t.rain > 0
+      if (raining && glass === undefined && buffer) glass = RainGlass.create(gl, buffer)
+      // Nach dem Regen bleibt sie, bis sie ausgeblendet ist.
+      if (raining || wet > 0) pane = glass ?? null
+      else if (pane) {
+        pane.dry()
+        pane = null
+        frames = spent = steps = 0
+      }
       resize()
+      const skyWidth = Math.max(8, Math.round(canvas.clientWidth * RAIN_SKY_DENSITY))
+      const skyHeight = Math.max(8, Math.round(canvas.clientHeight * RAIN_SKY_DENSITY))
+      if (pane) pane.beginSky(skyWidth, skyHeight)
+
+      gl.useProgram(program)
       gl.uniform1f(u.time, elapsed)
       gl.uniform1f(u.rtime, weatherTime)
-      gl.uniform2f(u.resolution, canvas.width, canvas.height)
+      gl.uniform2f(
+        u.resolution,
+        pane ? skyWidth : canvas.width,
+        pane ? skyHeight : canvas.height,
+      )
       gl.uniform3fv(u.zenith, tone('zenith'))
       gl.uniform3fv(u.horizon, tone('horizon'))
       gl.uniform3fv(u.sun, tone('sun'))
@@ -526,29 +541,24 @@ export function CloudSky({
       gl.uniform1f(u.fog, shown.fog)
       gl.uniform1f(u.rain, shown.rain)
       gl.uniform1f(u.snow, shown.snow)
+      gl.uniform1f(u.land, pane ? smooth(wet) : 0)
 
-      if (shown.rain > 0.001) {
-        // Die Tropfenfläche ist halb so fein wie das Bild: Die Brechung ist
-        // weich, und die Tropfen sind trotzdem scharf genug.
-        const tw = Math.max(8, Math.round(canvas.width * DROP_SCALE))
-        const th = Math.max(8, Math.round(canvas.height * DROP_SCALE))
-        if (!rainSim) {
-          rainSim = new RainSim(tw, th, 1)
-          // Die Scheibe ist schon eine Weile nass, wenn man hinsieht.
-          rainSim.warm(shown.rain, 45)
-        }
-        rainSim.resize(tw, th)
-        rainSim.step(frameDt, shown.rain)
-        dropCanvas.resize(tw, th)
-        dropCanvas.render(rainSim.drops)
-        gl.bindTexture(gl.TEXTURE_2D, dropTexture)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dropCanvas.canvas)
-        gl.uniform2f(u.dropRes, tw, th)
-      } else {
-        // Ohne Regen beginnt die nächste Scheibe frisch.
-        rainSim = null
-      }
       gl.drawArrays(gl.TRIANGLES, 0, 6)
+
+      if (pane) {
+        const { clientWidth, clientHeight } = canvas
+        const ready = pane.step(frameDt, shown.rain, clientWidth, clientHeight, t.rain, still)
+        const change = frameDt / WET_SECONDS
+        if (still) wet = raining ? 1 : 0
+        else wet = Math.min(1, Math.max(0, wet + (raining && ready ? change : raining ? 0 : -change)))
+        const [sr, sg, sb] = tone('sun')
+        const glow = 0.3 - 0.12 * shown.night
+        pane.render(canvas.width, canvas.height, {
+          // Beim Aufziehen und Abklingen blendet die Scheibe weich ein und aus.
+          wet: smooth(wet),
+          glow: [sr * glow, sg * glow, sb * glow],
+        })
+      }
     }
 
     /**
@@ -559,11 +569,11 @@ export function CloudSky({
 
     // Etwas Luft unter dem Abstand zweier Bilder, sonst fällt bei 60 Hz
     // jedes zweite Bild knapp durch und es werden 20 statt 30.
-    const gap = 1000 / FPS - 4
+    const gap = () => 1000 / (pane ? RAIN_FPS : FPS) - 4
 
     const loop = (now: number) => {
       const stop = frozen()
-      if (stop || last === null || now - last >= gap) draw(now)
+      if (stop || last === null || now - last >= gap()) draw(now)
       if (stop) {
         running = false
         last = null
@@ -594,6 +604,7 @@ export function CloudSky({
       cancelAnimationFrame(frame)
       observer.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
+      glass?.dispose()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
       releaseContext(gl, canvas)

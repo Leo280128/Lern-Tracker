@@ -15,6 +15,7 @@ import {
   rangeKeys,
   stampFrom,
   stampPlus,
+  splitAtMidnight,
   startOfMonth,
   startOfWeek,
   weekdayIndex,
@@ -146,5 +147,45 @@ describe('dateHaystack', () => {
     expect(dateHaystack('2026-01-02').toLowerCase()).toContain('2.1.2026')
     expect(dateHaystack('2026-01-02').toLowerCase()).toContain('02.01.2026')
     expect(dateHaystack('2026-01-02').toLowerCase()).not.toContain('1.2.2026')
+  })
+})
+
+describe('splitAtMidnight', () => {
+  it('lässt eine Session am selben Tag ganz', () => {
+    const start = stampFrom('2026-12-10', '14:05') as string
+    const parts = splitAtMidnight(start, 90)
+    expect(parts).toHaveLength(1)
+    expect(parts[0]).toMatchObject({ date: '2026-12-10', minutes: 90 })
+  })
+
+  it('teilt über Mitternacht auf zwei Tage', () => {
+    const start = stampFrom('2026-12-10', '23:40') as string
+    const parts = splitAtMidnight(start, 40)
+    expect(parts.map((p) => [p.date, p.minutes])).toEqual([
+      ['2026-12-10', 20],
+      ['2026-12-11', 20],
+    ])
+    expect(clockSpan(parts[0]!.started_at, parts[0]!.ended_at)).toBe('23:40 – 00:00')
+    expect(clockSpan(parts[1]!.started_at, parts[1]!.ended_at)).toBe('00:00 – 00:20')
+  })
+
+  it('endet genau um Mitternacht ohne leeres Stück', () => {
+    const start = stampFrom('2026-12-10', '23:30') as string
+    expect(splitAtMidnight(start, 30)).toHaveLength(1)
+  })
+
+  it('verteilt eine sehr lange Session auf drei Tage', () => {
+    const start = stampFrom('2026-12-10', '23:00') as string
+    const parts = splitAtMidnight(start, 60 + 24 * 60 + 30)
+    expect(parts.map((p) => [p.date, p.minutes])).toEqual([
+      ['2026-12-10', 60],
+      ['2026-12-11', 24 * 60],
+      ['2026-12-12', 30],
+    ])
+  })
+
+  it('gibt bei Dauer 0 oder ungültigem Beginn nichts zurück', () => {
+    expect(splitAtMidnight('kein Datum', 20)).toEqual([])
+    expect(splitAtMidnight(stampFrom('2026-12-10', '10:00') as string, 0)).toEqual([])
   })
 })

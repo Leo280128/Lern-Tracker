@@ -176,6 +176,49 @@ export function stampPlus(stamp: string, minutes: number): string {
   return new Date(new Date(stamp).getTime() + minutes * 60_000).toISOString()
 }
 
+/** Ein Stück einer Session, das ganz an einem Kalendertag liegt. */
+export interface DayPart {
+  date: ISODate
+  minutes: number
+  started_at: string
+  ended_at: string
+}
+
+/**
+ * Eine Session, die über Mitternacht läuft, auf die Kalendertage aufteilen.
+ *
+ * Jedes Stück gehört dem Tag, an dem es wirklich lag: 23:40 bis 00:20 wird
+ * zu 20 Minuten gestern und 20 Minuten heute. Die Aufteilung folgt der
+ * Ortszeit; Stücke ohne volle Minute fallen weg.
+ */
+export function splitAtMidnight(startStamp: string, minutes: number): DayPart[] {
+  const start = new Date(startStamp)
+  const total = Math.max(0, Math.round(minutes))
+  if (Number.isNaN(start.getTime())) return []
+  const parts: DayPart[] = []
+  let cursor = start
+  let left = total
+  while (left > 0) {
+    const midnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1, 0, 0, 0, 0)
+    const untilMidnight = Math.round((midnight.getTime() - cursor.getTime()) / 60_000)
+    const take = Math.min(left, untilMidnight)
+    if (take > 0) {
+      parts.push({
+        date: dateKey(cursor),
+        minutes: take,
+        started_at: cursor.toISOString(),
+        ended_at: stampPlus(cursor.toISOString(), take),
+      })
+    }
+    left -= take
+    cursor = take === untilMidnight ? midnight : new Date(cursor.getTime() + take * 60_000)
+    // Beginnt der Rest in den letzten Sekunden vor Mitternacht, rundet
+    // untilMidnight auf 0: dann springt der Cursor über die Grenze.
+    if (untilMidnight <= 0) cursor = midnight
+  }
+  return parts
+}
+
 /**
  * Alle Schreibweisen eines Datums in einer Zeichenkette, zum Durchsuchen.
  *
