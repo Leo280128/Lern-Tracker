@@ -1,6 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type {
-  LocalEvent,
   LocalSession,
   LocalSettings,
   LocalSubject,
@@ -12,7 +11,9 @@ const DB_NAME = 'lern-tracker'
 /**
  * Version 2 entfernt den Prüfungs-Speicher. Bestehende Datenbanken müssen
  * ihn beim Öffnen loswerden, sonst bleibt er als Leiche liegen.
- * Version 3 legt die Aufgaben und die Termine an.
+ * Version 3 legt die Aufgaben an. Aus derselben Version kann noch ein
+ * Speicher 'events' mit Terminen liegen: den Kalender gibt es nicht mehr,
+ * gelesen und abgeglichen wird er nicht, gelöscht aber auch nicht.
  */
 const DB_VERSION = 3
 
@@ -42,11 +43,6 @@ interface LernTrackerDB extends DBSchema {
     key: string
     value: LocalTask
     indexes: { by_dirty: number; by_status: string }
-  }
-  events: {
-    key: string
-    value: LocalEvent
-    indexes: { by_dirty: number; by_date: string }
   }
   meta: {
     key: string
@@ -88,12 +84,6 @@ export function getDB(): Promise<IDBPDatabase<LernTrackerDB>> {
           tasks.createIndex('by_dirty', 'dirty')
           tasks.createIndex('by_status', 'status')
         }
-
-        if (!names.contains('events')) {
-          const events = db.createObjectStore('events', { keyPath: 'id' })
-          events.createIndex('by_dirty', 'dirty')
-          events.createIndex('by_date', 'date')
-        }
       },
     })
   }
@@ -105,21 +95,19 @@ export async function readAll(): Promise<{
   sessions: LocalSession[]
   settings: LocalSettings | undefined
   tasks: LocalTask[]
-  events: LocalEvent[]
 }> {
   const db = await getDB()
-  const [subjects, sessions, settingsRows, tasks, events] = await Promise.all([
+  const [subjects, sessions, settingsRows, tasks] = await Promise.all([
     db.getAll('subjects'),
     db.getAll('sessions'),
     db.getAll('settings'),
     db.getAll('tasks'),
-    db.getAll('events'),
   ])
-  return { subjects, sessions, settings: settingsRows[0], tasks, events }
+  return { subjects, sessions, settings: settingsRows[0], tasks }
 }
 
 /** Eine Zeile aus einer der synchronisierten Tabellen. */
-export type AnyLocalRow = LocalSubject | LocalSession | LocalSettings | LocalTask | LocalEvent
+export type AnyLocalRow = LocalSubject | LocalSession | LocalSettings | LocalTask
 
 /**
  * idb kann den Store-Typ nicht mehr auflösen, sobald der Tabellenname erst zur
@@ -140,12 +128,6 @@ export async function putRows(table: SyncTable, rows: AnyLocalRow[]): Promise<vo
   if (rows.length === 0) return
   const db = await loose()
   for (const row of rows) await db.put(table, row)
-}
-
-/** Alle Termine, so wie sie gerade gespeichert sind — gelöschte eingeschlossen. */
-export async function readEvents(): Promise<LocalEvent[]> {
-  const db = await getDB()
-  return db.getAll('events')
 }
 
 export async function getDirty(table: SyncTable): Promise<AnyLocalRow[]> {
@@ -174,13 +156,12 @@ export async function clearDirty(
 
 export async function wipeData(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['subjects', 'sessions', 'settings', 'tasks', 'events'], 'readwrite')
+  const tx = db.transaction(['subjects', 'sessions', 'settings', 'tasks'], 'readwrite')
   await Promise.all([
     tx.objectStore('subjects').clear(),
     tx.objectStore('sessions').clear(),
     tx.objectStore('settings').clear(),
     tx.objectStore('tasks').clear(),
-    tx.objectStore('events').clear(),
     tx.done,
   ])
 }

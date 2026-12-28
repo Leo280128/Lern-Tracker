@@ -36,8 +36,8 @@ interface Props {
 /**
  * Das Jahr als Fläche: ein Kästchen je Tag.
  *
- * Stand früher auf einer eigenen Seite. Die gehört jetzt dem Terminkalender,
- * und die Auswertung steht da, wo die anderen Auswertungen stehen.
+ * Stand früher auf einer eigenen Seite; jetzt steht sie da, wo die anderen
+ * Auswertungen stehen.
  */
 export function YearMap({ counted, countedAll }: Props) {
   const store = useStore()

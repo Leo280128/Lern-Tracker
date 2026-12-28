@@ -4,7 +4,6 @@ import { GRAPH_DEFAULT, useStore } from '../data/store'
 import { useWeather } from '../data/weather'
 import { SubjectEditor } from '../components/SubjectEditor'
 import { SyncPanel } from '../components/SyncPanel'
-import { GooglePanel } from '../components/GooglePanel'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { CountUp } from '../components/CountUp'
 import { DurationWheel } from '../components/DurationWheel'
@@ -342,9 +341,6 @@ export function Settings() {
           </div>
 
           <SyncPanel />
-
-          <GooglePanel />
-
         </div>
         <div className="stack">
           <div className="card">

@@ -62,37 +62,6 @@ export interface Task extends Syncable {
   done_at: Timestamp | null
 }
 
-/* ---------------------------------------------------------------------
-   Termine — der Kalender.
-   ------------------------------------------------------------------ */
-
-export type EventKind = 'exam' | 'deadline' | 'lesson' | 'other'
-
-/**
- * Woher ein Termin stammt. 'local' ist selbst eingetragen, alles andere
- * gehört einem fremden Kalender: der darf hier gelesen, aber nicht
- * umgeschrieben werden, sonst streiten beide Seiten über dieselbe Zeile.
- */
-export type EventSource = 'local' | 'google'
-
-export interface CalEvent extends Syncable {
-  id: string
-  title: string
-  date: ISODate
-  /** 'HH:MM' oder null für einen ganztägigen Termin. */
-  start_time: string | null
-  end_time: string | null
-  kind: EventKind
-  subject_id: string | null
-  location: string
-  note: string
-  source: EventSource
-  /** Schlüssel beim Anbieter, damit ein Abgleich die Zeile wiederfindet. */
-  external_id: string | null
-  /** Welcher Kalender dort — ein Konto hat oft mehrere. */
-  external_calendar: string | null
-}
-
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
 /**
@@ -139,10 +108,9 @@ export type LocalSubject = Subject & LocalFlags
 export type LocalSession = Session & LocalFlags
 export type LocalSettings = Settings & LocalFlags
 export type LocalTask = Task & LocalFlags
-export type LocalEvent = CalEvent & LocalFlags
 
 /** Tabellen, die der Sync abdeckt. */
-export type SyncTable = 'subjects' | 'sessions' | 'settings' | 'tasks' | 'events'
+export type SyncTable = 'subjects' | 'sessions' | 'settings' | 'tasks'
 
 export interface ExportBundle {
   format: 'lern-tracker'
@@ -154,5 +122,4 @@ export interface ExportBundle {
   settings: Settings
   /** Fehlen in einer Datei der Fassung 1 — dann bleibt es beim Bestand. */
   tasks?: Task[]
-  events?: CalEvent[]
 }

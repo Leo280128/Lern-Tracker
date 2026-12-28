@@ -1,5 +1,5 @@
 import type { ISODate, Task, TaskPriority, TaskStatus } from '../data/types'
-import { diffDays } from './date'
+import { addDays, diffDays } from './date'
 
 /**
  * Die drei Spalten des Bretts.
@@ -115,4 +115,15 @@ function formatDay(key: ISODate): string {
 /** Wie viele Aufgaben noch offen sind — die Zahl an der Navigation. */
 export function openCount(tasks: Task[]): number {
   return tasks.filter((t) => t.status !== 'done').length
+}
+
+/**
+ * Was bis morgen fertig sein muss, Überfälliges zuerst — für die Karte
+ * neben der Begrüßung.
+ */
+export function dueByTomorrow<T extends Task>(tasks: T[], today: ISODate): T[] {
+  const tomorrow = addDays(today, 1)
+  return sortTasks(
+    tasks.filter((t) => t.status !== 'done' && t.due !== null && t.due <= tomorrow),
+  ).sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0))
 }

@@ -15,8 +15,8 @@ offline und hält beide Geräte über Supabase auf demselben Stand.
 |---|---|
 | **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Serie mit Ausgleichsregel |
 | **Eintragen** | Wochengitter zum Nachtragen und Korrigieren, Woche für Woche zurückblätterbar |
-| **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde |
-| **Kalender** | Jahres-Heatmap, pro Fach filterbar, Klick auf einen Tag zeigt dessen Einträge |
+| **To do** | Aufgaben mit Fach und Frist in zwei Spalten, Erledigtes im Archiv |
+| **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde, Jahresfläche mit den Einträgen jedes Tages |
 | **Einstellungen** | Fächer, Tagesziele je Wochentag, Pomodoro-Längen, Farbschema, Sync, Export/Import |
 
 Die Daten liegen zuerst immer lokal im Gerät (IndexedDB). Die App funktioniert
@@ -44,7 +44,7 @@ Backup.
 
 ### 2. Konto anlegen und verbinden
 
-1. Die App öffnen → **Mehr** → Abschnitt **Sync zwischen iPad und iMac**.
+1. Die App öffnen → **Einstellungen** → Abschnitt **Sync zwischen iPad und iMac**.
 2. Project URL und anon-Key eintragen, **Verbinden**.
 3. E-Mail und ein Passwort eingeben und einmalig auf **Registrieren** tippen.
    Je nach Projekteinstellung kommt eine Bestätigungsmail; danach **Anmelden**.
@@ -62,24 +62,6 @@ startet sie wie eine echte App im Vollbild und läuft offline.
 
 **iMac (Safari):** App-URL öffnen → Menü *Ablage → Zum Dock hinzufügen*.
 In Chrome: Adressleiste → Installieren-Symbol.
-
-### 4. Google Kalender (optional)
-
-Termine aus dem Google-Kalender lassen sich holen, und mit einem gewählten
-Zielkalender auch eintragen: Einstellungen → *Google Kalender*. Dafür braucht es
-einmalig eine OAuth-Client-ID aus der Google Cloud Console — Schritt für Schritt
-in [docs/google-kalender.md](docs/google-kalender.md).
-
-Ein geholter Termin trägt `source: 'google'` und
-bekommt eine aus Kalender- und Termin-ID **gerechnete** UUID
-(`src/lib/google.ts`), damit iPad und iMac denselben Termin meinen und nicht
-zwei daraus werden. Art und Fach, die man einem geholten Termin hier gibt,
-überlebt das nächste Holen; ein hier weggeworfener Termin kommt nicht zurück.
-
-Der Weg nach Google läuft über ein Postfach im `localStorage`
-(`src/data/google/outbox.ts`): gespeichert wird immer zuerst lokal, geschoben
-wird danach. Scheitert das — kein Netz, Token abgelaufen —, bleibt der Auftrag
-stehen, bis man ihn in den Einstellungen nachschiebt.
 
 ---
 
@@ -121,12 +103,11 @@ Ein Push auf `main` baut und veröffentlicht automatisch über GitHub Actions
 ```
 src/
 ├─ data/          Datenmodell, IndexedDB, Store, Sync
-│  ├─ sync/       Supabase-Client, Konfiguration, Merge-Logik
-│  └─ google/     Google-Anmeldung und Kalender-API (nur lesend)
+│  └─ sync/       Supabase-Client, Konfiguration, Merge-Logik
 ├─ lib/           Datums-, Format-, Statistik- und Palettenfunktionen (rein, getestet)
 ├─ charts/        eigene SVG-Diagramme: Balken/Trend, Verteilungsbalken, Heatmap, Ring
 ├─ components/    Dialoge, Timer, Listen, Editoren
-└─ views/         die sechs Bildschirme
+└─ views/         die fünf Bildschirme
 ```
 
 Die Rechenkerne liegen bewusst in `src/lib` als reine Funktionen — deshalb sind

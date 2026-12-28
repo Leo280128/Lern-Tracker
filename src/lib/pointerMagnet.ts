@@ -29,11 +29,6 @@ const TARGETS = [
 
 const ON = 'is-pointed'
 
-/** Wer das setzt, bleibt liegen — samt allem, was darin steckt. Das
- *  Kalenderblatt etwa: Ein Raster, in dem man Tage und Stunden trifft,
- *  darf sich unter dem Zeiger nicht neigen, sonst zielt man daneben. */
-const OFF = '[data-magnet="off"]'
-
 function clear(element: HTMLElement): void {
   element.classList.remove(ON)
   element.style.removeProperty('--mx')
@@ -78,9 +73,8 @@ export function startPointerMagnet(): () => void {
       if (current) drop()
       return
     }
-    const found =
+    const target =
       event.target instanceof Element ? event.target.closest<HTMLElement>(TARGETS) : null
-    const target = found && found.closest(OFF) ? null : found
     if (target !== current) {
       if (current) clear(current)
       current = target

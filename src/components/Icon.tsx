@@ -2,7 +2,6 @@ type IconName =
   | 'home'
   | 'write'
   | 'chart'
-  | 'calendar'
   | 'flag'
   | 'settings'
   | 'play'
@@ -61,13 +60,6 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M7.8 15.6v-3.2" />
       <path d="M11.9 15.6V8.4" />
       <path d="M16 15.6v-5.4" />
-    </>
-  ),
-  calendar: (
-    <>
-      <rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6" />
-      <path d="M3.6 10h16.8" />
-      <path d="M8.4 3.6v3M15.6 3.6v3" />
     </>
   ),
   flag: (

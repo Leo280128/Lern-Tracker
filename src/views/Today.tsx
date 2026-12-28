@@ -168,8 +168,8 @@ export function Today() {
           <PeakLine points={view.trend} color={store.graphColor} />
         </div>
 
-        {/* --- Heute und morgen --- */}
-        <DayPeek now={now} streak={view.streak.current} />
+        {/* --- Der Tag und was fällig ist --- */}
+        <DayPeek streak={view.streak.current} />
 
         {/* --- Tagesziel --- */}
         <div className="card card--fill">

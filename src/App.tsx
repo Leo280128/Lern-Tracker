@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useStore } from './data/store'
 import { useWeather } from './data/weather'
-import { useGoogleAutoSync } from './data/google/auto'
 import { startSync } from './data/sync/sync'
 import { Icon } from './components/Icon'
 import { SearchBar } from './components/SearchBar'
@@ -11,9 +10,7 @@ import { Today } from './views/Today'
 import { Log } from './views/Log'
 import { Tasks } from './views/Tasks'
 import { Stats } from './views/Stats'
-import { Calendar } from './views/Calendar'
 import { Settings } from './views/Settings'
-import { Sheet } from './components/Sheet'
 import { GlassFold } from './components/GlassFold'
 import { StartFlash } from './components/StartFlash'
 import { FocusMode } from './components/FocusMode'
@@ -32,11 +29,8 @@ const ROUTES = [
   { id: 'heute', label: 'Heute', icon: 'home', view: Today },
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
   { id: 'aufgaben', label: 'To do', icon: 'tasks', view: Tasks },
-  { id: 'kalender', label: 'Kalender', icon: 'calendar', view: Calendar },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
-  // Ohne Eintrag in den Menüs: die Einstellungen öffnen sich über den
-  // Namen oben (Seitenleiste) bzw. über das Blatt hinter „Mehr“.
-  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings, hidden: true },
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings },
 ] as const
 
 /** Überschrift der Seite. */
@@ -44,23 +38,9 @@ const TITLE: Record<string, string> = {
   heute: 'Heute',
   eintragen: 'Eintragen',
   aufgaben: 'To do',
-  kalender: 'Kalender',
   statistik: 'Statistik',
   einstellungen: 'Einstellungen',
 }
-
-/**
- * Sechs Seiten, fünf Plätze in der Leiste unten.
- *
- * Vier davon stehen fest, der fünfte ist ein Knopf, der den Rest in einem
- * Blatt aufklappt. Sieben Symbole nebeneinander wären auf dem Telefon
- * kleiner als eine Fingerkuppe. Die Seitenleiste am großen Bildschirm hat
- * den Platz und zeigt alles.
- */
-const BAR: RouteId[] = ['heute', 'eintragen', 'aufgaben', 'kalender']
-const BEHIND_MORE: RouteId[] = ['statistik']
-/** Seiten, auf denen „Mehr“ unten als aktiv gilt. */
-const MORE_ACTIVE: RouteId[] = ['statistik', 'einstellungen']
 
 type RouteId = (typeof ROUTES)[number]['id']
 
@@ -152,10 +132,8 @@ function initials(name: string): string {
 
 export function App() {
   const store = useStore()
-  useGoogleAutoSync(store)
   const route = useHashRoute()
   const [sheet, setSheet] = useState<{ session?: Session } | null>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [navRef, pill] = useNavPill(route)
   // Die Seitenleiste bekommt ihre eigene Messung: dieselbe Mechanik wie
   // unten, aber ein anderer Streifen mit anderen Höhen.
@@ -262,11 +240,7 @@ export function App() {
 
       {/* --- Seitenleiste: Profil, Navigation, Darstellung --- */}
       <aside className="side">
-        <a
-          className="side__profile"
-          href="#/einstellungen"
-          aria-current={route === 'einstellungen' ? 'page' : undefined}
-        >
+        <div className="side__profile">
           <span className="side__avatar" aria-hidden="true">
             {initials(name)}
           </span>
@@ -278,10 +252,7 @@ export function App() {
                 : 'Noch keine Serie'}
             </span>
           </span>
-          <span className="side__chevron" aria-hidden="true">
-            <Icon name="chevron" size={16} />
-          </span>
-        </a>
+        </div>
 
         {/* Fünf Einträge brauchen keine Zwischenüberschriften: die Gruppen
             kosteten nur Platz und sagten nichts, was die Namen nicht schon
@@ -294,7 +265,7 @@ export function App() {
               style={{ transform: `translateY(${sidePill.top}px)`, height: sidePill.height }}
             />
           ) : null}
-          {ROUTES.filter((item) => !('hidden' in item)).map((item) => (
+          {ROUTES.map((item) => (
             <a
               key={item.id}
               className="side__item"
@@ -343,7 +314,8 @@ export function App() {
         </div>
       </main>
 
-      {/* --- Unten auf Telefon und iPad --- */}
+      {/* --- Unten auf Telefon und iPad: eine schwebende Glasleiste mit
+          allen fünf Seiten, ohne „Mehr“ --- */}
       <nav className="nav" aria-label="Hauptnavigation" ref={navRef}>
         <span
           className="nav__pill"
@@ -359,7 +331,7 @@ export function App() {
               : { opacity: 0 }
           }
         />
-        {ROUTES.filter((item) => BAR.includes(item.id)).map((item) => (
+        {ROUTES.map((item) => (
           <a
             key={item.id}
             className="nav__item"
@@ -378,67 +350,7 @@ export function App() {
             {item.label}
           </a>
         ))}
-        <button
-          type="button"
-          className="nav__item nav__item--btn"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          aria-current={MORE_ACTIVE.includes(route) ? 'page' : undefined}
-          onClick={() => setMoreOpen(true)}
-        >
-          <span className="nav__icon">
-            <Icon name="dots" size={21} />
-          </span>
-          Mehr
-        </button>
       </nav>
-
-      {moreOpen ? (
-        <Sheet title="Mehr" onClose={() => setMoreOpen(false)}>
-          <nav className="morelist" aria-label="Weitere Seiten">
-            <a
-              className="morelist__item morelist__profile"
-              href="#/einstellungen"
-              aria-current={route === 'einstellungen' ? 'page' : undefined}
-              onClick={() => setMoreOpen(false)}
-            >
-              <span className="side__avatar" aria-hidden="true">
-                {initials(name)}
-              </span>
-              <span className="side__who">
-                <span className="side__name">{name || 'Lern-Tracker'}</span>
-                <span className="side__role">Einstellungen</span>
-              </span>
-              <span className="side__chevron" aria-hidden="true">
-                <Icon name="chevron" size={16} />
-              </span>
-            </a>
-            {ROUTES.filter((item) => BEHIND_MORE.includes(item.id)).map((item) => (
-              <a
-                key={item.id}
-                className="morelist__item"
-                href={`#/${item.id}`}
-                aria-current={item.id === route ? 'page' : undefined}
-                onClick={() => setMoreOpen(false)}
-              >
-                <Icon name={item.icon} size={19} />
-                {TITLE[item.id]}
-              </a>
-            ))}
-            <button
-              type="button"
-              className="morelist__item"
-              onClick={() => {
-                void store.updateSettings({ theme: isDark ? 'light' : 'dark' })
-                setMoreOpen(false)
-              }}
-            >
-              <Icon name={isDark ? 'sun' : 'moon'} size={19} />
-              {isDark ? 'Helles Design' : 'Dunkles Design'}
-            </button>
-          </nav>
-        </Sheet>
-      ) : null}
 
       {sheet ? <SessionSheet session={sheet.session} onClose={() => setSheet(null)} /> : null}
     </div>

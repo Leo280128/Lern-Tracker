@@ -7,14 +7,13 @@ import type { LocalSettings, SyncTable } from '../types'
 import { getClient } from './supabase'
 import { latestStamp, mergeRemote, normalizeTimestamps, type Versioned } from './merge'
 
-const TABLES: SyncTable[] = ['subjects', 'sessions', 'settings', 'tasks', 'events']
+const TABLES: SyncTable[] = ['subjects', 'sessions', 'settings', 'tasks']
 /** Worüber der Upsert eine vorhandene Zeile erkennt. */
 const CONFLICT_TARGET: Record<SyncTable, string> = {
   subjects: 'id',
   sessions: 'id',
   settings: 'user_id',
   tasks: 'id',
-  events: 'id',
 }
 
 /** Abgleich-Takt, je nachdem ob das Fenster vorn ist. */
@@ -165,7 +164,6 @@ async function run(): Promise<void> {
       sessions: local.sessions,
       settings: local.settings ? [local.settings] : [],
       tasks: local.tasks,
-      events: local.events,
     }
 
     for (const table of TABLES) {

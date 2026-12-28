@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getMeta, putRows, readAll, readEvents, setMeta, wipeData, type AnyLocalRow } from './db'
+import { getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import {
@@ -21,10 +21,6 @@ import { emitLocalChange, onRemoteChange } from './bus'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
 import { planMove, topOf } from '../lib/tasks'
-import { planImport, toGooglePayload, type ImportWindow } from '../lib/google'
-import { getGoogleConfig } from './google/config'
-import { forget, readOutbox, remember } from './google/outbox'
-import { canWrite, createEvent, hasToken, patchEvent, removeEvent, requestToken } from './google/api'
 import {
   BACKGROUND_DEFAULTS,
   cleanColor,
@@ -43,10 +39,7 @@ import {
 } from '../lib/weather'
 import type { SessionLike } from '../lib/stats'
 import type {
-  CalEvent,
-  EventKind,
   ExportBundle,
-  LocalEvent,
   LocalSession,
   LocalSettings,
   LocalSubject,
@@ -87,24 +80,12 @@ export interface TaskInput {
   note?: string
 }
 
-export interface EventInput {
-  title: string
-  date: string
-  start_time?: string | null
-  end_time?: string | null
-  kind?: EventKind
-  subject_id?: string | null
-  location?: string
-  note?: string
-}
-
 interface StoreState {
   ready: boolean
   subjects: LocalSubject[]
   sessions: LocalSession[]
   settings: LocalSettings
   tasks: LocalTask[]
-  events: LocalEvent[]
   /** Der bewegte Hintergrund. Gehört dem Gerät, fährt nicht im Sync mit. */
   background: BackgroundPrefs
   /** Die Farbe des Verlaufs auf der Startseite. Ebenfalls Sache des Geräts. */
@@ -145,20 +126,6 @@ async function placeStandardTasks(existing: LocalTask[]): Promise<LocalTask[]> {
   return missing.length > 0 ? [...existing, ...missing] : existing
 }
 
-/**
- * Darf dieser Termin nach Google?
- *
- * Nur zwei Fälle: ein hier angelegter Termin, der noch nirgends steht, und
- * ein Termin aus genau dem Kalender, in den diese App schreiben darf. Einen
- * geholten Termin aus einem fremden Kalender rührt sie nicht an.
- */
-function outbound(row: LocalEvent): boolean {
-  const target = getGoogleConfig().writeCalendar
-  if (!target) return false
-  if (!row.external_id) return row.source === 'local'
-  return row.external_calendar === target
-}
-
 export interface StoreApi {
   ready: boolean
   /** Aktive Fächer in Anzeigereihenfolge. */
@@ -176,8 +143,6 @@ export interface StoreApi {
   settings: Settings
   /** Aufgaben ohne die gelöschten, in Spaltenreihenfolge. */
   tasks: Task[]
-  /** Termine ohne die gelöschten, nach Tag und Uhrzeit. */
-  events: CalEvent[]
 
   addSession: (input: SessionInput) => Promise<string>
   updateSession: (id: string, patch: Partial<SessionInput>) => Promise<void>
@@ -192,27 +157,6 @@ export interface StoreApi {
   /** Verschiebt eine Karte in eine Spalte, wahlweise vor eine andere. */
   moveTask: (id: string, status: TaskStatus, before?: string | null) => Promise<void>
   deleteTask: (id: string) => Promise<void>
-
-  addEvent: (input: EventInput) => Promise<string>
-  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
-  deleteEvent: (id: string) => Promise<void>
-  /**
-   * Schiebt wartende Termine nach Google. `interactive` erlaubt das
-   * Google-Fenster — das geht nur aus einem Klick heraus.
-   */
-  pushToGoogle: (interactive: boolean) => Promise<{ sent: number; failed: number }>
-  /** Wie viele Termine noch auf den Weg nach Google warten. */
-  pendingForGoogle: () => number
-
-  /**
-   * Übernimmt den frisch geholten Stand eines fremden Kalenders.
-   * Gibt zurück, was sich geändert hat.
-   */
-  importExternalEvents: (
-    incoming: LocalEvent[],
-    calendars: string[],
-    window: ImportWindow,
-  ) => Promise<{ added: number; changed: number; removed: number }>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
 
@@ -286,7 +230,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     sessions: [],
     settings: defaultSettings(),
     tasks: [],
-    events: [],
     background: BACKGROUND_DEFAULTS,
     graphColor: GRAPH_DEFAULT,
     backgroundPresets: normalizePresets(null),
@@ -315,7 +258,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             sessions: [],
             settings,
             tasks: await placeStandardTasks([]),
-            events: [],
             background,
             graphColor,
             backgroundPresets,
@@ -358,7 +300,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           sessions,
           settings,
           tasks: await placeStandardTasks(data.tasks),
-          events: data.events,
           background,
           graphColor,
           backgroundPresets,
@@ -380,7 +321,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /** Schreibt Zeilen lokal und markiert sie als zu synchronisieren. */
   const commitMany = useCallback(
-    async (table: 'subjects' | 'sessions' | 'tasks' | 'events', rows: AnyLocalRow[]) => {
+    async (table: 'subjects' | 'sessions' | 'tasks', rows: AnyLocalRow[]) => {
       if (rows.length === 0) return
       await putRows(table, rows)
       setState((prev) => {
@@ -398,7 +339,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const commit = useCallback(
-    (table: 'subjects' | 'sessions' | 'tasks' | 'events', row: AnyLocalRow) =>
+    (table: 'subjects' | 'sessions' | 'tasks', row: AnyLocalRow) =>
       commitMany(table, [row]),
     [commitMany],
   )
@@ -418,20 +359,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const subjectById = new Map<string, Subject>(visibleSubjects.map((s) => [s.id, s]))
 
     const tasks = state.tasks.filter((t) => !t.deleted_at)
-    const events = state.events
-      .filter((e) => !e.deleted_at)
-      .sort((a, b) =>
-        a.date !== b.date
-          ? a.date < b.date
-            ? -1
-            : 1
-          : (a.start_time ?? '').localeCompare(b.start_time ?? ''),
-      )
 
     const findSession = (id: string) => state.sessions.find((s) => s.id === id)
     const findSubject = (id: string) => state.subjects.find((s) => s.id === id)
     const findTask = (id: string) => state.tasks.find((t) => t.id === id)
-    const findEvent = (id: string) => state.events.find((e) => e.id === id)
 
     return {
       ready: state.ready,
@@ -442,7 +373,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       running,
       settings: state.settings,
       tasks,
-      events,
 
       async addSession(input) {
         const now = nowStamp()
@@ -603,131 +533,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await commit('tasks', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
       },
 
-      async addEvent(input) {
-        const now = nowStamp()
-        const row: LocalEvent = {
-          id: newId(),
-          title: input.title.trim(),
-          date: input.date,
-          start_time: input.start_time ?? null,
-          end_time: input.end_time ?? null,
-          kind: input.kind ?? 'other',
-          subject_id: input.subject_id ?? null,
-          location: input.location?.trim() ?? '',
-          note: input.note?.trim() ?? '',
-          source: 'local',
-          external_id: null,
-          external_calendar: null,
-          created_at: now,
-          updated_at: now,
-          deleted_at: null,
-          dirty: 1,
-        }
-        await commit('events', row)
-        if (outbound(row)) remember(row.id, 'create')
-        return row.id
-      },
-
-      async updateEvent(id, patch) {
-        const current = findEvent(id)
-        if (!current) return
-        const row: LocalEvent = {
-          ...current,
-          ...patch,
-          title: patch.title === undefined ? current.title : patch.title.trim(),
-          location: patch.location === undefined ? current.location : patch.location.trim(),
-          note: patch.note === undefined ? current.note : patch.note.trim(),
-          updated_at: nowStamp(),
-          dirty: 1,
-        }
-        await commit('events', row)
-        if (outbound(row)) remember(row.id, row.external_id ? 'update' : 'create')
-      },
-
-      async deleteEvent(id) {
-        const current = findEvent(id)
-        if (!current) return
-        const stamp = nowStamp()
-        await commit('events', { ...current, deleted_at: stamp, updated_at: stamp, dirty: 1 })
-        if (outbound(current)) remember(current.id, 'delete')
-      },
-
-      pendingForGoogle() {
-        return readOutbox().length
-      },
-
-      async pushToGoogle(interactive) {
-        const config = getGoogleConfig()
-        const target = config.writeCalendar
-        const entries = readOutbox()
-        if (!config.clientId || !target || entries.length === 0) return { sent: 0, failed: 0 }
-        // Die Termine kommen aus dem Speicher, nicht aus dem Zustand dieses
-        // Objekts: Wer direkt nach dem Anlegen schiebt, hält noch den Stand
-        // von davor in der Hand. Dort fehlte der neue Termin, das Postfach
-        // strich seinen Auftrag als „Termin gibt es nicht mehr“, und er
-        // erreichte Google nie.
-        const stored = new Map((await readEvents()).map((event) => [event.id, event]))
-        // Ohne Klick kein Google-Fenster: dann wird nur geschoben, wenn das
-        // Token ohnehin noch gilt. Der Rest wartet auf den Knopf.
-        if (!interactive && !hasToken(config.clientId)) return { sent: 0, failed: entries.length }
-
-        const token = await requestToken(config.clientId)
-        if (!canWrite()) {
-          throw new Error('Das Anlegen von Terminen wurde nicht erlaubt. Noch einmal verbinden und beide Haken setzen.')
-        }
-
-        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-        const written: LocalEvent[] = []
-        let sent = 0
-        let trouble: Error | null = null
-
-        for (const entry of entries) {
-          const row = stored.get(entry.id)
-          if (!row) {
-            forget(entry.id)
-            continue
-          }
-          try {
-            if (entry.op === 'create') {
-              const external = await createEvent(token, target, toGooglePayload(row, zone))
-              written.push({
-                ...row,
-                external_id: external,
-                external_calendar: target,
-                updated_at: nowStamp(),
-                dirty: 1,
-              })
-            } else if (row.external_id && row.external_calendar) {
-              if (entry.op === 'delete') {
-                await removeEvent(token, row.external_calendar, row.external_id)
-              } else {
-                await patchEvent(token, row.external_calendar, row.external_id, toGooglePayload(row, zone))
-              }
-            }
-            forget(entry.id)
-            sent += 1
-          } catch (problem) {
-            // Beim ersten Ärger aufhören: Ist das Token hin, scheitert auch
-            // der Rest, und jeder Versuch kostet nur Zeit. Was übrig ist,
-            // bleibt im Postfach stehen.
-            trouble = problem instanceof Error ? problem : new Error('Unbekannter Fehler.')
-            break
-          }
-        }
-
-        if (written.length > 0) await commitMany('events', written)
-        if (trouble) throw trouble
-        return { sent, failed: readOutbox().length }
-      },
-
-      async importExternalEvents(incoming, calendars, window) {
-        // Gegen den vollen Bestand geplant, gelöschte Zeilen eingeschlossen:
-        // nur so bleibt ein weggeworfener Termin weggeworfen.
-        const plan = planImport(await readEvents(), incoming, calendars, window, nowStamp())
-        await commitMany('events', plan.rows)
-        return { added: plan.added, changed: plan.changed, removed: plan.removed }
-      },
-
       async updateSettings(patch) {
         const row: LocalSettings = {
           ...state.settings,
@@ -749,7 +554,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           sessions: state.sessions.map(stripLocal) as Session[],
           settings: stripLocal(state.settings) as Settings,
           tasks: state.tasks.map(stripLocal) as Task[],
-          events: state.events.map(stripLocal) as CalEvent[],
         }
       },
 
@@ -777,10 +581,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         await putRows('subjects', mark(keepNewer(bundle.subjects, existing?.subjects)))
         await putRows('sessions', mark(keepNewer(bundle.sessions, existing?.sessions)))
-        // Eine Datei der Fassung 1 kennt weder Aufgaben noch Termine. Dann
-        // bleibt beides, wie es ist — eine fehlende Liste ist keine leere.
+        // Eine Datei der Fassung 1 kennt keine Aufgaben. Dann bleiben sie, wie
+        // sie sind — eine fehlende Liste ist keine leere. Termine aus älteren
+        // Dateien werden übergangen: den Kalender gibt es nicht mehr.
         if (bundle.tasks) await putRows('tasks', mark(keepNewer(bundle.tasks, existing?.tasks)))
-        if (bundle.events) await putRows('events', mark(keepNewer(bundle.events, existing?.events)))
         if (bundle.settings) {
           await putRows('settings', [{ ...normalizeSettings(bundle.settings), dirty: 1 }])
         }
