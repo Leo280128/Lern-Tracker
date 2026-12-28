@@ -3,6 +3,7 @@ import { useStore, type SessionInput } from '../data/store'
 import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
+import { SideTracker } from '../components/SideTracker'
 import {
   addDays,
   endOfWeek,
@@ -216,6 +217,8 @@ export function Log() {
           </div>
         ) : null}
       </div>
+
+      <SideTracker />
 
       {sheet ? (
         <SessionSheet session={sheet.session} initial={sheet.initial} onClose={() => setSheet(null)} />

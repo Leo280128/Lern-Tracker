@@ -12,6 +12,8 @@ interface Props {
   /** Tagesziel je Punkt, in derselben Reihenfolge wie points. */
   goals: number[]
   today?: string
+  /** Was gezählt wird, wenn es nicht die Lernzeit ist. */
+  what?: string
 }
 
 const TOP = 18
@@ -29,7 +31,7 @@ const RADIUS = 5
  * Säulen teilen sich eine Skala, sonst ließen sich die Tage nicht mehr
  * untereinander vergleichen.
  */
-export function WeekBars({ points, goals, today }: Props) {
+export function WeekBars({ points, goals, today, what }: Props) {
   const id = useId().replace(/:/g, '')
   const { ref, width } = useSize<HTMLDivElement>()
   const { tip, show, hide } = useTooltip()
@@ -49,7 +51,7 @@ export function WeekBars({ points, goals, today }: Props) {
         height={TOP + HEIGHT + LABEL_H}
         viewBox={`0 0 ${Math.max(width, 1)} ${TOP + HEIGHT + LABEL_H}`}
         role="img"
-        aria-label={`Lernzeit je Wochentag, Höchstwert ${formatMinutes(peak)}`}
+        aria-label={`${what ?? 'Lernzeit'} je Wochentag, Höchstwert ${formatMinutes(peak)}`}
       >
         <defs>
           <linearGradient id={`week-${id}`} x1="0" y1="1" x2="0" y2="0">
@@ -71,8 +73,8 @@ export function WeekBars({ points, goals, today }: Props) {
               y: 10,
               title: weekdayShort(point.date),
               rows: [
-                { label: 'Gelernt', value: formatMinutes(point.minutes, 'nichts'), color: 'var(--accent)' },
-                { label: 'Ziel', value: formatMinutes(dayGoal, 'keins') },
+                { label: what ?? 'Gelernt', value: formatMinutes(point.minutes, 'nichts'), color: 'var(--accent)' },
+                ...(what ? [] : [{ label: 'Ziel', value: formatMinutes(dayGoal, 'keins') }]),
               ],
             })
 
@@ -140,7 +142,7 @@ export function WeekBars({ points, goals, today }: Props) {
                 height={TOP + HEIGHT + LABEL_H}
                 tabIndex={0}
                 role="button"
-                aria-label={`${weekdayShort(point.date)}: ${formatMinutes(point.minutes, 'nichts gelernt')}`}
+                aria-label={`${weekdayShort(point.date)}: ${formatMinutes(point.minutes, what ? 'nichts' : 'nichts gelernt')}`}
                 onPointerEnter={reveal}
                 onPointerLeave={hide}
                 onFocus={reveal}

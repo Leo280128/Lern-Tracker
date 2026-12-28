@@ -30,7 +30,7 @@ const ROUTES = [
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
   { id: 'aufgaben', label: 'To do', icon: 'tasks', view: Tasks },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
-  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', view: Settings },
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'gear', view: Settings },
 ] as const
 
 /** Überschrift der Seite. */

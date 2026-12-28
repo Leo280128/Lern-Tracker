@@ -376,7 +376,7 @@ export function Settings() {
                 aria-expanded={lineFine}
                 onClick={() => setLineFine((on) => !on)}
               >
-                <Icon name="gear" size={17} />
+                <Icon name="gear" size={20} />
               </button>
             </div>
             <div
@@ -413,7 +413,7 @@ export function Settings() {
                   aria-expanded={fine}
                   onClick={() => setFine((on) => !on)}
                 >
-                  <Icon name="gear" size={17} />
+                  <Icon name="gear" size={20} />
                 </button>
               ) : null}
             </div>
