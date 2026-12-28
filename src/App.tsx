@@ -23,6 +23,7 @@ import { isDarkTheme, useSystemDark } from './lib/theme'
 import { chosenMood } from './lib/weather'
 import { startPointerMagnet } from './lib/pointerMagnet'
 import { useFocusMode } from './lib/focusMode'
+import { setTitlebar } from './lib/titlebar'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
 import type { Session } from './data/types'
@@ -79,18 +80,20 @@ function useHashRoute(): RouteId {
   return route
 }
 
-/** Farbe der Titelleiste, wenn die App im Dock liegt: ruhig, passend zum Grund. */
+/**
+ * Farbe der Titelleiste, wenn die App im Dock liegt, bis das Bild im
+ * Hintergrund seine eigene meldet. Ohne Bild ist es die des Untergrunds.
+ */
 const TITLEBAR = { light: '#dee0e5', dark: '#141923' }
+const PLANE = { light: '#dee0e5', dark: '#08090b' }
 
 /** Themewahl auf das Wurzelelement schreiben — das Stylesheet macht den Rest. */
-function useTheme(choice: 'system' | 'light' | 'dark', dark: boolean): void {
+function useTheme(choice: 'system' | 'light' | 'dark', dark: boolean, moving: boolean): void {
   // Die Titelleiste des Fensters fragt sonst das System: Bei hellem macOS
   // stand über der dunklen App ein weißer Balken.
   useEffect(() => {
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-      meta.setAttribute('content', dark ? TITLEBAR.dark : TITLEBAR.light)
-    })
-  }, [dark])
+    setTitlebar((moving ? TITLEBAR : PLANE)[dark ? 'dark' : 'light'])
+  }, [dark, moving])
   useEffect(() => {
     const root = document.documentElement
     if (choice === 'system') root.removeAttribute('data-theme')
@@ -163,7 +166,7 @@ export function App() {
   const focus = useFocusMode()
   const systemDark = useSystemDark()
   const isDark = isDarkTheme(store.settings.theme, systemDark)
-  useTheme(store.settings.theme, isDark)
+  useTheme(store.settings.theme, isDark, store.background.on)
   // Das Wetter stellt den Wolkenhimmel ein: das echte am Ort oder eins,
   // das man selbst wählt. Ohne Wetter oder ohne Ort bleibt er, wie er ohne
   // Wetter aussieht.
@@ -253,6 +256,9 @@ export function App() {
           )}
         </div>
       ) : null}
+
+      {/* Oben läuft der Grund in die Titelleiste des Fensters aus. */}
+      <div className="barfade" aria-hidden="true" />
 
       {/* --- Seitenleiste: Profil, Navigation, Darstellung --- */}
       <aside className="side">

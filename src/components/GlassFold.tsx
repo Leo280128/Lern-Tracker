@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { TitlebarTint } from '../lib/titlebar'
 import { compileShader, hexToVec3, releaseContext } from '../lib/webgl'
 import { approach, approachVec3, sameVec3 } from '../lib/ease'
 
@@ -199,6 +200,7 @@ export function GlassFold({
       )
     }
 
+    const bar = new TitlebarTint(gl)
     let elapsed = 0
     let last: number | null = null
     let frame = 0
@@ -228,6 +230,7 @@ export function GlassFold({
       gl.uniform1f(u.scale, shown.scale)
       gl.uniform2f(u.resolution, canvas.width, canvas.height)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
+      bar.follow(now, !settled(), frozen())
     }
 
     /**
@@ -268,6 +271,7 @@ export function GlassFold({
       cancelAnimationFrame(frame)
       observer.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
+      bar.release()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
       releaseContext(gl, canvas)

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useStore, type SessionInput } from '../data/store'
 import { GoalRing } from '../charts/GoalRing'
 import { CountUp } from '../components/CountUp'
@@ -25,33 +24,6 @@ import {
   withRunning,
 } from '../lib/stats'
 import type { Session } from '../data/types'
-
-/** Acht Funken, gleichmäßig im Kreis, mit leicht versetztem Start. */
-const SPARKS = Array.from({ length: 8 }, (_, index) => {
-  const angle = (index / 8) * Math.PI * 2
-  return {
-    dx: `${Math.round(Math.cos(angle) * 62)}px`,
-    dy: `${Math.round(Math.sin(angle) * 62)}px`,
-    delay: `${index * 25}ms`,
-  }
-})
-
-function Sparks() {
-  return (
-    <>
-      {SPARKS.map((spark, index) => (
-        <span
-          key={index}
-          className="goalburst__spark"
-          aria-hidden="true"
-          style={
-            { '--dx': spark.dx, '--dy': spark.dy, animationDelay: spark.delay } as CSSProperties
-          }
-        />
-      ))}
-    </>
-  )
-}
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Gute Nacht'
@@ -147,13 +119,13 @@ export function Today() {
   const goal = goalForDate(store.settings.daily_goals, today)
   const progress = goal > 0 ? view.todayMinutes / goal : 0
   const remaining = Math.max(0, goal - view.todayMinutes)
-  // Die Zahl steht jetzt im Ring, also im SVG — dorthin passt kein
-  // <CountUp>-Element. Der Haken dahinter geht aber überall.
-  const countedMinutes = Math.round(useCountUp(view.todayMinutes))
+  const over = Math.round(view.todayMinutes - goal)
+  // Zahl und Licht im Ring wachsen gemeinsam, darum ein Wert für beide.
+  const countedMinutes = useCountUp(view.todayMinutes, 1100)
   const reached = goal > 0 && view.todayMinutes >= goal
 
   // Gefeiert wird der Übergang, nicht der Zustand: wer die Seite öffnet und
-  // sein Ziel längst erreicht hat, bekommt keinen Funkenregen ins Gesicht.
+  // sein Ziel längst erreicht hat, soll nicht jedes Mal ein Aufleuchten sehen.
   const [cheer, setCheer] = useState(false)
   const wasReached = useRef<boolean | null>(null)
   useEffect(() => {
@@ -161,7 +133,7 @@ export function Today() {
     wasReached.current = reached
     if (before !== false || !reached) return
     setCheer(true)
-    const timeout = window.setTimeout(() => setCheer(false), 1100)
+    const timeout = window.setTimeout(() => setCheer(false), 2600)
     return () => window.clearTimeout(timeout)
   }, [reached])
   const name = store.settings.display_name.trim()
@@ -214,29 +186,29 @@ export function Today() {
               übrig ließ. Jetzt füllt ein großer Ring die Mitte und trägt
               die Zahl in sich: ein Blickpunkt statt zweier. */}
           <div className="goalhero">
-            <span className={cheer ? 'goalburst goalburst--on' : 'goalburst'}>
-              <GoalRing
-                progress={progress}
-                size={198}
-                stroke={13}
-                centerText={formatMinutes(countedMinutes)}
-                centerSub={goal > 0 ? `von ${formatMinutes(goal)}` : undefined}
-                centerSize={27}
-                subSize={13}
-                label={`${formatMinutes(view.todayMinutes)} von ${formatMinutes(goal)}`}
-              />
-              {cheer ? <Sparks /> : null}
-            </span>
+            <GoalRing
+              minutes={countedMinutes}
+              goal={goal}
+              running={view.runningMinutes}
+              label={
+                goal > 0
+                  ? `${formatMinutes(view.todayMinutes)} von ${formatMinutes(goal)}`
+                  : formatMinutes(view.todayMinutes)
+              }
+              cheer={cheer}
+            />
             <p className="goalhero__label">
               {goal <= 0
                 ? 'Kein Tagesziel gesetzt'
                 : remaining > 0
                   ? `noch ${formatMinutes(remaining)}`
-                  : 'Ziel erreicht'}
+                  : over > 0
+                    ? `Ziel erreicht, ${formatMinutes(over)} darüber`
+                    : 'Ziel erreicht'}
             </p>
             {view.runningMinutes > 0 ? (
               <p className="stat__hint">
-                davon {formatMinutes(view.runningMinutes)} von der laufenden Stoppuhr
+                {formatMinutes(view.runningMinutes)} davon zählt gerade die Stoppuhr
               </p>
             ) : null}
           </div>

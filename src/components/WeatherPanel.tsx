@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useStore } from '../data/store'
 import { useWeather } from '../data/weather'
-import { Icon } from './Icon'
 import {
   formatTemperature,
   geocodeUrl,
@@ -24,22 +23,23 @@ const SKY_OPTIONS: { value: SkyChoice; label: string }[] = [
 const SEARCH_TIMEOUT = 10_000
 
 /**
- * Die Karte „Wetter“ in den Einstellungen: für welchen Ort, und welches
- * Wetter der Himmel im Hintergrund zeigt — das echte oder ein gewähltes.
+ * Das Wetter in den Einstellungen: welches der Himmel im Hintergrund zeigt —
+ * das echte oder ein gewähltes —, und für welchen Ort.
  *
  * Den Ort sagt man ihm auf zwei Wegen: Stadt suchen, oder das Gerät fragen,
  * wo es ist. Beides landet nur auf diesem Gerät, auf einen Kilometer
  * gerundet.
  *
- * Ohne `sky` steht nur die Ortswahl da, denn das Wetter am Himmel sieht man
- * allein bei den Wolken. Mit `askPlace` ist sie gleich offen und im Blick.
+ * Mit `sky` ist es ein Teil der Karte „Hintergrund“. Ohne steht nur die
+ * Ortswahl da, als eigene Karte, denn das Wetter am Himmel sieht man allein
+ * bei den Wolken. Mit `askPlace` ist sie gleich offen und im Blick.
  */
 export function WeatherPanel({ sky, askPlace }: { sky: boolean; askPlace: boolean }) {
   const store = useStore()
   const wx = useWeather()
   const place = store.weather.place
 
-  const [fine, setFine] = useState(askPlace)
+  const [placing, setPlacing] = useState(askPlace)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<PlaceHit[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -117,131 +117,137 @@ export function WeatherPanel({ sky, askPlace }: { sky: boolean; askPlace: boolea
     )
   }
 
-  return (
-    <div className="card" ref={card}>
-      <div className="card__head">
-        <span className="card__title">Wetter</span>
-        {place && wx.now ? (
-          <span className="stat__hint">
-            {formatTemperature(wx.now.temperature)} · {weatherLabel(wx.now.kind, wx.now.isDay)}
-          </span>
-        ) : null}
-        <span className="spacer" />
-        {sky ? (
+  /** Der Ort: welcher gilt, einen anderen suchen, das Gerät fragen. */
+  const placeForm = (
+    <>
+      {place ? null : (
+        <p className="stat__hint" style={{ marginBottom: 12 }}>
+          Mit einem Ort zeigt die Heute-Seite das Wetter, und der Wolkenhimmel zieht mit.
+        </p>
+      )}
+
+      <form className="row" onSubmit={find} role="search">
+        <input
+          className="input"
+          style={{ flex: 1, minWidth: 0 }}
+          placeholder={place ? 'Anderen Ort suchen' : 'Stadt suchen'}
+          aria-label="Stadt suchen"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <button type="submit" className="btn btn--primary" disabled={busy || query.trim().length < 2}>
+          Suchen
+        </button>
+      </form>
+
+      {hits && hits.length > 0 ? (
+        <div className="wxhits">
+          {hits.map((hit) => (
+            <button
+              key={`${hit.latitude},${hit.longitude},${hit.name}`}
+              type="button"
+              className="btn wxhit"
+              onClick={() => choose(hit)}
+            >
+              <span className="wxhit__name">{hit.name}</span>
+              {hit.detail ? <span className="wxhit__detail">{hit.detail}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="row row--wrap" style={{ marginTop: 10 }}>
+        <button type="button" className="btn btn--sm" onClick={locate} disabled={busy}>
+          Standort verwenden
+        </button>
+        {place ? (
           <button
             type="button"
-            className={fine ? 'btn btn--sm btn--icon btn--primary' : 'btn btn--sm btn--icon'}
-            aria-label="Ort wählen und Hinweise"
-            aria-expanded={fine}
-            onClick={() => setFine((on) => !on)}
+            className="btn btn--sm"
+            onClick={() => void store.setWeather({ place: null })}
           >
-            <Icon name="gear" size={17} />
+            Ort entfernen
           </button>
         ) : null}
       </div>
 
-      {sky ? (
-        <div className="field">
-          <span className="field__label" id="wx-sky-label">
-            Wetter am Himmel
-          </span>
-          <div className="row row--wrap" role="group" aria-labelledby="wx-sky-label">
-            {SKY_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="chip"
-                aria-pressed={store.weather.sky === option.value}
-                onClick={() => void store.setWeather({ sky: option.value })}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          {store.weather.sky === 'live' && !place ? (
-            <span className="stat__hint">
-              Für das echte Wetter fehlt noch ein Ort. Über das Zahnrad bei „Wetter“ wählst du einen.
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {fine || !sky ? (
-        <div className="bgpanel">
-        {place ? (
-          <div className="row" style={{ marginBottom: 12 }}>
-            <div style={{ minWidth: 0 }}>
-              <p className="field__label">Ort</p>
-              <p style={{ margin: 0, fontWeight: 600 }}>{place.name}</p>
-            </div>
-            <span className="spacer" />
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => void store.setWeather({ place: null })}
-            >
-              Entfernen
-            </button>
-          </div>
-        ) : (
-          <p className="stat__hint" style={{ marginBottom: 12 }}>
-            Mit einem Ort zeigt die Heute-Seite das Wetter, und der Wolkenhimmel zieht mit.
-          </p>
-        )}
-
-        <form className="row" onSubmit={find} role="search">
-          <input
-            className="input"
-            style={{ flex: 1, minWidth: 0 }}
-            placeholder={place ? 'Anderen Ort suchen' : 'Stadt suchen'}
-            aria-label="Stadt suchen"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <button type="submit" className="btn btn--primary" disabled={busy || query.trim().length < 2}>
-            Suchen
-          </button>
-        </form>
-
-        {hits && hits.length > 0 ? (
-          <div className="wxhits">
-            {hits.map((hit) => (
-              <button
-                key={`${hit.latitude},${hit.longitude},${hit.name}`}
-                type="button"
-                className="btn wxhit"
-                onClick={() => choose(hit)}
-              >
-                <span className="wxhit__name">{hit.name}</span>
-                {hit.detail ? <span className="wxhit__detail">{hit.detail}</span> : null}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="row row--wrap" style={{ marginTop: 10 }}>
-          <button type="button" className="btn btn--sm" onClick={locate} disabled={busy}>
-            Standort verwenden
-          </button>
-        </div>
-
-        {error ? (
-          <p role="alert" style={{ marginTop: 10, color: 'var(--critical)', fontSize: '0.86rem' }}>
-            {error}
-          </p>
-        ) : null}
-
-        <p className="stat__hint" style={{ marginTop: 14 }}>
-          Der Ort bleibt auf diesem Gerät und fährt nicht mit dem Sync. Für das Wetter geht er auf
-          etwa einen Kilometer gerundet an Open-Meteo. Wetterdaten von{' '}
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Open-Meteo.com
-          </a>{' '}
-          (CC BY 4.0).
+      {error ? (
+        <p role="alert" style={{ marginTop: 10, color: 'var(--critical)', fontSize: '0.86rem' }}>
+          {error}
         </p>
-        </div>
       ) : null}
+
+      <p className="stat__hint" style={{ marginTop: 14 }}>
+        Der Ort bleibt auf diesem Gerät und fährt nicht mit dem Sync. Für das Wetter geht er auf
+        etwa einen Kilometer gerundet an Open-Meteo. Wetterdaten von{' '}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo.com
+        </a>{' '}
+        (CC BY 4.0).
+      </p>
+    </>
+  )
+
+  if (!sky) {
+    return (
+      <div className="card" ref={card}>
+        <div className="card__head">
+          <span className="card__title">Ort für das Wetter</span>
+          {place ? <span className="stat__hint">{place.name}</span> : null}
+        </div>
+        {placeForm}
+      </div>
+    )
+  }
+
+  return (
+    <div className="stack" ref={card}>
+      <div className="field">
+        <span className="field__label" id="wx-sky-label">
+          Wetter am Himmel
+        </span>
+        <div className="row row--wrap" role="group" aria-labelledby="wx-sky-label">
+          {SKY_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="chip"
+              aria-pressed={store.weather.sky === option.value}
+              onClick={() => void store.setWeather({ sky: option.value })}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
+        <div className="row">
+          <div style={{ minWidth: 0 }}>
+            <span className="field__label">Ort</span>
+            <p style={{ margin: 0 }}>
+              {place
+                ? wx.now
+                  ? `${place.name} · ${formatTemperature(wx.now.temperature)}, ${weatherLabel(wx.now.kind, wx.now.isDay)}`
+                  : place.name
+                : store.weather.sky === 'live'
+                  ? 'Für das echte Wetter fehlt noch ein Ort.'
+                  : 'Noch keiner gewählt'}
+            </p>
+          </div>
+          <span className="spacer" />
+          <button
+            type="button"
+            className="btn btn--sm"
+            aria-expanded={placing}
+            onClick={() => setPlacing((on) => !on)}
+          >
+            {placing ? 'Fertig' : place ? 'Ändern' : 'Ort wählen'}
+          </button>
+        </div>
+        {placing ? <div style={{ marginTop: 10 }}>{placeForm}</div> : null}
+      </div>
     </div>
   )
 }

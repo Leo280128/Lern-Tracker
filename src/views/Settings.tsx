@@ -147,12 +147,12 @@ export function Settings() {
 
   const bg = store.background
   const [tuning, setTuning] = useState<keyof BackgroundColors | null>(null)
-  // Die Regler (Tempo, Falten, Schleier) sind eingeklappt, bis man das
-  // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
-  const [fine, setFine] = useState(false)
   const [lineFine, setLineFine] = useState(false)
   /** Über „Ort wählen“ auf der Heute-Seite gekommen: Dann steht die Ortswahl offen. */
   const [askPlace] = useState(() => window.location.hash.endsWith('/ort'))
+  // Die Regler (Wetter, Tempo, Größe, Schleier) sind eingeklappt, bis man das
+  // Zahnrad drückt: man stellt sie selten, und die Karte war damit sehr lang.
+  const [fine, setFine] = useState(askPlace && bg.on && bg.kind === 'clouds')
   const dark = isDarkTheme(store.settings.theme)
   const mode = dark ? 'dark' : 'light'
   const bgColors = colorsFor(bg, dark)
@@ -161,10 +161,10 @@ export function Settings() {
   const snapshot = (): BackgroundPreset => ({ light: { ...bg.light }, dark: { ...bg.dark } })
   const glass = bg.kind === 'glass'
   /** Das Wetter am Himmel gehört zu den Wolken und steckt hinter deren Zahnrad. */
-  const skyFine = bg.on && bg.kind === 'clouds' && fine
+  const clouds = bg.on && bg.kind === 'clouds'
   const wx = useWeather()
   /** Den Regler für die Flocken gibt es nur, solange es am Himmel schneit. */
-  const snowing = !glass && chosenMood(store.weather.sky, wx.now).snow > 0
+  const snowing = clouds && chosenMood(store.weather.sky, wx.now).snow > 0
   /**
    * „Zurücksetzen“ bleibt beim gewählten Bild. Bei den Wolken nimmt es nur
    * die Regler zurück — die Farben der Scheiben sieht man dort nicht, also
@@ -536,6 +536,7 @@ export function Settings() {
 
                 {fine ? (
                   <>
+                    {clouds ? <WeatherPanel sky askPlace={askPlace} /> : null}
                     <Slider
                       id="bg-speed"
                       label="Tempo"
@@ -584,9 +585,9 @@ export function Settings() {
             ) : null}
           </div>
 
-          {/* Das Wetter am Ort dieses Geräts: für die Karte auf der Heute-Seite
-              und für den Wolkenhimmel. */}
-          {skyFine || askPlace ? <WeatherPanel sky={skyFine} askPlace={askPlace} /> : null}
+          {/* Ohne Wolken gibt es am Himmel kein Wetter. Dann steht hier nur der
+              Ort, und nur, wenn die Heute-Seite nach ihm gefragt hat. */}
+          {askPlace && !clouds ? <WeatherPanel sky={false} askPlace /> : null}
 
           <div className="card">
             <div className="card__head">

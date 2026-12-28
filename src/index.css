@@ -507,6 +507,32 @@ textarea {
   background: var(--sky-veil);
 }
 
+/* Liegt die App im Dock, hat ihr Fenster eine Titelleiste, und die trägt
+   die Farbe aus `--bar`. Damit darunter keine Kante steht, beginnt der
+   Grund in derselben Farbe. Auf dem iPad gibt es keine Leiste. */
+.barfade {
+  display: none;
+}
+
+[data-titlebar] .barfade {
+  --fade: linear-gradient(
+    #000,
+    rgba(0, 0, 0, 0.74) 22%,
+    rgba(0, 0, 0, 0.3) 55%,
+    rgba(0, 0, 0, 0.08) 80%,
+    transparent
+  );
+  display: block;
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 150px;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--bar, transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
 /* Ein weicher Farbschleier im Rücken des Titels. In der Vorlage liegt er
    über dem ganzen Kopfbereich, nicht auf einer einzelnen Karte.
    Er sitzt an der Schale, nicht an der Inhaltsspalte: dort begann er
@@ -1640,13 +1666,13 @@ textarea {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 8px;
+  gap: 6px;
   padding: 6px 0 18px;
   text-align: center;
 }
 
 .goalhero__label {
-  margin: 0;
+  margin: 8px 0 0;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--ink-2);
@@ -2144,30 +2170,155 @@ textarea {
   position: relative;
 }
 
-/* ===== Fortschrittsring ============================================ */
-.ring {
+/* ===== Der Ring für das Tagesziel ===================================
+   Eine Rinne aus Glas, in die Karte eingelassen, die sich mit Licht
+   füllt. Aufbau und Bedeutung stehen in GoalRing.tsx. */
+.goalring {
+  /* Vom Anfang des Tages bis zur Spitze: Das Licht wird heller. */
+  --ring-tail: #a9ccfb;
+  --ring-head: #1f74f5;
+  --ring-dark: rgba(18, 26, 44, 0.26);
+  --ring-bright: rgba(255, 255, 255, 0.95);
+  --ring-shade: #0d4bb8;
+  --ring-glow: 0.5;
+  position: relative;
+  display: grid;
+  place-items: center;
   flex: 0 0 auto;
-  /* Der Schein des laufenden Timers liegt außerhalb des Rings; ohne das
-     hier schnitte ihn der SVG-Rahmen genau an der Linie ab. */
+}
+
+:root[data-theme='dark'] .goalring {
+  --ring-tail: #1d4c94;
+  --ring-head: #a4d0ff;
+  --ring-dark: rgba(0, 0, 0, 0.55);
+  --ring-bright: rgba(255, 255, 255, 0.24);
+  --ring-shade: #000c26;
+  --ring-glow: 0.6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .goalring {
+    --ring-tail: #1d4c94;
+    --ring-head: #a4d0ff;
+    --ring-dark: rgba(0, 0, 0, 0.55);
+    --ring-bright: rgba(255, 255, 255, 0.24);
+    --ring-shade: #000c26;
+    --ring-glow: 0.6;
+  }
+}
+
+.goalring svg {
+  grid-area: 1 / 1;
+  display: block;
+  /* Der Schein reicht über den Rahmen hinaus. */
   overflow: visible;
 }
 
-.ring__track {
+.goalring__track {
   stroke: var(--track);
 }
 
-.ring__fill {
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+.goalring__dark {
+  stop-color: var(--ring-dark);
 }
 
-/* Eine weichgezeichnete Kopie des Bogens, die hinter ihm liegt. Billiger
-   als ein animierter drop-shadow: die Unschärfe wird einmal gerechnet,
-   bewegt wird nur noch die Deckkraft. */
-.ring__glow {
-  display: none;
+.goalring__bright {
+  stop-color: var(--ring-bright);
+}
+
+.goalring__shade {
+  stop-color: var(--ring-shade);
+}
+
+.goalring__shade:first-child {
+  stop-opacity: 0.55;
+}
+
+.goalring__hour,
+.goalring__goal {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
   stroke-linecap: round;
-  filter: blur(6px);
+  opacity: 0.55;
+}
+
+.goalring__goal {
+  stroke: var(--ink);
+  opacity: 0.8;
+}
+
+.goalring__sweep path {
+  stroke: color-mix(in oklab, var(--ring-head) var(--at), var(--ring-tail));
+}
+
+.goalring__head {
+  stroke: var(--ring-head);
+}
+
+/* Was die Stoppuhr gerade dazulegt, leuchtet und atmet dabei langsam. */
+.goalring__glow {
+  stroke: var(--ring-head);
+  opacity: var(--ring-glow);
+  animation: ring-breathe 5.2s ease-in-out infinite;
+}
+
+.goalring__cheer {
+  stroke: var(--ring-head);
+  animation: ring-cheer 2.6s ease-in-out both;
+}
+
+@keyframes ring-breathe {
+  50% {
+    opacity: calc(var(--ring-glow) * 0.55);
+  }
+}
+
+/* Einmal, wenn das Ziel fällt: Der ganze Ring leuchtet auf und wieder ab. */
+@keyframes ring-cheer {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.goalring__center {
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.goalring__value {
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.goalring__value b {
+  font-size: 2.35rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.goalring__value small {
+  margin-left: 3px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.goalring__value small + b {
+  margin-left: 8px;
+}
+
+.goalring__of {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 /* ===== Der wabernde Ring hinter dem Timer ==========================
@@ -4173,29 +4324,6 @@ a.wxbadge--quiet:hover {
   }
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035);
-  }
-}
-
-/* Ein Funke fliegt nach außen und verglüht. Richtung und Weite stehen
-   als --dx/--dy am einzelnen Punkt. */
-@keyframes spark-out {
-  from {
-    opacity: 0.95;
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.25);
-  }
-}
-
 /* ----- Seitenwechsel und Seitenaufbau --------------------------------
    Nicht die Seite als Ganzes gleitet herein, sondern jeder Block für
    sich, von oben nach unten versetzt. Der Schlüssel am Container ist die
@@ -4478,57 +4606,6 @@ a.wxbadge--quiet:hover {
   transform-box: fill-box;
   transform-origin: center;
   animation: cell-in 0.34s var(--ease-out) both;
-}
-
-/* ----- Ring und Timer -----------------------------------------------
-   Solange die Zeit läuft, atmet der Ring und glüht dabei. Die beiden
-   Perioden sind ungleich, damit das Glühen nicht im Takt des Atmens
-   sitzt — sonst wirkt es wie ein Blinken. */
-.ring--pulse {
-  animation: breathe 3.4s ease-in-out infinite;
-}
-
-.ring--pulse .ring__glow {
-  display: block;
-  animation: glow-pulse 2.3s ease-in-out infinite;
-}
-
-@keyframes glow-pulse {
-  0%,
-  100% {
-    opacity: 0.3;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-/* ----- Belohnung beim Tagesziel -------------------------------------
-   Einmal, wenn das Ziel fällt — nicht bei jedem Klick danach. */
-.goalburst {
-  position: relative;
-  display: inline-flex;
-}
-
-.goalburst--on .ring {
-  animation: pop 0.62s var(--ease-spring);
-}
-
-.goalburst__spark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 999px;
-  background: var(--good);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.goalburst--on .goalburst__spark {
-  animation: spark-out 0.95s var(--ease-out) both;
 }
 
 /* ----- Eingabefenster ------------------------------------------------ */

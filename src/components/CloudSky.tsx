@@ -4,6 +4,7 @@ import { NEUTRAL_MOOD, type SkyMood } from '../lib/weather'
 import { approach, mixVec3 } from '../lib/ease'
 import { RainGlass } from '../lib/rainGlass'
 import { SnowField } from '../lib/snowField'
+import { TitlebarTint } from '../lib/titlebar'
 import { SUN_AT, SUN_REACH, SunRays } from '../lib/sunRays'
 
 /*
@@ -392,6 +393,7 @@ export function CloudSky({
 
     // Und die Strahlen, sobald die Sonne scheint.
     let rays: SunRays | null | undefined
+    const bar = new TitlebarTint(gl)
 
     /** Schärfe der Scheibe, 1 ist voll. Flüssig geht vor scharf. */
     let quality = 1
@@ -593,6 +595,7 @@ export function CloudSky({
           glow: [sr * glow, sg * glow, sb * glow],
         })
       }
+      bar.follow(now, !settled(), frozen())
     }
 
     /**
@@ -641,6 +644,7 @@ export function CloudSky({
       glass?.dispose()
       snowfield?.dispose()
       rays?.dispose()
+      bar.release()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
       releaseContext(gl, canvas)
