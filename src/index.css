@@ -1678,10 +1678,6 @@ textarea {
   color: var(--ink-2);
 }
 
-.goalhero .stat__hint {
-  margin: 0;
-}
-
 /* ===== Kennzahlen ================================================== */
 .hero {
   display: flex;

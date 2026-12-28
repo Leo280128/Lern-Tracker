@@ -206,11 +206,6 @@ export function Today() {
                     ? `Ziel erreicht, ${formatMinutes(over)} darüber`
                     : 'Ziel erreicht'}
             </p>
-            {view.runningMinutes > 0 ? (
-              <p className="stat__hint">
-                {formatMinutes(view.runningMinutes)} davon zählt gerade die Stoppuhr
-              </p>
-            ) : null}
           </div>
         </div>
 
