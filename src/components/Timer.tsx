@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useStore } from '../data/store'
 import { Icon } from './Icon'
 import { Orb } from './Orb'
@@ -13,6 +13,13 @@ import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
 import type { TimerSnapshot } from '../data/types'
+
+/** Der Schein geht vom Knopf aus, auf den man gerade getippt hat. */
+function flashFrom(event: MouseEvent<HTMLElement>) {
+  flashScreen(
+    flashOriginOf(event.currentTarget.getBoundingClientRect(), window.innerWidth, window.innerHeight),
+  )
+}
 
 export function Timer() {
   const store = useStore()
@@ -149,7 +156,14 @@ export function Timer() {
                 <Icon name="pause" size={16} /> Pause
               </button>
             ) : (
-              <button type="button" className="btn btn--sm btn--primary" onClick={timer.resume}>
+              <button
+                type="button"
+                className="btn btn--sm btn--primary"
+                onClick={(event) => {
+                  timer.resume()
+                  flashFrom(event)
+                }}
+              >
                 <Icon name="play" size={15} /> Weiter
               </button>
             )}
@@ -177,14 +191,7 @@ export function Timer() {
               className="btn btn--primary"
               onClick={(event) => {
                 timer.start(null, null)
-                // Der Schein geht vom Knopf aus, auf den man gerade getippt hat.
-                flashScreen(
-                  flashOriginOf(
-                    event.currentTarget.getBoundingClientRect(),
-                    window.innerWidth,
-                    window.innerHeight,
-                  ),
-                )
+                flashFrom(event)
               }}
             >
               <Icon name="play" size={15} /> Start

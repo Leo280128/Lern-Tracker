@@ -10,14 +10,12 @@ import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
-import { WeatherBadge } from '../components/WeatherBadge'
 import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import {
   dailySeries,
   filterRange,
   goalForDate,
-  goalStreak,
   projection,
   sumMinutes,
   weekGoal,
@@ -73,7 +71,6 @@ export function Today() {
       dailySeries(counted, addDays(weekFrom, -7), addDays(weekTo, -7)),
     )
 
-    const streak = goalStreak(counted, (date) => goalForDate(goals, date), today)
     const forecast = projection(weekPoints, weekTarget, today)
     const trend = dailySeries(counted, addDays(today, -13), today)
 
@@ -90,7 +87,6 @@ export function Today() {
       weekGoals: weekPoints.map((p) => goalForDate(goals, p.date)),
       weekFrom,
       weekTo,
-      streak,
       forecast,
       trend,
     }
@@ -150,9 +146,6 @@ export function Today() {
             <span className="card__title">Verlauf</span>
           </div>
 
-          {/* Das Wetter sitzt oben rechts, wo die Karte sonst leer bleibt. */}
-          <WeatherBadge />
-
           <div className="greet">
             <h1 className="greet__title">
               {greeting(now.getHours())}
@@ -168,8 +161,8 @@ export function Today() {
           <PeakLine points={view.trend} color={store.graphColor} />
         </div>
 
-        {/* --- Der Tag und was fällig ist --- */}
-        <DayPeek streak={view.streak.current} />
+        {/* --- Der Tag und sein Wetter --- */}
+        <DayPeek />
 
         {/* --- Tagesziel --- */}
         <div className="card card--fill">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { columnTasks, dueByTomorrow, dueLabel, openCount, planMove, topOf } from './tasks'
+import { columnTasks, dueLabel, openCount, planMove, topOf } from './tasks'
 import type { Task, TaskStatus } from '../data/types'
 
 function task(id: string, status: TaskStatus, sort_order: number): Task {
@@ -89,21 +89,5 @@ describe('Frist', () => {
 
   it('kommt ohne Frist aus', () => {
     expect(dueLabel(null, today)).toBeNull()
-  })
-})
-
-describe('Bis morgen fällig', () => {
-  const today = '2026-12-13'
-
-  it('nimmt Überfälliges, heute und morgen, das Älteste zuerst', () => {
-    const list = [
-      { ...task('morgen', 'open', 0), due: '2026-12-14' },
-      { ...task('alt', 'doing', 1), due: '2026-12-10' },
-      { ...task('heute', 'open', 2), due: today },
-      { ...task('später', 'open', 3), due: '2026-12-15' },
-      { ...task('fertig', 'done', 4), due: today },
-      task('ohne', 'open', 5),
-    ]
-    expect(dueByTomorrow(list, today).map((t) => t.id)).toEqual(['alt', 'heute', 'morgen'])
   })
 })

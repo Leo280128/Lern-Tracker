@@ -77,12 +77,32 @@ export interface WeatherNow {
   wind: number
 }
 
+/** Das Wetter zu einer vollen Stunde. */
+export interface WeatherHour {
+  /** Beginn der Stunde, in Millisekunden. */
+  at: number
+  temperature: number
+  kind: SkyKind
+  isDay: boolean
+  /** Regenwahrscheinlichkeit in Prozent. */
+  chance: number
+}
+
+/** Höchst- und Tiefstwert des heutigen Tages. */
+export interface WeatherDay {
+  high: number
+  low: number
+}
+
 /** Was zwischen den Starts im Speicher bleibt. */
 export interface WeatherCache {
   latitude: number
   longitude: number
   fetchedAt: number
   now: WeatherNow
+  /** Die nächsten Stunden; null bei einem Stand aus der Zeit davor. */
+  hours: WeatherHour[] | null
+  day: WeatherDay | null
 }
 
 /** So lange gilt ein geholter Stand als frisch. */
@@ -173,6 +193,12 @@ export function forecastUrl(latitude: number, longitude: number): string {
     latitude: String(roundCoord(latitude)),
     longitude: String(roundCoord(longitude)),
     current: 'temperature_2m,weather_code,is_day,cloud_cover,wind_speed_10m',
+    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability',
+    // Ein ganzer Tag, damit auch ein älterer Stand noch Stunden vor sich hat.
+    forecast_hours: '24',
+    daily: 'temperature_2m_max,temperature_2m_min',
+    forecast_days: '1',
+    timeformat: 'unixtime',
     timezone: 'auto',
   })
   return `${FORECAST}?${query}`
@@ -218,6 +244,66 @@ export function parseForecast(json: unknown): WeatherNow | null {
   })
 }
 
+/** Die Stunden aus der Antwort. Was sich nicht lesen lässt, fällt weg. */
+export function parseHours(json: unknown): WeatherHour[] {
+  const hourly = (json as { hourly?: Record<string, unknown> } | null)?.hourly
+  if (!hourly || !Array.isArray(hourly.time)) return []
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+  const temperatures = list(hourly.temperature_2m)
+  const codes = list(hourly.weather_code)
+  const days = list(hourly.is_day)
+  const chances = list(hourly.precipitation_probability)
+  const hours: WeatherHour[] = []
+  hourly.time.forEach((time: unknown, index) => {
+    const temperature = temperatures[index]
+    const code = codes[index]
+    if (!finite(time) || !finite(temperature) || !finite(code)) return
+    const chance = chances[index]
+    hours.push({
+      at: time * 1000,
+      temperature,
+      kind: kindFromCode(code),
+      isDay: days[index] !== 0,
+      chance: finite(chance) ? chance : 0,
+    })
+  })
+  return hours
+}
+
+function cleanDay(value: unknown): WeatherDay | null {
+  const { high, low } = (value ?? {}) as Partial<WeatherDay>
+  return finite(high) && finite(low) ? { high, low } : null
+}
+
+/** Höchst- und Tiefstwert aus der Antwort. */
+export function parseDay(json: unknown): WeatherDay | null {
+  const daily = (json as { daily?: Record<string, unknown[]> } | null)?.daily
+  return cleanDay({
+    high: daily?.temperature_2m_max?.[0],
+    low: daily?.temperature_2m_min?.[0],
+  })
+}
+
+function cleanHours(value: unknown): WeatherHour[] | null {
+  if (!Array.isArray(value)) return null
+  return value.filter(
+    (hour): hour is WeatherHour =>
+      finite(hour?.at) && finite(hour.temperature) && SKY_KINDS.includes(hour.kind),
+  )
+}
+
+/** Die Stunden, die noch kommen. Davor steht schon „Jetzt“. */
+export function upcomingHours(hours: WeatherHour[], nowMs: number): WeatherHour[] {
+  return hours.filter((hour) => hour.at > nowMs)
+}
+
+const WET: readonly SkyKind[] = ['drizzle', 'rain', 'snow', 'storm']
+
+/** Die Regenwahrscheinlichkeit auf Zehner, und nur, wo etwas fällt; sonst 0. */
+export function rainChance(kind: SkyKind, chance = 0): number {
+  return WET.includes(kind) ? Math.round(chance / 10) * 10 : 0
+}
+
 /** Ein Treffer der Ortssuche: der Ort selbst und eine Zeile zum Unterscheiden. */
 export interface PlaceHit extends WeatherPlace {
   detail: string
@@ -249,6 +335,8 @@ export function cacheMatches(cache: WeatherCache, place: WeatherPlace): boolean 
 }
 
 export function cacheFresh(cache: WeatherCache, nowMs: number): boolean {
+  // Ein Stand ohne Stunden stammt von vor dem Verlauf: zeigen ja, behalten nein.
+  if (!cache.hours) return false
   return nowMs - cache.fetchedAt >= 0 && nowMs - cache.fetchedAt < WEATHER_MAX_AGE
 }
 
@@ -264,6 +352,8 @@ export function readCache(value: unknown): WeatherCache | null {
     longitude: source.longitude,
     fetchedAt: source.fetchedAt,
     now,
+    hours: cleanHours(source.hours),
+    day: cleanDay(source.day),
   }
 }
 

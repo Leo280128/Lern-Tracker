@@ -12,11 +12,15 @@ import {
   mergeWeather,
   normalizePlace,
   normalizeWeather,
+  parseDay,
   parseForecast,
   parseGeocoding,
+  parseHours,
   readCache,
+  rainChance,
   roundCoord,
   skyMood,
+  upcomingHours,
   weatherLabel,
   type WeatherNow,
 } from './weather'
@@ -193,6 +197,56 @@ describe('parseForecast', () => {
   })
 })
 
+describe('Stunden', () => {
+  const start = 1_798_480_800
+  const answer = {
+    hourly: {
+      time: Array.from({ length: 24 }, (_, i) => start + i * 3600),
+      temperature_2m: Array.from({ length: 24 }, (_, i) => i - 3),
+      weather_code: Array.from({ length: 24 }, () => 61),
+      precipitation_probability: Array.from({ length: 24 }, () => 20),
+      is_day: Array.from({ length: 24 }, (_, i) => (i < 4 ? 0 : 1)),
+    },
+  }
+
+  it('liest Zeit, Grad, Wetter und Tageslicht', () => {
+    const hours = parseHours(answer)
+    expect(hours).toHaveLength(24)
+    expect(hours[0]).toEqual({ at: start * 1000, temperature: -3, kind: 'rain', isDay: false, chance: 20 })
+    expect(hours[4]?.isDay).toBe(true)
+  })
+
+  it('lässt Unlesbares weg', () => {
+    expect(parseHours(null)).toEqual([])
+    expect(parseHours({ hourly: { time: 'x' } })).toEqual([])
+    expect(
+      parseHours({ hourly: { time: [1, 2], temperature_2m: [null, 4], weather_code: [0, 0] } }),
+    ).toHaveLength(1)
+  })
+
+  it('beginnt mit der nächsten vollen Stunde', () => {
+    const next = upcomingHours(parseHours(answer), (start + 30 * 60) * 1000)
+    expect(next).toHaveLength(23)
+    expect(next[0]?.at).toBe((start + 3600) * 1000)
+  })
+
+  it('nennt die Regenwahrscheinlichkeit in Zehnern und nur, wo etwas fällt', () => {
+    expect(rainChance('rain', 38)).toBe(40)
+    expect(rainChance('rain', 3)).toBe(0)
+    expect(rainChance('cloudy', 80)).toBe(0)
+  })
+
+  it('liest Höchst- und Tiefstwert', () => {
+    const daily = { temperature_2m_max: [9.3], temperature_2m_min: [-4.3] }
+    expect(parseDay({ daily })).toEqual({ high: 9.3, low: -4.3 })
+    expect(parseDay({})).toBeNull()
+  })
+
+  it('zeigt nichts Vergangenes', () => {
+    expect(upcomingHours(parseHours(answer), (start + 48 * 3600) * 1000)).toEqual([])
+  })
+})
+
 describe('parseGeocoding', () => {
   it('macht aus der Antwort Treffer mit einer Unterscheidungszeile', () => {
     const hits = parseGeocoding({
@@ -239,7 +293,7 @@ describe('parseGeocoding', () => {
 })
 
 describe('Zwischenspeicher', () => {
-  const cache = { latitude: 52.52, longitude: 13.41, fetchedAt: 1_000_000, now: now() }
+  const cache = { latitude: 52.52, longitude: 13.41, fetchedAt: 1_000_000, now: now(), hours: [], day: null }
 
   it('liest, was es selbst geschrieben hat', () => {
     expect(readCache(JSON.parse(JSON.stringify(cache)))).toEqual(cache)
@@ -249,6 +303,13 @@ describe('Zwischenspeicher', () => {
     expect(readCache(null)).toBeNull()
     expect(readCache({ ...cache, now: null })).toBeNull()
     expect(readCache({ ...cache, fetchedAt: 'gestern' })).toBeNull()
+  })
+
+  it('zeigt einen Stand ohne Stunden, holt ihn aber neu', () => {
+    const old = readCache({ ...cache, hours: undefined })
+    expect(old?.now).toEqual(cache.now)
+    expect(old?.hours).toBeNull()
+    expect(old && cacheFresh(old, cache.fetchedAt + 1000)).toBe(false)
   })
 
   it('gehört nur zum eigenen Ort', () => {

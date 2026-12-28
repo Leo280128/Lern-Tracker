@@ -5,9 +5,13 @@ import {
   cacheFresh,
   cacheMatches,
   forecastUrl,
+  parseDay,
   parseForecast,
+  parseHours,
   readCache,
   type WeatherCache,
+  type WeatherDay,
+  type WeatherHour,
   type WeatherNow,
 } from '../lib/weather'
 
@@ -31,11 +35,15 @@ export type WeatherStatus =
 export interface WeatherState {
   status: WeatherStatus
   now: WeatherNow | null
+  /** Die Stunden danach, leer wenn es keine gibt. */
+  hours: WeatherHour[]
+  /** Höchst- und Tiefstwert von heute. */
+  day: WeatherDay | null
   /** Wann der Stand geholt wurde, in Millisekunden. */
   fetchedAt: number | null
 }
 
-const OFF: WeatherState = { status: 'off', now: null, fetchedAt: null }
+const OFF: WeatherState = { status: 'off', now: null, hours: [], day: null, fetchedAt: null }
 
 const WeatherContext = createContext<WeatherState>(OFF)
 
@@ -67,11 +75,17 @@ export function WeatherProvider({ children }: { children: ReactNode }) {
 
     const show = (cache: WeatherCache) => {
       shown = true
-      setState({ status: 'ok', now: cache.now, fetchedAt: cache.fetchedAt })
+      setState({
+        status: 'ok',
+        now: cache.now,
+        hours: cache.hours ?? [],
+        day: cache.day,
+        fetchedAt: cache.fetchedAt,
+      })
     }
 
     // Ein neuer Ort beginnt ohne den Stand des alten.
-    setState({ status: 'loading', now: null, fetchedAt: null })
+    setState({ status: 'loading', now: null, hours: [], day: null, fetchedAt: null })
 
     const refresh = async () => {
       if (document.hidden) return
@@ -88,9 +102,17 @@ export function WeatherProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch(forecastUrl(latitude, longitude), { signal: request.signal })
         if (!response.ok) throw new Error(`Wetter: ${response.status}`)
-        const now = parseForecast(await response.json())
+        const answer: unknown = await response.json()
+        const now = parseForecast(answer)
         if (!now) throw new Error('Wetter: Antwort nicht lesbar')
-        const fresh: WeatherCache = { latitude, longitude, fetchedAt: Date.now(), now }
+        const fresh: WeatherCache = {
+          latitude,
+          longitude,
+          fetchedAt: Date.now(),
+          now,
+          hours: parseHours(answer),
+          day: parseDay(answer),
+        }
         // Zuerst zeigen, dann sichern: ein volles oder gesperrtes Speichern
         // soll die Anzeige nicht aufhalten.
         if (!cancelled) show(fresh)
@@ -98,7 +120,9 @@ export function WeatherProvider({ children }: { children: ReactNode }) {
       } catch {
         // Kein Netz oder Open-Meteo antwortet nicht: Der letzte Stand bleibt
         // stehen. Gibt es keinen, sagt die Karte das.
-        if (!cancelled && !shown) setState({ status: 'error', now: null, fetchedAt: null })
+        if (!cancelled && !shown) {
+          setState({ status: 'error', now: null, hours: [], day: null, fetchedAt: null })
+        }
       } finally {
         window.clearTimeout(timer)
       }
