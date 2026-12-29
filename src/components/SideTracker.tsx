@@ -8,6 +8,7 @@ import {
   normalizeSide,
   runningSeconds,
   SIDE_NAME_MAX,
+  SIDE_TITLE,
   sideWeek,
   startSide,
   stopSide,
@@ -23,7 +24,7 @@ const QUICK = [5, 15, 30]
 const SHOWN = 8
 
 /**
- * Eine eigene Zeit neben dem Lernen, mit selbst gewähltem Namen: Stoppuhr,
+ * Eigene Kachel auf der Startseite für eine Zeit neben dem Lernen: Stoppuhr,
  * Nachtragen und die laufende Woche. Zählt nirgends als Lernzeit.
  */
 export function SideTracker() {
@@ -62,36 +63,7 @@ export function SideTracker() {
     setOpen(false)
   }
 
-  const nameForm = (button: string) => (
-    <form className="row" onSubmit={rename}>
-      <input
-        className="input"
-        value={draft}
-        maxLength={SIDE_NAME_MAX}
-        placeholder="Name"
-        aria-label="Name der eigenen Zeit"
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      <button type="submit" className="btn btn--primary" disabled={!draft.trim()}>
-        {button}
-      </button>
-    </form>
-  )
-
-  if (!side.name) {
-    return (
-      <div className="card">
-        <div className="card__head">
-          <span className="card__title">Eigene Zeit</span>
-        </div>
-        {nameForm('Anlegen')}
-        <p className="stat__hint" style={{ marginTop: 8 }}>
-          Läuft getrennt vom Lernen und bleibt auf diesem Gerät.
-        </p>
-      </div>
-    )
-  }
-
+  const title = side.name || SIDE_TITLE
   const today = todayKey()
   const week = sideWeek(side, today)
   const doneToday = week.points.find((p) => p.date === today)?.minutes ?? 0
@@ -100,16 +72,16 @@ export function SideTracker() {
   return (
     <div className="card">
       <div className="card__head">
-        <span className="card__title">{side.name}</span>
+        <span className="card__title">{title}</span>
         <span className="spacer" />
         <span className="num badge">{formatMinutes(doneToday)} heute</span>
         <button
           type="button"
           className="btn btn--sm btn--icon"
-          aria-label={`${side.name} einstellen`}
+          aria-label={`${title} einstellen`}
           aria-expanded={open}
           onClick={() => {
-            setDraft(side.name)
+            setDraft(title)
             setOpen((on) => !on)
           }}
         >
@@ -119,7 +91,19 @@ export function SideTracker() {
 
       {open ? (
         <div className="sidetime__edit">
-          {nameForm('Umbenennen')}
+          <form className="row" onSubmit={rename}>
+            <input
+              className="input"
+              value={draft}
+              maxLength={SIDE_NAME_MAX}
+              placeholder="Name"
+              aria-label="Name der Kachel"
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <button type="submit" className="btn btn--primary" disabled={!draft.trim()}>
+              Umbenennen
+            </button>
+          </form>
           {latest.length > 0 ? (
             <ul className="sidetime__list">
               {latest.map((entry) => (
@@ -170,35 +154,36 @@ export function SideTracker() {
             </button>
           </>
         ) : (
-          <>
-            {QUICK.map((minutes) => (
-              <button
-                key={minutes}
-                type="button"
-                className="chip"
-                aria-label={`${minutes} Minuten für heute nachtragen`}
-                onClick={() =>
-                  void change((current) => ({
-                    ...current,
-                    entries: [...current.entries, { id: newId(), date: todayKey(), minutes }],
-                  }))
-                }
-              >
-                +{minutes} min
-              </button>
-            ))}
-            <button
-              type="button"
-              className="btn btn--sm btn--primary"
-              onClick={() => void change((current) => startSide(current, Date.now()))}
-            >
-              <Icon name="play" size={15} /> Start
-            </button>
-          </>
+          <button
+            type="button"
+            className="btn btn--sm btn--primary"
+            onClick={() => void change((current) => startSide(current, Date.now()))}
+          >
+            <Icon name="play" size={15} /> Start
+          </button>
         )}
       </div>
 
-      <WeekBars points={week.points} goals={[]} today={today} what={side.name} />
+      <div className="row row--wrap sidetime__quick">
+        {QUICK.map((minutes) => (
+          <button
+            key={minutes}
+            type="button"
+            className="chip"
+            aria-label={`${minutes} Minuten für heute nachtragen`}
+            onClick={() =>
+              void change((current) => ({
+                ...current,
+                entries: [...current.entries, { id: newId(), date: todayKey(), minutes }],
+              }))
+            }
+          >
+            +{minutes} min
+          </button>
+        ))}
+      </div>
+
+      <WeekBars points={week.points} goals={[]} today={today} what={title} />
       <p className="stat__hint" style={{ marginTop: 10 }}>
         {formatMinutes(week.total)} diese Woche, {formatMinutes(week.previous)} letzte Woche
       </p>

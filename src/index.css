@@ -2521,7 +2521,10 @@ textarea {
 /* ===== Eigene Zeit neben dem Lernen ================================ */
 .sidetime__run {
   min-height: 44px;
-  margin-bottom: 14px;
+}
+
+.sidetime__quick {
+  margin: 8px 0 14px;
 }
 
 .sidetime__clock {

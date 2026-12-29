@@ -5,7 +5,7 @@ import type { DayPoint } from './stats'
 /**
  * Eine eigene Zeit neben dem Lernen.
  *
- * Sie hat einen selbst gewählten Namen, eine Stoppuhr und eine Liste. In
+ * Sie hat einen änderbaren Namen, eine Stoppuhr und eine Liste. In
  * Lernzeit, Tagesziel, Serie und Statistik zählt sie nicht mit, und sie
  * bleibt auf diesem Gerät: kein Abgleich, kein Export.
  */
@@ -16,7 +16,7 @@ export interface SideEntry {
 }
 
 export interface SideTime {
-  /** Leer heißt: noch nicht angelegt. */
+  /** Leer heißt: nicht umbenannt, es gilt `SIDE_TITLE`. */
   name: string
   /** Seit wann die Stoppuhr läuft (epoch ms), null wenn sie steht. */
   startedAt: number | null
@@ -24,6 +24,7 @@ export interface SideTime {
 }
 
 export const SIDE_EMPTY: SideTime = { name: '', startedAt: null, entries: [] }
+export const SIDE_TITLE = 'Goon Zeit'
 export const SIDE_NAME_MAX = 30
 
 /** Was gespeichert war, kann alt oder beschädigt sein; Unlesbares fällt weg. */
