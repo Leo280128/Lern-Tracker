@@ -2518,44 +2518,6 @@ textarea {
   }
 }
 
-/* ===== Eigene Zeit neben dem Lernen ================================ */
-.sidetime__run {
-  min-height: 44px;
-}
-
-.sidetime__quick {
-  margin: 8px 0 14px;
-}
-
-.sidetime__clock {
-  font-size: 1.9rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.sidetime__edit {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.sidetime__list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.88rem;
-}
-
-.sidetime__list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 /* ===== Drehräder für die Dauer ======================================
    Drei Zeilen hoch, die mittlere ist die Auswahl. Gerechnet wird aus
    der Scrollposition, deshalb muss .wheel__item 36 px hoch bleiben —

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
+import { deleteMeta, getMeta, putRows, readAll, setMeta, wipeData, type AnyLocalRow } from './db'
 import { planRepair } from './repair'
 import { newId, nowStamp } from './ids'
 import {
@@ -242,6 +242,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!loading) {
       loading = (async () => {
         const data = await readAll()
+        // Rest einer entfernten Kachel. Misslingt es, klappt es beim nächsten Start.
+        await deleteMeta('sideTime').catch(() => undefined)
         const background = normalizeBackground(await getMeta<unknown>(BACKGROUND_KEY))
         const graphColor = cleanColor(await getMeta<unknown>(GRAPH_KEY), GRAPH_DEFAULT)
         const backgroundPresets = normalizePresets(await getMeta<unknown>(PRESETS_KEY))

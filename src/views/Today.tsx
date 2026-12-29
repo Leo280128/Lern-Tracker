@@ -9,7 +9,6 @@ import { WeekBars } from '../charts/WeekBars'
 import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
-import { SideTracker } from '../components/SideTracker'
 import { Timer } from '../components/Timer'
 import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
@@ -281,9 +280,6 @@ export function Today() {
             emptyText="Heute noch nichts eingetragen."
           />
         </div>
-
-        {/* --- Eigene Zeit, getrennt vom Lernen --- */}
-        <SideTracker />
       </div>
 
       {sheet ? (
