@@ -18,7 +18,6 @@ import { CloudSky } from './components/CloudSky'
 import { activeTuning, colorsFor } from './lib/background'
 import { isDarkTheme, useSystemDark } from './lib/theme'
 import { chosenMood } from './lib/weather'
-import { startPointerMagnet } from './lib/pointerMagnet'
 import { useFocusMode } from './lib/focusMode'
 import { setTitlebar } from './lib/titlebar'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
@@ -159,8 +158,6 @@ export function App() {
   }, [sidePill, pillMoves])
 
   useEffect(() => startSync(), [])
-
-  useEffect(() => startPointerMagnet(), [])
 
   // Dauerhaften Speicher anfragen, damit iOS die Daten nicht wegräumt.
   useEffect(() => {

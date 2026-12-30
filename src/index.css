@@ -3606,6 +3606,7 @@ a.wxnow--quiet:hover {
 /* ----- Blöcke heben sich unter dem Zeiger --------------------------- */
 .card {
   transition:
+    translate var(--t-quick) var(--ease-out),
     transform var(--t-quick) var(--ease-out),
     box-shadow var(--t-quick) var(--ease-out),
     border-color var(--t-quick) ease;
@@ -3625,69 +3626,23 @@ a.wxnow--quiet:hover {
   }
 }
 
-/* ----- Der Zeiger zieht ----------------------------------------------
-   Die Trackpad-Geste an Apples App-Symbolen: das Element unter dem
-   Zeiger wächst und kippt in die Richtung, in die der Zeiger wandert.
-   --mx/--my setzt pointerMagnet.ts — null in der Mitte, ±1 am Rand.
-   Wie weit das trägt, steht beim Element selbst: eine große Karte darf
-   sich kaum rühren, sonst wird die Seite seekrank; ein kleiner Knopf
-   darf deutlich anspringen. --rise ist das Anheben von vorher, das jetzt
-   hier mitläuft, weil ein Element nur ein transform haben kann.
-   Alle Maße hier sind auf zwei Fünftel ihres früheren Werts gestellt:
-   die Geste soll man spüren, nicht sehen. */
-.card {
-  --pull: 1.6px;
-  --tilt: 0.45deg;
-  --swell: 1.0025;
-  --rise: -1.2px;
-}
+/* ----- Anheben -------------------------------------------------------
+   Unter dem Zeiger kommt ein Element ein Stück nach vorn, sonst nichts.
+   `translate` statt `transform`: so verträgt es sich mit den Auftritten
+   beim Seitenwechsel und mit dem Eindrücken beim Klick. */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    translate: 0 -1.5px;
+  }
 
-.btn,
-.chip,
-.nav__item,
-.side__item,
-.segmented__btn {
-  --pull: 1px;
-  --tilt: 2deg;
-  --swell: 1.022;
-}
-
-/* Die Listenzeile ist so breit wie die Karte. Bei dieser Breite schöbe
-   das Maß 1,055 aus der Zeile darüber ihre rechte Kante über den
-   Kartenrand hinaus — und die Karte schneidet ab, die Minuten rechts
-   verschwanden. Sie rückt deshalb nur mit, ohne zu wachsen und ohne
-   sich zu drehen. Muss nach `.btn` stehen: gleiche Spezifität, es
-   entscheidet die Reihenfolge. */
-.srow {
-  --pull: 0.8px;
-  --tilt: 0deg;
-  --swell: 1;
-}
-
-.goalweek__day {
-  --pull: 0.8px;
-  --tilt: 2.4deg;
-  --swell: 1.028;
-}
-
-/* Ohne Media Query: die Klasse setzt pointerMagnet.ts, und der tut das
-   nur, wenn sich wirklich ein Zeiger bewegt hat. Das ist die genauere
-   Bedingung — sie fragt nicht, welche Geräte es geben *könnte*, sondern
-   welches gerade etwas getan hat. */
-.is-pointed {
-  /* Hinlaufen schnell, damit es am Zeiger klebt. Zurück federt es in
-     der längeren Dauer der Grundregel, weil die Klasse dann weg ist. */
-  transition-duration: var(--t-press);
-  transform:
-    perspective(560px)
-    translate3d(
-      calc(var(--mx, 0) * var(--pull, 1.2px)),
-      calc(var(--my, 0) * var(--pull, 1.2px) + var(--rise, 0px)),
-      0
-    )
-    rotateY(calc(var(--mx, 0) * var(--tilt, 1.2deg)))
-    rotateX(calc(var(--my, 0) * var(--tilt, 1.2deg) * -1))
-    scale(var(--swell, 1.016));
+  .btn:not(:disabled):hover,
+  .chip:hover,
+  .nav__item:hover,
+  .side__item:hover,
+  .segmented__btn:hover,
+  .goalweek__day:hover {
+    translate: 0 -1px;
+  }
 }
 
 /* ----- Druck --------------------------------------------------------
@@ -3704,6 +3659,7 @@ a.wxnow--quiet:hover {
     background var(--t-quick) ease,
     border-color var(--t-quick) ease,
     color var(--t-quick) ease,
+    translate var(--t-quick) var(--ease-out),
     transform var(--t-press) var(--ease-out);
 }
 
@@ -3796,10 +3752,6 @@ a.wxnow--quiet:hover {
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .is-pointed {
-    transform: none;
   }
 }
 
