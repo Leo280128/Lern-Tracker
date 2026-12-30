@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { useStore } from '../data/store'
 import { Icon } from './Icon'
 import { Orb } from './Orb'
-import { SoapBubble } from './SoapBubble'
 import { formatStopwatch } from '../lib/format'
 import { todayKey } from '../lib/date'
 import { enterFocus } from '../lib/focusMode'
 import { ORB_HUE } from '../lib/orbColors'
 import { flashOriginOf, flashScreen } from '../lib/screenFlash'
-import { POP_AT_MS } from '../lib/popBubble'
+import { POP_TOTAL_MS, TORN_MS } from '../lib/ringPop'
 import { useTimer } from './useTimer'
 import { SessionSheet } from './SessionSheet'
 import type { SessionInput } from '../data/store'
@@ -47,46 +46,54 @@ export function Timer() {
 
   // Sichtbar, sobald etwas läuft; in der Pause steht er still und tritt
   // zurück, statt ganz zu verschwinden.
-  // Beim Verwerfen schimmert um den unveränderten Ring eine Seifenblase und
-  // platzt. Erst im Platzen wird der Timer wirklich gelöscht.
-  const [wobbling, setWobbling] = useState(false)
-  const [bubbleAt, setBubbleAt] = useState<number | null>(null)
+  const orbLook = !snapshot ? 'orb--idle' : snapshot.running ? 'orb--on' : 'orb--on orb--dim'
+
+  // Beim Verwerfen platzt der Ring selbst wie eine Seifenblase. Ist er
+  // zerrissen, wird der Timer gelöscht; bis die letzten Tröpfchen weg sind,
+  // behält der Ring sein Aussehen von vorher (`popping`), danach blendet er
+  // sich neu ein.
+  const [popping, setPopping] = useState<string | null>(null)
+  const [fresh, setFresh] = useState(false)
   const popTimer = useRef<number | null>(null)
+  const endTimer = useRef<number | null>(null)
   const resetRef = useRef(timer.reset)
   resetRef.current = timer.reset
 
-  // Wer die Karte im Wackeln verlässt, soll den Timer trotzdem los sein.
+  // Wer die Karte im Platzen verlässt, soll den Timer trotzdem los sein.
   useEffect(
     () => () => {
       if (popTimer.current != null) {
         window.clearTimeout(popTimer.current)
         resetRef.current()
       }
+      if (endTimer.current != null) window.clearTimeout(endTimer.current)
     },
     [],
   )
 
   const discard = () => {
-    if (wobbling) return
+    if (popping) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       timer.reset()
       return
     }
-    setWobbling(true)
-    setBubbleAt(Date.now())
+    setPopping(orbLook)
     popTimer.current = window.setTimeout(() => {
       popTimer.current = null
-      setWobbling(false)
-      timer.reset()
-    }, POP_AT_MS)
+      resetRef.current()
+    }, TORN_MS)
+    endTimer.current = window.setTimeout(endPop, POP_TOTAL_MS)
   }
 
-  const orbClass = [
-    'orb',
-    !snapshot ? 'orb--idle' : snapshot.running ? 'orb--on' : 'orb--on orb--dim',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  /** Auch ein neuer Start mitten im Sprühnebel beendet das Platzen. */
+  function endPop() {
+    if (endTimer.current != null) window.clearTimeout(endTimer.current)
+    endTimer.current = null
+    setPopping(null)
+    setFresh(true)
+  }
+
+  const orbClass = `orb ${popping ?? orbLook}${fresh && !popping ? ' orb--fresh' : ''}`
 
   const finish = () => {
     if (!snapshot) return
@@ -131,11 +138,13 @@ export function Timer() {
             steht ohnehin in der Mitte. */}
         <div className="timerstage">
           <span className={orbClass} aria-hidden="true">
-            <Orb active={snapshot != null} running={snapshot?.running ?? false} hue={ORB_HUE} />
+            <Orb
+              active={snapshot != null}
+              running={snapshot?.running ?? false}
+              hue={ORB_HUE}
+              popping={popping != null}
+            />
           </span>
-          {bubbleAt != null ? (
-            <SoapBubble key={bubbleAt} onDone={() => setBubbleAt(null)} />
-          ) : null}
           <div
             className="timerclock"
             role="img"
@@ -179,7 +188,7 @@ export function Timer() {
               type="button"
               className="btn btn--ghost btn--sm"
               onClick={discard}
-              disabled={wobbling}
+              disabled={popping != null}
             >
               Verwerfen
             </button>
@@ -190,6 +199,7 @@ export function Timer() {
               type="button"
               className="btn btn--primary"
               onClick={(event) => {
+                if (popping) endPop()
                 timer.start(null, null)
                 flashFrom(event)
               }}

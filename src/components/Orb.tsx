@@ -10,10 +10,20 @@ import { useEffect, useRef } from 'react'
  * die beim Start nach dem Mikrofon fragt, verliert mehr, als ein
  * mitatmender Ring gewinnt.
  *
- * Der Shader ist bis auf die Mikrofon-Werte unverändert übernommen.
+ * Der Shader ist bis auf die Mikrofon-Werte unverändert übernommen. Dazu
+ * kommt nur der Riss, mit dem der Ring beim Verwerfen platzt; solange `tear`
+ * unter null liegt, rührt er das Bild nicht an.
  */
 
 import { ORB_BASE, glslVec3 } from '../lib/orbColors'
+import {
+  SPRAY_SCALE,
+  TEAR_ORIGIN,
+  droplets,
+  dropletPose,
+  tearRadius,
+  type Droplet,
+} from '../lib/ringPop'
 
 export interface OrbProps {
   /** Ob der Ring zu sehen ist. */
@@ -33,6 +43,8 @@ export interface OrbProps {
    * Rand zackig.
    */
   wobble?: number
+  /** Wird das wahr, platzt der Ring; danach bleibt er weg, bis es falsch wird. */
+  popping?: boolean
   className?: string
 }
 
@@ -60,6 +72,7 @@ const FRAGMENT = `
   uniform float rot;
   uniform float wave;
   uniform float hoverIntensity;
+  uniform float tear;
   varying vec2 vUv;
 
   vec3 rgb2yiq(vec3 c) {
@@ -198,6 +211,19 @@ const FRAGMENT = `
   void main() {
     vec2 fragCoord = vUv * iResolution.xy;
     vec4 col = mainImage(fragCoord);
+
+    // Der Riss: ein wachsendes Loch mit unruhiger Kante. Auf der Kante
+    // staut sich die Haut und leuchtet kurz heller, davor ist der Ring
+    // noch genau so, wie er war.
+    if (tear >= 0.0) {
+      vec2 p = vUv * 2.0 - 1.0;
+      float edge = distance(p, vec2(${TEAR_ORIGIN.map((v) => v.toFixed(4)).join(', ')})) - tear
+        + snoise3(vec3(p * 3.5, 1.7)) * 0.06 + snoise3(vec3(p * 10.0, 4.2)) * 0.03;
+      float rim = exp(-max(edge, 0.0) / 0.06);
+      col.rgb = mix(col.rgb, vec3(1.0), rim * 0.4);
+      col.a = min(col.a * (1.0 + 1.5 * rim), 1.0) * smoothstep(0.0, 0.03, edge);
+    }
+
     gl_FragColor = vec4(col.rgb * col.a, col.a);
   }
 `
@@ -210,12 +236,27 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return shader
 }
 
-export function Orb({ active, running = false, hue = 0, wave = 0, wobble = 0, className }: OrbProps) {
+/** Ein Tropfen mit der Farbe, die der Ring an seiner Stelle hatte. */
+interface ColoredDrop {
+  drop: Droplet
+  rgb: string
+}
+
+export function Orb({
+  active,
+  running = false,
+  hue = 0,
+  wave = 0,
+  wobble = 0,
+  popping = false,
+  className,
+}: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const sprayRef = useRef<HTMLCanvasElement>(null)
   // Die Schleife liest die Werte von hier, damit ein Klick auf Pause nie
   // das WebGL-Programm neu baut.
-  const props = useRef({ active, running, hue, wave, wobble })
-  props.current = { active, running, hue, wave, wobble }
+  const props = useRef({ active, running, hue, wave, wobble, popping })
+  props.current = { active, running, hue, wave, wobble, popping }
   /** Weckt die Schleife, wenn sie steht und sich etwas geändert hat. */
   const wake = useRef<(() => void) | null>(null)
 
@@ -257,6 +298,7 @@ export function Orb({ active, running = false, hue = 0, wave = 0, wobble = 0, cl
       rot: uniform('rot'),
       wave: uniform('wave'),
       intensity: uniform('hoverIntensity'),
+      tear: uniform('tear'),
     }
     gl.clearColor(0, 0, 0, 0)
 
@@ -285,6 +327,51 @@ export function Orb({ active, running = false, hue = 0, wave = 0, wobble = 0, cl
       return still || !p.active || !p.running || document.hidden
     }
 
+    /** Wann der Ring aufgerissen ist, null solange er heil ist. */
+    let popStart: number | null = null
+    let drops: ColoredDrop[] = []
+
+    /** Liest gleich nach dem Zeichnen ab, welche Farbe der Ring wo hat. */
+    const colorDrops = (): ColoredDrop[] => {
+      const { width, height } = canvas
+      const pixels = new Uint8Array(width * height * 4)
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return droplets().map((drop) => {
+        const px = Math.min(width - 1, Math.max(0, Math.round((drop.x * 0.5 + 0.5) * width)))
+        const py = Math.min(height - 1, Math.max(0, Math.round((drop.y * 0.5 + 0.5) * height)))
+        const at = (py * width + px) * 4
+        const alpha = Math.max(1, pixels[at + 3] ?? 0) / 255
+        // Vormultipliziert zurückgerechnet und etwas aufgehellt: ein Tropfen glänzt.
+        const channel = (i: number) =>
+          Math.round(Math.min(255, (pixels[at + i] ?? 0) / alpha) * 0.72 + 255 * 0.28)
+        return { drop, rgb: `${channel(0)}, ${channel(1)}, ${channel(2)}` }
+      })
+    }
+
+    const drawSpray = (seconds: number) => {
+      const spray = sprayRef.current
+      const pen = spray?.getContext('2d')
+      if (!spray || !pen) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const side = Math.max(1, Math.round(spray.clientWidth * dpr))
+      if (spray.width !== side) spray.width = spray.height = side
+      pen.clearRect(0, 0, side, side)
+      for (const { drop, rgb } of drops) {
+        const pose = dropletPose(drop, seconds)
+        if (!pose) continue
+        pen.beginPath()
+        pen.arc(
+          (pose.x / SPRAY_SCALE + 1) * 0.5 * side,
+          (1 - pose.y / SPRAY_SCALE) * 0.5 * side,
+          Math.max(0.5, pose.size * dpr),
+          0,
+          Math.PI * 2,
+        )
+        pen.fillStyle = `rgba(${rgb}, ${pose.alpha.toFixed(3)})`
+        pen.fill()
+      }
+    }
+
     const draw = (now: number) => {
       const p = props.current
       // Zeit und Drehung laufen nur mit; in der Pause steht das Bild,
@@ -307,13 +394,29 @@ export function Orb({ active, running = false, hue = 0, wave = 0, wobble = 0, cl
       gl.uniform1f(u.rot, turned)
       gl.uniform1f(u.wave, p.wave)
       gl.uniform1f(u.intensity, p.wobble * (0.55 + 0.45 * breath))
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.drawArrays(gl.TRIANGLES, 0, 6)
+      const paint = (tear: number) => {
+        gl.uniform1f(u.tear, tear)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.drawArrays(gl.TRIANGLES, 0, 6)
+      }
+      if (!p.popping) {
+        popStart = null
+        paint(-1)
+        return
+      }
+      if (popStart === null) {
+        popStart = now
+        paint(-1)
+        drops = colorDrops()
+      }
+      const seconds = (now - popStart) / 1000
+      paint(tearRadius(seconds))
+      drawSpray(seconds)
     }
 
     const loop = (now: number) => {
       draw(now)
-      if (frozen()) {
+      if (frozen() && !props.current.popping) {
         looping = false
         last = null
         return
@@ -351,14 +454,24 @@ export function Orb({ active, running = false, hue = 0, wave = 0, wobble = 0, cl
   // Start, Pause oder eine andere Farbe müssen das Standbild neu zeichnen.
   useEffect(() => {
     wake.current?.()
-  }, [active, running, hue, wave, wobble])
+  }, [active, running, hue, wave, wobble, popping])
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className={className}
-      style={{ display: 'block', width: '100%', height: '100%' }}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className={className}
+        style={{ display: 'block', width: '100%', height: '100%' }}
+      />
+      {popping ? (
+        <canvas
+          ref={sprayRef}
+          aria-hidden="true"
+          className="orb__spray"
+          style={{ width: `${SPRAY_SCALE * 100}%` }}
+        />
+      ) : null}
+    </>
   )
 }
