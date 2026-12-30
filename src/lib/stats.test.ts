@@ -13,6 +13,7 @@ import {
   subjectBreakdown,
   sumMinutes,
   weekGoal,
+  weekPace,
   withRunning,
 } from './stats'
 import type { Session, Subject } from '../data/types'
@@ -421,5 +422,30 @@ describe('withRunning', () => {
     expect(all).toHaveLength(2)
     expect(sumMinutes(all)).toBe(37)
     expect(sessions).toHaveLength(1)
+  })
+})
+
+describe('weekPace', () => {
+  // 21.–27. Dezember ist die Vorwoche, der 28. ein Montag.
+  const sessions = [
+    session('a', '2026-12-20', 500),
+    session('a', '2026-12-21', 60),
+    session('a', '2026-12-23', 40),
+    session('a', '2026-12-26', 300),
+    session('a', '2026-12-28', 90),
+    session('a', '2026-12-30', 20),
+  ]
+
+  it('vergleicht den Montag nur mit dem letzten Montag', () => {
+    expect(weekPace(sessions, '2026-12-28')).toEqual({ current: 90, previous: 60, delta: 30 })
+  })
+
+  it('zählt beide Wochen bis zum selben Wochentag, den Tag eingeschlossen', () => {
+    expect(weekPace(sessions, '2026-12-29')).toEqual({ current: 90, previous: 60, delta: 30 })
+    expect(weekPace(sessions, '2026-12-30')).toEqual({ current: 110, previous: 100, delta: 10 })
+  })
+
+  it('nimmt sonntags die ganze Vorwoche', () => {
+    expect(weekPace(sessions, '2027-01-03')).toEqual({ current: 110, previous: 400, delta: -290 })
   })
 })

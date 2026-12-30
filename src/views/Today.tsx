@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon'
 import { SessionList } from '../components/SessionList'
 import { SessionSheet } from '../components/SessionSheet'
 import { Timer } from '../components/Timer'
-import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey } from '../lib/date'
+import { addDays, endOfWeek, formatDateShort, startOfWeek, todayKey, weekdayIndex, weekdayLong } from '../lib/date'
 import { formatDelta, formatMinutes, formatPercent } from '../lib/format'
 import {
   dailySeries,
@@ -19,9 +19,18 @@ import {
   projection,
   sumMinutes,
   weekGoal,
+  weekPace,
   withRunning,
 } from '../lib/stats'
 import type { Session } from '../data/types'
+
+/** Womit die Woche verglichen wird; sonntags ist es die ganze Vorwoche. */
+function paceLabel(today: string): string {
+  const day = weekdayIndex(today)
+  if (day === 0) return 'gegenüber letztem Montag'
+  if (day === 6) return 'gegenüber der Vorwoche'
+  return `gegenüber letzter Woche bis ${weekdayLong(today)}`
+}
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Gute Nacht'
@@ -66,11 +75,6 @@ export function Today() {
     const goals = store.settings.daily_goals
     const weekTarget = weekGoal(goals)
 
-    // Vorwoche zum Vergleich — dieselben sieben Wochentage davor.
-    const prevMinutes = sumMinutes(
-      dailySeries(counted, addDays(weekFrom, -7), addDays(weekTo, -7)),
-    )
-
     const forecast = projection(weekPoints, weekTarget, today)
     const trend = dailySeries(counted, addDays(today, -13), today)
 
@@ -82,7 +86,7 @@ export function Today() {
       runningMinutes: store.running?.minutes ?? 0,
       weekPoints,
       weekMinutes,
-      prevMinutes,
+      pace: weekPace(counted, today),
       weekTarget,
       weekGoals: weekPoints.map((p) => goalForDate(goals, p.date)),
       weekFrom,
@@ -219,17 +223,15 @@ export function Today() {
             <div className="hero__value">
               <CountUp value={view.weekMinutes} format={formatMinutes} />
             </div>
-            {view.prevMinutes > 0 || view.weekMinutes > 0 ? (
+            {view.pace.previous > 0 || view.pace.current > 0 ? (
               <>
                 <span
-                  className={`delta ${view.weekMinutes >= view.prevMinutes ? 'delta--up' : 'delta--down'}`}
+                  className={`delta ${view.pace.delta >= 0 ? 'delta--up' : 'delta--down'}`}
                 >
-                  <span aria-hidden="true">
-                    {view.weekMinutes >= view.prevMinutes ? '↑' : '↓'}
-                  </span>
-                  {formatDelta(view.weekMinutes - view.prevMinutes)}
+                  <span aria-hidden="true">{view.pace.delta >= 0 ? '↑' : '↓'}</span>
+                  {formatDelta(view.pace.delta)}
                 </span>
-                <span className="stat__hint">gegenüber der Vorwoche</span>
+                <span className="stat__hint">{paceLabel(today)}</span>
               </>
             ) : null}
             <span className="spacer" />

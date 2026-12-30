@@ -107,6 +107,11 @@ export function weekdayShort(key: ISODate): string {
   return WEEKDAYS_SHORT[weekdayIndex(key)] ?? ''
 }
 
+/** "Mittwoch" */
+export function weekdayLong(key: ISODate): string {
+  return parseKey(key).toLocaleDateString('de-DE', { weekday: 'long' })
+}
+
 export function monthShort(monthIndex: number): string {
   return MONTHS_SHORT[monthIndex] ?? ''
 }

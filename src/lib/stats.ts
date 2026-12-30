@@ -123,6 +123,20 @@ export function dailySeries(sessions: SessionLike[], from: ISODate, to: ISODate)
   return rangeKeys(from, to).map((date) => ({ date, minutes: totals.get(date) ?? 0 }))
 }
 
+/**
+ * Diese Woche bis heute gegen die Vorwoche bis zum selben Wochentag. Gegen
+ * die ganze Vorwoche läge man montags immer weit hinten.
+ */
+export function weekPace(
+  sessions: SessionLike[],
+  today: ISODate,
+): { current: number; previous: number; delta: number } {
+  const from = startOfWeek(today)
+  const current = sumMinutes(filterRange(sessions, from, today))
+  const previous = sumMinutes(filterRange(sessions, addDays(from, -7), addDays(today, -7)))
+  return { current, previous, delta: current - previous }
+}
+
 /** Wählt die Auflösung, bei der die Balken noch lesbar bleiben. */
 export function pickGranularity(from: ISODate, to: ISODate): Granularity {
   const days = diffDays(from, to) + 1
