@@ -2275,6 +2275,8 @@ textarea {
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  /* Über der Uhr: Die Seifenhaut spannt sich davor. */
+  z-index: 2;
   opacity: 0.34;
   transition: opacity 0.8s var(--ease-out, ease);
 }

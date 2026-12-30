@@ -13,6 +13,11 @@ import { useEffect, useRef } from 'react'
  * Der Shader ist bis auf die Mikrofon-Werte unverändert übernommen. Dazu
  * kommt nur der Riss, mit dem der Ring beim Verwerfen platzt; solange `tear`
  * unter null liegt, rührt er das Bild nicht an.
+ *
+ * Läuft die Zeit, spannt sich im Ring eine hauchdünne Seifenhaut. Ihre
+ * Farben sind gerechnet, nicht gemalt: Je nach Dicke löscht der Film andere
+ * Wellenlängen aus. Sie liegt über der Uhr und bleibt so blass, dass man die
+ * Zahlen ohne Mühe liest.
  */
 
 import { ORB_BASE, glslVec3 } from '../lib/orbColors'
@@ -24,6 +29,7 @@ import {
   tearRadius,
   type Droplet,
 } from '../lib/ringPop'
+import { systemPrefersDark } from '../lib/theme'
 
 export interface OrbProps {
   /** Ob der Ring zu sehen ist. */
@@ -52,6 +58,8 @@ export interface OrbProps {
 const SPIN = 0.34
 /** Dauer eines Atemzugs in Sekunden — wie beim pulsierenden Ring. */
 const BREATH = 3.4
+/** So lange braucht die Seifenhaut zum Ein- und Ausblenden, in Sekunden. */
+const FILM_FADE = 1.6
 
 const VERTEX = `
   attribute vec2 position;
@@ -73,6 +81,8 @@ const FRAGMENT = `
   uniform float wave;
   uniform float hoverIntensity;
   uniform float tear;
+  uniform float film;
+  uniform float dark;
   varying vec2 vUv;
 
   vec3 rgb2yiq(vec3 c) {
@@ -208,9 +218,54 @@ const FRAGMENT = `
     return draw(uv);
   }
 
+  // Die Seifenhaut im Ring, vormultipliziert. Auf dunklem Grund ist sie fast
+  // nur zusätzliches Licht, sonst sähe sie aus wie eine trübe Scheibe; auf
+  // hellem ginge Licht unter, dort tönt sie stattdessen.
+  vec4 soapFilm(vec2 p) {
+    vec2 q = p / 0.8;
+    float rr = length(q);
+    if (rr >= 1.0) return vec4(0.0);
+    float z = sqrt(1.0 - rr * rr);
+    float t = iTime;
+
+    // Dicke in Nanometern: unten dicker, weil die Haut abläuft, dazu
+    // weite, langsame Schlieren, die sich ineinander ziehen.
+    vec2 w = q + 0.35 * vec2(
+      snoise3(vec3(q * 0.6, t * 0.08)),
+      snoise3(vec3(q * 0.6 + 7.3, t * 0.08))
+    );
+    float d = 330.0 - 80.0 * q.y
+      + 75.0 * snoise3(vec3(w * 0.75 + vec2(0.0, -t * 0.03), t * 0.05))
+      + 22.0 * snoise3(vec3(w.x * 0.9, w.y * 2.6, t * 0.07 + 3.0));
+
+    float cosT = sqrt(1.0 - (rr * rr) / (1.33 * 1.33));
+    vec3 phase = 4.0 * 3.14159265 * 1.33 * d * cosT / vec3(650.0, 532.0, 450.0);
+    vec3 light = 0.5 - 0.5 * cos(phase);
+    // Perlmutt statt Regenbogen: ein kühler Grundton, die Farben nur darin.
+    light = light * vec3(0.75, 0.62, 0.72) + vec3(0.12, 0.16, 0.34);
+
+    // In der Mitte fast durchsichtig, zum Rand hin spiegelt sie mehr.
+    float a = 0.068 + 0.16 * pow(1.0 - z, 1.4);
+
+    // Ein weicher Lichtbogen oben links, ein schwächerer gegenüber.
+    vec2 dir = q / max(rr, 0.001);
+    float arc = exp(-pow((rr - 0.8) / 0.06, 2.0));
+    float side = dot(dir, vec2(-0.64, 0.768));
+    float shine = arc * (0.08 * pow(max(side, 0.0), 10.0) + 0.03 * pow(max(-side, 0.0), 14.0));
+
+    float soft = 1.0 - smoothstep(0.9, 1.0, rr);
+    vec4 glow = vec4(light * a + shine, a * 0.12 + shine);
+    vec4 wash = vec4(light * a * 1.1 + shine, a * 1.1 + shine);
+    return mix(wash, glow, dark) * soft;
+  }
+
   void main() {
     vec2 fragCoord = vUv * iResolution.xy;
     vec4 col = mainImage(fragCoord);
+
+    // Die Haut liegt hinter dem Leuchten des Rings, der bleibt, wie er ist.
+    vec4 skin = vec4(0.0);
+    if (film > 0.0) skin = soapFilm(vUv * 2.0 - 1.0) * film * (1.0 - col.a);
 
     // Der Riss: ein wachsendes Loch mit unruhiger Kante. Auf der Kante
     // staut sich die Haut und leuchtet kurz heller, davor ist der Ring
@@ -221,10 +276,12 @@ const FRAGMENT = `
         + snoise3(vec3(p * 3.5, 1.7)) * 0.06 + snoise3(vec3(p * 10.0, 4.2)) * 0.03;
       float rim = exp(-max(edge, 0.0) / 0.06);
       col.rgb = mix(col.rgb, vec3(1.0), rim * 0.4);
-      col.a = min(col.a * (1.0 + 1.5 * rim), 1.0) * smoothstep(0.0, 0.03, edge);
+      float left = smoothstep(0.0, 0.03, edge);
+      col.a = min(col.a * (1.0 + 1.5 * rim), 1.0) * left;
+      skin *= (1.0 + 1.5 * rim) * left;
     }
 
-    gl_FragColor = vec4(col.rgb * col.a, col.a);
+    gl_FragColor = vec4(col.rgb * col.a, col.a) + skin;
   }
 `
 
@@ -234,6 +291,11 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
   return shader
+}
+
+function isDark(): boolean {
+  const choice = document.documentElement.getAttribute('data-theme')
+  return choice ? choice === 'dark' : systemPrefersDark()
 }
 
 /** Ein Tropfen mit der Farbe, die der Ring an seiner Stelle hatte. */
@@ -299,6 +361,8 @@ export function Orb({
       wave: uniform('wave'),
       intensity: uniform('hoverIntensity'),
       tear: uniform('tear'),
+      film: uniform('film'),
+      dark: uniform('dark'),
     }
     gl.clearColor(0, 0, 0, 0)
 
@@ -329,7 +393,12 @@ export function Orb({
 
     /** Wann der Ring aufgerissen ist, null solange er heil ist. */
     let popStart: number | null = null
+    /** Wie weit die Seifenhaut eingeblendet ist, 0 bis 1. */
+    let film = 0
     let drops: ColoredDrop[] = []
+
+    /** Nur bei laufender Zeit; Pause und Ende blenden sie wieder aus. */
+    const filmTarget = () => (props.current.active && props.current.running ? 1 : 0)
 
     /** Liest gleich nach dem Zeichnen ab, welche Farbe der Ring wo hat. */
     const colorDrops = (): ColoredDrop[] => {
@@ -376,12 +445,20 @@ export function Orb({
       const p = props.current
       // Zeit und Drehung laufen nur mit; in der Pause steht das Bild,
       // statt weiterzuwabern.
-      if (last !== null && !frozen()) {
-        const dt = Math.min((now - last) / 1000, 0.1)
+      const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.1)
+      if (!frozen()) {
         elapsed += dt
         turned += dt * SPIN
       }
       last = now
+
+      // Im Platzen reißt die Haut mit dem Ring; danach fängt sie bei null an.
+      if (popStart !== null && !p.popping) film = 0
+      else if (!p.popping) {
+        const step = still ? 1 : dt / FILM_FADE
+        const target = filmTarget()
+        film = target > film ? Math.min(target, film + step) : Math.max(target, film - step)
+      }
 
       resize()
       // Statt der Lautstärke atmet er: ein langsamer Zyklus, ungleich zur
@@ -394,6 +471,8 @@ export function Orb({
       gl.uniform1f(u.rot, turned)
       gl.uniform1f(u.wave, p.wave)
       gl.uniform1f(u.intensity, p.wobble * (0.55 + 0.45 * breath))
+      gl.uniform1f(u.film, film * film * (3 - 2 * film))
+      gl.uniform1f(u.dark, isDark() ? 1 : 0)
       const paint = (tear: number) => {
         gl.uniform1f(u.tear, tear)
         gl.clear(gl.COLOR_BUFFER_BIT)
@@ -416,7 +495,8 @@ export function Orb({
 
     const loop = (now: number) => {
       draw(now)
-      if (frozen() && !props.current.popping) {
+      const fading = film !== filmTarget() && !document.hidden
+      if (frozen() && !fading && !props.current.popping) {
         looping = false
         last = null
         return
