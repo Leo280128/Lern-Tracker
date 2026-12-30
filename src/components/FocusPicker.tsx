@@ -30,9 +30,7 @@ export function FocusPicker({ value, onChange }: Props) {
           </button>
         )
       })}
-      <span className="stat__hint">
-        {value == null ? 'nicht bewertet' : LABELS[value - 1]}
-      </span>
+      {value == null ? null : <span className="stat__hint">{LABELS[value - 1]}</span>}
     </div>
   )
 }

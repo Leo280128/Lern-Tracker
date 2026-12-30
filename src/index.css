@@ -1888,6 +1888,53 @@ textarea {
   flex: 1;
 }
 
+/* Das Eintrag-Blatt soll ohne Scrollen auf den Bildschirm passen. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.entry__row {
+  display: grid;
+  grid-template-columns: 0.7fr 1fr 1.3fr;
+  gap: 8px;
+}
+
+.entry__row .input {
+  min-width: 0;
+}
+
+.entry__focus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.entry__note {
+  min-height: var(--tap);
+}
+
+.entry__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.entry__actions .btn--primary {
+  flex: 1;
+}
+
+@media (max-width: 480px) {
+  .entry__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .entry__date {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ===== Diagramme =================================================== */
 .chart {
   display: block;

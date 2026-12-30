@@ -11,7 +11,6 @@ import {
   todayKey,
 } from '../lib/date'
 import type { Session } from '../data/types'
-import { DurationWheel } from './DurationWheel'
 import { FocusPicker } from './FocusPicker'
 import { Sheet } from './Sheet'
 
@@ -33,7 +32,10 @@ export function SessionSheet({ session, initial, onClose }: Props) {
     session?.subject_id ?? initial?.subject_id ?? subjects[0]?.id ?? '',
   )
   const [date, setDate] = useState(session?.date ?? initial?.date ?? todayKey())
-  const [minutes, setMinutes] = useState(session?.minutes ?? initial?.minutes ?? DEFAULT_MINUTES)
+  // Die Dauer als Text, damit das Feld auch kurz leer sein darf.
+  const [minutesText, setMinutesText] = useState(
+    String(session?.minutes ?? initial?.minutes ?? DEFAULT_MINUTES),
+  )
   const [topic, setTopic] = useState(session?.topic ?? initial?.topic ?? '')
   const [note, setNote] = useState(session?.note ?? '')
   const [focus, setFocus] = useState<number | null>(session?.focus ?? null)
@@ -43,14 +45,18 @@ export function SessionSheet({ session, initial, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const minutes = Number(minutesText)
+  const valid = date !== '' && minutes >= 1 && minutes <= 24 * 60
+
   // Was in der Liste stehen wird, schon während des Tippens.
-  const startStamp = start ? stampFrom(date, start) : null
+  const startStamp = valid && start ? stampFrom(date, start) : null
   const span = startStamp ? clockSpan(startStamp, stampPlus(startStamp, minutes)) : null
   // Läuft ein neuer Eintrag über Mitternacht, landet jedes Stück an seinem Tag.
   const dayParts = !session && startStamp ? splitAtMidnight(startStamp, minutes) : []
   const overMidnight = dayParts.length > 1
 
   const save = async () => {
+    if (!valid) return
     if (!subjectId) {
       setError('Bitte zuerst ein Fach anlegen.')
       return
@@ -80,155 +86,126 @@ export function SessionSheet({ session, initial, onClose }: Props) {
 
   return (
     <Sheet title={session ? 'Eintrag bearbeiten' : 'Zeit eintragen'} onClose={onClose}>
-      <div className="stack">
-        <div className="field">
-          <span className="field__label">Fach</span>
-          <div className="row row--wrap">
-            {subjects.map((subject) => (
-              <button
-                key={subject.id}
-                type="button"
-                className="chip"
-                aria-pressed={subject.id === subjectId}
-                onClick={() => setSubjectId(subject.id)}
-                style={{
-                  borderColor: subject.id === subjectId ? 'var(--accent)' : undefined,
-                  background: subject.id === subjectId ? 'var(--accent-wash)' : undefined,
-                }}
-              >
-                {subject.name}
-              </button>
-            ))}
-            {subjects.length === 0 ? (
-              <span className="stat__hint">Noch kein Fach — lege eins in den Einstellungen an.</span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="field">
-          <label className="field__label" htmlFor="session-date">
-            Datum
-          </label>
-          <input
-            id="session-date"
-            className="input"
-            type="date"
-            value={date}
-            max={todayKey()}
-            onChange={(event) => setDate(event.target.value)}
-          />
-          <span className="stat__hint">{formatDateLong(date)}</span>
-        </div>
-
-        <div className="field">
-          <label className="field__label" htmlFor="session-start">
-            Beginn <span style={{ fontWeight: 400 }}>(optional)</span>
-          </label>
-          <input
-            id="session-start"
-            className="input"
-            type="time"
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
-          />
-          <span className="stat__hint">
-            {span ?? 'Ohne Uhrzeit steht beim Eintrag nur die Dauer.'}
-          </span>
-          {overMidnight ? (
-            <span className="stat__hint">
-              Über Mitternacht: wird auf {dayParts.length} Tage verteilt (
-              {dayParts.map((part) => `${formatMinutes(part.minutes)} am ${formatDateLong(part.date)}`).join(', ')}
-              ).
-            </span>
+      <form
+        className="entry"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        <div className="row row--wrap" role="group" aria-label="Fach">
+          {subjects.map((subject) => (
+            <button
+              key={subject.id}
+              type="button"
+              className="chip"
+              aria-pressed={subject.id === subjectId}
+              onClick={() => setSubjectId(subject.id)}
+              style={{
+                borderColor: subject.id === subjectId ? 'var(--accent)' : undefined,
+                background: subject.id === subjectId ? 'var(--accent-wash)' : undefined,
+              }}
+            >
+              {subject.name}
+            </button>
+          ))}
+          {subjects.length === 0 ? (
+            <span className="stat__hint">Noch kein Fach — lege eins in den Einstellungen an.</span>
           ) : null}
         </div>
 
-        <div className="field">
-          <span className="field__label">Dauer</span>
-          <DurationWheel minutes={minutes} onChange={setMinutes} />
-          <span className="stat__hint" style={{ textAlign: 'center' }}>
-            {formatMinutes(minutes)}
-          </span>
-        </div>
-
-        <div className="field">
-          <label className="field__label" htmlFor="session-topic">
-            Thema <span style={{ fontWeight: 400 }}>(optional)</span>
+        <div className="entry__row">
+          <label className="field">
+            <span className="field__label">Minuten</span>
+            <input
+              className="input num"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              value={minutesText}
+              onChange={(event) => setMinutesText(event.target.value.replace(/\D/g, ''))}
+              // Antippen markiert alles: die neue Zahl ersetzt die alte.
+              onFocus={(event) => event.target.select()}
+              onMouseUp={(event) => event.preventDefault()}
+            />
           </label>
-          <input
-            id="session-topic"
-            className="input"
-            placeholder="z. B. Integralrechnung, Vokabeln Unit 4"
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-          />
+          <label className="field">
+            <span className="field__label">Beginn</span>
+            <input
+              className="input"
+              type="time"
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+            />
+          </label>
+          <label className="field entry__date">
+            <span className="field__label">Datum</span>
+            <input
+              className="input"
+              type="date"
+              value={date}
+              max={todayKey()}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </label>
         </div>
 
-        <div className="field">
+        {span ? <span className="stat__hint">{span}</span> : null}
+        {overMidnight ? (
+          <span className="stat__hint">
+            Über Mitternacht: wird auf {dayParts.length} Tage verteilt (
+            {dayParts.map((part) => `${formatMinutes(part.minutes)} am ${formatDateLong(part.date)}`).join(', ')}
+            ).
+          </span>
+        ) : null}
+
+        <label className="field">
+          <span className="field__label">Thema</span>
+          <input className="input" value={topic} onChange={(event) => setTopic(event.target.value)} />
+        </label>
+
+        <div className="entry__focus">
           <span className="field__label">Fokus</span>
           <FocusPicker value={focus} onChange={setFocus} />
         </div>
 
-        <div className="field">
-          <label className="field__label" htmlFor="session-note">
-            Notiz <span style={{ fontWeight: 400 }}>(optional)</span>
-          </label>
+        <label className="field">
+          <span className="field__label">Notiz</span>
+          {/* Eine Zeile hoch, bis mehr drinsteht. */}
           <textarea
-            id="session-note"
-            className="textarea"
-            placeholder="Was lief gut, was nicht?"
+            className="textarea entry__note"
+            rows={Math.min(4, note.split('\n').length)}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
-        </div>
+        </label>
 
         {error ? (
           <p role="alert" style={{ color: 'var(--critical)', fontSize: '0.86rem' }}>
             {error}
           </p>
         ) : null}
-      </div>
 
-      <div className="sheet__actions">
-        <button type="button" className="btn" onClick={onClose}>
-          Abbrechen
-        </button>
-        <button type="button" className="btn btn--primary" onClick={() => void save()}>
-          Speichern
-        </button>
-      </div>
-
-      {session ? (
-        <div style={{ marginTop: 12 }}>
-          {confirmDelete ? (
-            <div className="row row--wrap">
-              <span className="stat__hint">Eintrag wirklich löschen?</span>
-              <span className="spacer" />
-              <button type="button" className="btn btn--sm" onClick={() => setConfirmDelete(false)}>
-                Nein
-              </button>
-              <button
-                type="button"
-                className="btn btn--sm btn--danger"
-                onClick={async () => {
-                  await store.deleteSession(session.id)
-                  onClose()
-                }}
-              >
-                Ja, löschen
-              </button>
-            </div>
-          ) : (
+        <div className="entry__actions">
+          {session ? (
             <button
               type="button"
-              className="btn btn--ghost btn--sm btn--danger"
-              onClick={() => setConfirmDelete(true)}
+              className="btn btn--ghost btn--danger"
+              onClick={async () => {
+                if (!confirmDelete) return setConfirmDelete(true)
+                await store.deleteSession(session.id)
+                onClose()
+              }}
             >
-              Eintrag löschen
+              {confirmDelete ? 'Wirklich löschen?' : 'Löschen'}
             </button>
-          )}
+          ) : null}
+          <button type="submit" className="btn btn--primary" disabled={!valid}>
+            Speichern
+          </button>
         </div>
-      ) : null}
+      </form>
     </Sheet>
   )
 }
