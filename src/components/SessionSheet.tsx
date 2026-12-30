@@ -34,7 +34,7 @@ export function SessionSheet({ session, initial, onClose }: Props) {
   )
   const [date, setDate] = useState(session?.date ?? initial?.date ?? todayKey())
   const [minutes, setMinutes] = useState(session?.minutes ?? initial?.minutes ?? DEFAULT_MINUTES)
-  const [topic, setTopic] = useState(session?.topic ?? '')
+  const [topic, setTopic] = useState(session?.topic ?? initial?.topic ?? '')
   const [note, setNote] = useState(session?.note ?? '')
   const [focus, setFocus] = useState<number | null>(session?.focus ?? null)
   // Die Startzeit als „HH:MM“, wie sie im Feld steht. Leer heißt: nicht

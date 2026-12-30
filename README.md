@@ -14,7 +14,7 @@ offline und hält beide Geräte über Supabase auf demselben Stand.
 | Bereich | Inhalt |
 |---|---|
 | **Heute** | Tagesziel-Ring, Schnelleingabe pro Fach (+15/+30/+45), Timer mit Pomodoro, Wochenfortschritt, Wetter mit den nächsten Stunden |
-| **Eintragen** | Wochengitter zum Nachtragen und Korrigieren, Woche für Woche zurückblätterbar |
+| **Eintragen** | Eine Zeile tippen (`mathe 45 ableitungen ab 16:00`), Enter. Tag für Tag zurück oder per Kalender springen, Eintrag antippen zum Ändern |
 | **To do** | Aufgaben mit Fach und Frist in zwei Spalten, Erledigtes im Archiv |
 | **Statistik** | Verlauf pro Tag/Woche/Monat mit 7-Tage-Schnitt, Vergleich zur Vorperiode, Verteilung auf die Fächer, Soll-Ist, Prognose, Rekorde, Jahresfläche mit den Einträgen jedes Tages |
 | **Einstellungen** | Fächer, Tagesziele je Wochentag, Pomodoro-Längen, Farbschema, Sync, Export/Import |
