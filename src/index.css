@@ -2597,8 +2597,7 @@ textarea {
 }
 
 /* Die Hinweise stehen frei auf dem Hintergrundbild: eine Stufe kräftiger. */
-.quick .stat__hint,
-.quick > .empty {
+.quick .stat__hint {
   color: var(--ink-2);
 }
 

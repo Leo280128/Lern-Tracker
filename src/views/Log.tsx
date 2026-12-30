@@ -309,12 +309,7 @@ export function Log() {
               ) : null}
             </p>
           </div>
-        ) : (
-          <p className="empty">
-            Noch nichts eingetragen.
-            {dayGoal > 0 ? ` Tagesziel ${formatMinutes(dayGoal)}.` : ''}
-          </p>
-        )}
+        ) : null}
 
       </div>
 
