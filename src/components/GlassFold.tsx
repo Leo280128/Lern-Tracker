@@ -70,8 +70,16 @@ const FRAGMENT = `
 
     vec3 color = mix(u_color2, u_color2 * 0.45, clamp(length(centered(uv)) * 1.3, 0.0, 1.0));
 
-    for (int i = 0; i < 6; i++) {
+    // Unter der untersten Scheibe liegt nur der abgedunkelte Grund — unten
+    // rechts ein schwarzes Loch. Darum gehen die Scheiben bis unter diese
+    // Ecke weiter; wie viele das braucht, hängt an Fensterform und Dichte.
+    float bottom = (rot(0.6) * centered(vec2(1.0, 0.0))).y * 2.0 * u_scale;
+    float lowest = floor(bottom / 0.4 + 1.5);
+
+    // Die Grenzen müssen fest sein; -12 reicht auch für dichte Falten im Breitbild.
+    for (int i = -12; i < 6; i++) {
       float fi = float(i);
+      if (fi < lowest) continue;
       float bend = mod(fi, 2.0) * 2.0 - 1.0;
 
       float crease = (fi - 2.5) * 0.4
