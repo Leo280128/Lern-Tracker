@@ -260,8 +260,8 @@ export function Today() {
           ) : null}
         </div>
 
-        {/* --- Einträge heute --- */}
-        <div className="card">
+        {/* --- Einträge heute, über die volle Breite: halb ließe daneben ein Loch --- */}
+        <div className="card dash__wide">
           <div className="card__head">
             <span className="card__title">Einträge heute</span>
             <span className="spacer" />
