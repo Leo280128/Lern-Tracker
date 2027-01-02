@@ -8,7 +8,7 @@ import { SearchBar } from './components/SearchBar'
 import { SessionSheet } from './components/SessionSheet'
 import { Today } from './views/Today'
 import { Log } from './views/Log'
-import { Tasks } from './views/Tasks'
+import { Plan } from './views/Plan'
 import { Stats } from './views/Stats'
 import { Settings } from './views/Settings'
 import { GlassFold } from './components/GlassFold'
@@ -22,12 +22,13 @@ import { useFocusMode } from './lib/focusMode'
 import { setTitlebar } from './lib/titlebar'
 import { goalForDate, goalStreak, withRunning } from './lib/stats'
 import { todayKey } from './lib/date'
+import { openOn } from './lib/plan'
 import type { Session } from './data/types'
 
 const ROUTES = [
   { id: 'heute', label: 'Heute', icon: 'home', view: Today },
   { id: 'eintragen', label: 'Eintragen', icon: 'write', view: Log },
-  { id: 'aufgaben', label: 'To do', icon: 'tasks', view: Tasks },
+  { id: 'lernplan', label: 'Lernplan', icon: 'tasks', view: Plan },
   { id: 'statistik', label: 'Statistik', icon: 'chart', view: Stats },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'gear', view: Settings },
 ] as const
@@ -36,7 +37,7 @@ const ROUTES = [
 const TITLE: Record<string, string> = {
   heute: 'Heute',
   eintragen: 'Eintragen',
-  aufgaben: 'To do',
+  lernplan: 'Lernplan',
   statistik: 'Statistik',
   einstellungen: 'Einstellungen',
 }
@@ -175,9 +176,9 @@ export function App() {
   }
 
   const View = ROUTES.find((item) => item.id === route)?.view ?? Today
-  const openTasks = store.tasks.filter((task) => task.status !== 'done').length
   const name = store.settings.display_name.trim()
   const today = todayKey()
+  const openToday = openOn(store.tasks, today)
   const streak = goalStreak(
     withRunning(store.sessions, store.running),
     (date) => goalForDate(store.settings.daily_goals, date),
@@ -271,8 +272,8 @@ export function App() {
             >
               <Icon name={item.icon} size={18} />
               {TITLE[item.id]}
-              {item.id === 'aufgaben' && openTasks > 0 ? (
-                <span className="side__badge num">{openTasks}</span>
+              {item.id === 'lernplan' && openToday > 0 ? (
+                <span className="side__badge num">{openToday}</span>
               ) : null}
             </a>
           ))}
@@ -338,9 +339,9 @@ export function App() {
           >
             <span className="nav__icon">
               <Icon name={item.icon} size={21} />
-              {item.id === 'aufgaben' && openTasks > 0 ? (
+              {item.id === 'lernplan' && openToday > 0 ? (
                 <span className="nav__badge num" aria-hidden="true">
-                  {openTasks}
+                  {openToday}
                 </span>
               ) : null}
             </span>

@@ -39,10 +39,10 @@ export interface Session extends Syncable {
 }
 
 /* ---------------------------------------------------------------------
-   Aufgaben — das Brett mit drei Spalten.
+   Aufgaben — die Vorhaben im Lernplan.
    ------------------------------------------------------------------ */
 
-/** Offen, dran, erledigt. Mehr Zwischenstufen braucht Hausaufgabe nicht. */
+/** Offen oder erledigt; 'doing' stammt vom früheren Brett und zählt als offen. */
 export type TaskStatus = 'open' | 'doing' | 'done'
 export type TaskPriority = 'low' | 'normal' | 'high'
 
@@ -56,7 +56,7 @@ export interface Task extends Syncable {
   /** Fälliger Tag; null heißt: ohne Frist. */
   due: ISODate | null
   note: string
-  /** Platz in der Spalte, kleiner steht weiter oben. */
+  /** Vom früheren Brett; der Server verlangt die Spalte noch. */
   sort_order: number
   /** Wann sie erledigt wurde — für spätere Auswertungen. */
   done_at: Timestamp | null

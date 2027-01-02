@@ -20,7 +20,6 @@ import {
 import { emitLocalChange, onRemoteChange } from './bus'
 import { workMinutes } from '../lib/timer'
 import { todayKey } from '../lib/date'
-import { planMove, topOf } from '../lib/tasks'
 import {
   BACKGROUND_DEFAULTS,
   cleanColor,
@@ -154,8 +153,6 @@ export interface StoreApi {
 
   addTask: (input: TaskInput) => Promise<string>
   updateTask: (id: string, patch: Partial<TaskInput>) => Promise<void>
-  /** Verschiebt eine Karte in eine Spalte, wahlweise vor eine andere. */
-  moveTask: (id: string, status: TaskStatus, before?: string | null) => Promise<void>
   deleteTask: (id: string) => Promise<void>
 
   updateSettings: (patch: Partial<Omit<Settings, 'id' | 'updated_at'>>) => Promise<void>
@@ -474,9 +471,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           priority: input.priority ?? 'normal',
           due: input.due ?? null,
           note: input.note?.trim() ?? '',
-          // Neues steht oben: man hat es gerade aufgeschrieben, weil es
-          // einem eingefallen ist, nicht weil es das Unwichtigste wäre.
-          sort_order: topOf(tasks, status),
+          // Der Lernplan sortiert nach dem Anlegen; die Spalte will der Server.
+          sort_order: 0,
           done_at: status === 'done' ? now : null,
           created_at: now,
           updated_at: now,
@@ -505,27 +501,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           dirty: 1,
         }
         await commit('tasks', row)
-      },
-
-      async moveTask(id, status, before = null) {
-        const now = nowStamp()
-        const moves = planMove(tasks, id, status, before)
-        const rows = moves.flatMap((move) => {
-          const current = findTask(move.id)
-          if (!current) return []
-          const done = move.status === 'done'
-          return [
-            {
-              ...current,
-              status: move.status,
-              sort_order: move.sort_order,
-              done_at: done ? (current.done_at ?? now) : null,
-              updated_at: now,
-              dirty: 1 as const,
-            },
-          ]
-        })
-        await commitMany('tasks', rows)
       },
 
       async deleteTask(id) {
